@@ -18,7 +18,6 @@ const DEFAULTS = {
   strikeCount: 5,
   intervalSec: 30,
   expiryTs: "", // "" = nearest expiry
-  layout: "horizontal", // or "vertical"
   opacity: 96, // %
   deltaMode: "5", // minutes as string, or "open" / "prev"
   trendRes: "5", // candle minutes for the Trend view

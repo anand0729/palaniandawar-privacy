@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["appId", "secret", "underlying", "strikeCount", "intervalSec", "layout", "opacity", "deltaMode"];
-const DEF = { strikeCount: 5, intervalSec: 30, layout: "horizontal", opacity: 96, deltaMode: "5", underlying: "NIFTY" };
+const FIELDS = ["appId", "secret", "underlying", "strikeCount", "intervalSec", "opacity", "deltaMode"];
+const DEF = { strikeCount: 5, intervalSec: 30, opacity: 96, deltaMode: "5", underlying: "NIFTY" };
 
 chrome.runtime.sendMessage({ type: "redirectUrl" }).then((r) => ($("redir").textContent = r?.url || "?"));
 
@@ -11,7 +11,7 @@ chrome.storage.local.get([...FIELDS, "autoDetect"]).then((v) => {
 });
 
 // look settings apply live
-for (const f of ["layout", "opacity", "deltaMode"]) {
+for (const f of ["opacity", "deltaMode"]) {
   $(f).addEventListener("input", () => {
     $("opv").textContent = $("opacity").value;
     chrome.storage.local.set({ [f]: f === "opacity" ? +$(f).value : $(f).value });
@@ -24,9 +24,8 @@ $("save").onclick = async () => {
     secret: $("secret").value.trim(),
     underlying: $("underlying").value,
     autoDetect: $("autoDetect").checked,
-    strikeCount: Math.min(50, Math.max(1, parseInt($("strikeCount").value, 10) || 10)),
+    strikeCount: Math.min(50, Math.max(1, parseInt($("strikeCount").value, 10) || 5)),
     intervalSec: +$("intervalSec").value || 30,
-    layout: $("layout").value,
     opacity: +$("opacity").value,
     deltaMode: $("deltaMode").value,
   });

@@ -28,6 +28,10 @@
        font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:rgb(24,24,27);
        border:1px solid #3a3a40;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
     .p.min{height:auto!important;min-height:0}
+    .win{position:fixed;width:290px;top:150px;right:350px}
+    #wTR{top:430px}
+    .cl{font-size:15px;line-height:1;padding:1px 8px}
+    .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
     .p.sized #vOI .body{flex:1 1 auto;min-height:0;max-height:none}
     .p.sized #vOI .body.vert{display:flex;flex-direction:column}
@@ -61,22 +65,8 @@
     .inc{position:absolute;background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 4px)}
     .dec{position:absolute;border:1px dashed rgba(255,255,255,.6)}
 
-    /* OI horizontal */
-    .row{display:grid;grid-template-columns:62px 1fr 40px;align-items:center;gap:6px;padding:2px 9px}
-    .dv{display:flex;flex-direction:column;align-items:flex-end;font-size:10px;line-height:1.15;font-variant-numeric:tabular-nums}
-    .dP{color:#7fd99a}.dC{color:#f08a84}
-    .tg{display:inline-block;margin-left:3px;padding:0 3px;border-radius:3px;font-size:9px;font-weight:700;color:#111;vertical-align:1px}
-    .tgS{background:#46c768}.tgR{background:#e5534b}
     .sum{padding:0 9px 5px;color:#aaa;font-size:11px;line-height:1.5}
     .sum b{color:#e6e6e6;font-weight:600}
-    .row.atm .k{color:#ffd54f;font-weight:600}
-    .k{text-align:right;color:#bbb;font-variant-numeric:tabular-nums}
-    .bars{display:flex;flex-direction:column;gap:2px}
-    .hb{height:7px;border-radius:2px;position:relative;min-width:1px}
-    .hb .inc{top:0;bottom:0;right:0}
-    .hb .dec{top:-1px;bottom:-1px;left:100%;border-left:none}
-    .spot{display:flex;align-items:center;gap:6px;padding:1px 9px;color:#4fc3f7;font-size:11px}
-    .spot:before,.spot:after{content:"";flex:1;border-top:1px dashed #4fc3f7}
 
     /* OI vertical */
     .vwrap{position:relative;display:flex;align-items:flex-end;gap:4px;height:210px;padding:16px 10px 0;border-bottom:1px solid #444}
@@ -134,12 +124,12 @@
   </style>
   <div class="p" id="p">
     <div class="h" id="drag"><b id="title">OI</b>
-      <button id="tAV" class="tab" title="Average calculator">AVG</button>
-      <button id="tTR" class="tab" title="Market trend">Trend</button>
-      <button id="lay" title="Switch horizontal / vertical">⇄</button>
-      <button id="out" title="Log out of Fyers">⏻</button>
-      <button id="ref" title="Refresh now">⟳</button>
-      <button id="min" title="Minimise">–</button>
+      <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
+      <button id="tTR" class="tab" title="Open / close the market trend window">Trend</button>
+      <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
+      <button id="out" title="Log out of Fyers (click twice)">⏻</button>
+      <button id="ref" title="Refresh now (OI, and AVG / Trend if open)">⟳</button>
+      <button id="min" title="Minimise / restore">–</button>
     </div>
 
     <div class="view" id="vOI">
@@ -162,7 +152,13 @@
       </div>
     </div>
 
-    <div class="view" id="vAV" hidden>
+    <div class="rz r" data-rz="r" title="Drag to resize width"></div>
+    <div class="rz b" data-rz="b" title="Drag to resize height"></div>
+    <div class="rz br" data-rz="br" title="Drag to resize · double-click to reset size"></div>
+  </div>
+  <div class="p win" id="wAV" hidden>
+    <div class="h wh" data-win="AV" title="Drag to move"><b>Avg Calc</b><button class="cl" data-close="AV" title="Close">×</button></div>
+    <div class="view" id="vAV">
       <div class="altp"><span id="aSym">—</span>
         <span>LTP <b id="aLtp">—</b><button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></span></div>
       <div class="abody">
@@ -175,15 +171,15 @@
       <div class="st" id="aSt">—</div>
     </div>
 
-    <div class="view" id="vTR" hidden>
+  </div>
+  <div class="p win" id="wTR" hidden>
+    <div class="h wh" data-win="TR" title="Drag to move"><b id="tTitle">Trend</b><button class="cl" data-close="TR" title="Close">×</button></div>
+    <div class="view" id="vTR">
       <div class="tbar">Candles
         <select id="tRes">${RES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
         <span id="tUpd"></span></div>
       <div class="tbody" id="tBody"></div>
     </div>
-    <div class="rz r" data-rz="r" title="Drag to resize width"></div>
-    <div class="rz b" data-rz="b" title="Drag to resize height"></div>
-    <div class="rz br" data-rz="br" title="Drag to resize · double-click to reset size"></div>
   </div>
   <div class="tip" id="tip"></div>`;
 
@@ -199,7 +195,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 30, view: "oi", trendRes: "5", size: null, compact: false };
+  const ui = { mode: "5", chartOi: true, avgOpen: false, trendOpen: false, opacity: 96, intervalSec: 30, trendRes: "5", size: null, compact: false };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
 
@@ -209,60 +205,67 @@
   // ---- views ----
   const isMin = () => $("p").classList.contains("min");
   function setTitle() {
-    const t = ui.view === "avg" ? "Avg Calc" : ui.view === "trend" ? `${lastSnap?.underlying || "Market"} Trend` : oiTitle;
-    $("title").textContent = t; $("title").title = t;
+    $("title").textContent = oiTitle; $("title").title = oiTitle;
+    $("tTitle").textContent = `${lastSnap?.underlying || "Market"} Trend`;
   }
   function applyLook() {
-    const p = $("p");
-    p.style.background = `rgba(24,24,27,${Math.min(100, Math.max(20, ui.opacity)) / 100})`;
-    const vert = ui.view === "oi" && ui.layout === "vertical";
+    const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
+    root.querySelectorAll(".p").forEach((el) => (el.style.background = `rgba(24,24,27,${op})`));
     const w = ui.size?.w, h = ui.size?.h;
-    p.style.width = w ? w + "px" : vert ? "auto" : "320px";
-    p.style.minWidth = !w && vert ? (ui.compact ? "300px" : "420px") : "";
+    p.style.width = w ? w + "px" : "auto";
+    p.style.minWidth = w ? "" : ui.compact ? "300px" : "420px";
     p.style.height = h ? h + "px" : "";
     p.classList.toggle("sized", !!h);
     $("mode").value = ui.mode;
     $("tRes").value = ui.trendRes;
-    $("vOI").hidden = ui.view !== "oi";
-    $("vAV").hidden = ui.view !== "avg";
-    $("vTR").hidden = ui.view !== "trend";
-    $("tAV").classList.toggle("on", ui.view === "avg");
-    $("tTR").classList.toggle("on", ui.view === "trend");
+    $("wAV").hidden = !ui.avgOpen;
+    $("wTR").hidden = !ui.trendOpen;
+    $("tAV").classList.toggle("on", ui.avgOpen);
+    $("tTR").classList.toggle("on", ui.trendOpen);
     $("cmp").classList.toggle("on", ui.compact);
+    $("lay").classList.toggle("on", ui.chartOi);
     syncOverlay();
-    $("lay").hidden = ui.view !== "oi";
     setTitle();
   }
-  function setView(v) {
-    ui.view = ui.view === v ? "oi" : v; // clicking the active tab goes back to OI
-    chrome.storage.local.set({ panelView: ui.view });
+  // AVG and Trend open in their own small windows (AVG / Trend buttons toggle, × closes)
+  function toggleWin(k, open) {
+    const key = k === "AV" ? "avgOpen" : "trendOpen";
+    ui[key] = open ?? !ui[key];
+    chrome.storage.local.set({ ["panel" + k]: ui[key] });
     applyLook();
-    onViewShown();
+    if (ui[key]) onShown(k);
   }
-  function onViewShown() {
-    if (isMin()) return;
-    if (ui.view === "oi") send("tick"); // fresh OI when coming back (background skips it if fetched < 20 s ago)
-    if (ui.view === "avg") { avgRefresh(true); avgLtp(); avgSync(); }
-    if (ui.view === "trend") { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
+  function onShown(k) {
+    if (k === "oi" && !isMin()) send("tick"); // fresh OI (background skips it if fetched < 20 s ago)
+    if (k === "AV" && ui.avgOpen) { avgRefresh(true); avgLtp(); avgSync(); }
+    if (k === "TR" && ui.trendOpen) { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
   }
-  $("tAV").onclick = () => setView("avg");
-  $("tTR").onclick = () => setView("trend");
+  $("tAV").onclick = () => toggleWin("AV");
+  $("tTR").onclick = () => toggleWin("TR");
+  root.addEventListener("click", (e) => {
+    const c = e.target.closest?.("[data-close]");
+    if (c) toggleWin(c.dataset.close, false);
+  });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "layout", "opacity", "intervalSec", "panelView", "trendRes", "panelSize", "panelCompact"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "opacity", "intervalSec", "trendRes", "panelSize", "panelCompact", "panelAV", "panelTR", "winPosAV", "winPosTR"]).then((v) => {
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     if (v.panelMin) $("p").classList.add("min");
     if (v.deltaMode) ui.mode = v.deltaMode;
-    if (v.layout) ui.layout = v.layout;
+    ui.chartOi = v.chartOi !== false; // on unless switched off
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
-    if (v.panelView) ui.view = v.panelView;
+    ui.avgOpen = !!v.panelAV; ui.trendOpen = !!v.panelTR;
+    for (const k of ["AV", "TR"]) {
+      const pos = v["winPos" + k];
+      if (pos) Object.assign($("w" + k).style, { top: pos.top, left: pos.left, right: "auto" });
+    }
     if (v.trendRes) ui.trendRes = String(v.trendRes);
     if (v.panelSize) ui.size = v.panelSize;
     ui.compact = !!v.panelCompact;
     applyLook();
     keepOnScreen();
-    onViewShown();
+    onShown("oi"); onShown("AV"); onShown("TR");
   });
   // Move: drag the header. Resize: drag the right edge, bottom edge or corner (pointer events → mouse, pen, touch).
   function keepOnScreen() {
@@ -294,6 +297,17 @@
       host.style.right = "auto";
     }, () => chrome.storage.local.set({ panelPos: { top: host.style.top, left: host.style.left } }));
   });
+  root.querySelectorAll(".wh").forEach((hd) => {
+    hd.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button,select")) return;
+      const w = hd.parentElement, r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      track(e, (ev) => {
+        w.style.left = Math.max(0, Math.min(innerWidth - 120, ev.clientX - dx)) + "px";
+        w.style.top = Math.max(0, Math.min(innerHeight - 36, ev.clientY - dy)) + "px";
+        w.style.right = "auto";
+      }, () => chrome.storage.local.set({ ["winPos" + hd.dataset.win]: { top: w.style.top, left: w.style.left } }));
+    });
+  });
   root.querySelectorAll(".rz").forEach((h) => {
     h.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
@@ -314,13 +328,13 @@
   root.querySelector(".rz.br").addEventListener("dblclick", () => {
     ui.size = null; applyLook(); chrome.storage.local.remove("panelSize");
   });
-  $("min").onclick = () => { chrome.storage.local.set({ panelMin: $("p").classList.toggle("min") }); onViewShown(); };
-  $("lay").onclick = () => chrome.storage.local.set({ layout: ui.layout === "vertical" ? "horizontal" : "vertical" });
+  $("min").onclick = () => { chrome.storage.local.set({ panelMin: $("p").classList.toggle("min") }); onShown("oi"); };
+  $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
   $("ref").onclick = () => {
     nextAt = Date.now() + ui.intervalSec * 1000;
-    if (ui.view === "oi") send("refresh");
-    if (ui.view === "avg") avgSync();
-    if (ui.view === "trend") send("trend", "force");
+    send("refresh");
+    if (ui.avgOpen) avgSync();
+    if (ui.trendOpen) send("trend", "force");
   };
   $("out").onclick = () => { if (confirmOut()) send("logout"); };
   $("cmp").onclick = () => {
@@ -382,39 +396,13 @@
     return `${r.strike}\nCall OI ${fmt(r.ce?.oi || 0)}  (${s(dc)})  LTP ${r.ce?.ltp ?? "–"}` +
            `\nPut  OI ${fmt(r.pe?.oi || 0)}  (${s(dp)})  LTP ${r.pe?.ltp ?? "–"}`;
   }
-  function changeMarks(oi, d, horizontal) {
-    if (d > 0 && oi > 0) {
-      const pct = Math.min(100, (d / oi) * 100);
-      return `<i class="inc" style="${horizontal ? "width" : "height"}:${pct}%"></i>`;
-    }
-    if (d < 0) {
-      const pct = Math.min(200, (-d / Math.max(oi, 1)) * 100);
-      return `<i class="dec" style="${horizontal ? "width" : "height"}:${pct}%"></i>`;
-    }
+  function changeMarks(oi, d) { // vertical bars: striped top = OI added, dashed box above = OI removed
+    if (d > 0 && oi > 0) return `<i class="inc" style="height:${Math.min(100, (d / oi) * 100)}%"></i>`;
+    if (d < 0) return `<i class="dec" style="height:${Math.min(200, (-d / Math.max(oi, 1)) * 100)}%"></i>`;
     return "";
   }
+
   const sgn = (d) => (d === 0 ? "0" : (d > 0 ? "+" : "−") + fmt(Math.abs(d)));
-  const tags = (sr, k) => (sr.S === k ? `<i class="tg tgS" title="Support: highest Put OI">S</i>` : "") +
-                          (sr.R === k ? `<i class="tg tgR" title="Resistance: highest Call OI">R</i>` : "");
-  function renderHorizontal(snap, src, max, step, sr) {
-    let html = "", spotDrawn = false;
-    for (const r of snap.rows) {
-      if (!spotDrawn && snap.spot != null && r.strike < snap.spot) {
-        html += `<div class="spot">${snap.spot}</div>`; spotDrawn = true;
-      }
-      const dc = delta(src, r, "ce"), dp = delta(src, r, "pe");
-      const atm = snap.spot != null && Math.abs(r.strike - snap.spot) < step / 2;
-      const bar = (cls, oi, d) =>
-        `<div class="hb ${cls}" style="width:${(oi / max) * 100}%">${changeMarks(oi, d, true)}</div>`;
-      html += `<div class="row${atm ? " atm" : ""}" data-tip="${tipFor(r, dc, dp)}">
-        <div class="k">${r.strike}${tags(sr, r.strike)}</div>
-        <div class="bars">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>
-        <div class="dv">${src.base ? `<span class="dP">${sgn(dp)}</span><span class="dC">${sgn(dc)}</span>` : ""}</div>
-      </div>`;
-    }
-    if (!spotDrawn && snap.spot != null) html += `<div class="spot">${snap.spot}</div>`;
-    return html;
-  }
   function renderVertical(snap, src, max, step, sr) {
     const rows = [...snap.rows].reverse();
     let cols = "", labels = "";
@@ -422,7 +410,7 @@
       const dc = delta(src, r, "ce"), dp = delta(src, r, "pe");
       const atm = snap.spot != null && Math.abs(r.strike - snap.spot) < step / 2;
       const bar = (cls, oi, d) =>
-        `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d, false)}</div>`;
+        `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d)}</div>`;
       cols += `<div class="col" data-tip="${tipFor(r, dc, dp)}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
       const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : atm ? "atm" : "";
       labels += `<span class="${lc}">${r.strike}</span>`; // S/R named in the line above; here only coloured
@@ -541,17 +529,17 @@
       rows = all.slice(Math.max(0, ai - 3), ai + 4);
     }
     const view = { ...snap, rows };
-    body.classList.toggle("vert", ui.layout === "vertical");
+    body.classList.add("vert");
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     body.innerHTML = (sv || "") +
-      (ui.layout === "vertical" ? renderVertical(view, src, max, step, sr) : renderHorizontal(view, src, max, step, sr));
+      renderVertical(view, src, max, step, sr);
     wireLogin();
     lastSrc = src;
     drawOverlay();
   }
 
   // =====================================================================
-  // OI on the Kite chart (Horizontal layout, index charts only)
+  // OI on the Kite chart ("Chart" button on, index charts only)
   //   chartbridge.js (page world) reports the chart's visible price range and pane position;
   //   here each strike gets a Call (red, above) and Put (green, below) bar at its price level.
   // =====================================================================
@@ -578,8 +566,8 @@
   let geo = null, ovWanted = false, lastSrc = null;
 
   function overlayWanted() {
-    // stays on in AVG / Trend view too, so the chart keeps its OI levels
-    return ui.layout === "horizontal" && host.style.display !== "none" &&
+    // independent of the AVG / Trend windows, so the chart keeps its OI levels
+    return ui.chartOi && host.style.display !== "none" &&
            !!lastSnap && chartIndex() === lastSnap.underlying;
   }
   function syncOverlay() {
@@ -683,7 +671,7 @@
   const afmt = (n, d = 2) => isFinite(n) ? n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
   const afmtQty = (n) => (isFinite(n) ? n.toLocaleString("en-IN") : "—");
   const avgSave = () => { try { chrome.storage.local.set({ [AVG_KEY]: av }); } catch (e) {} };
-  const avgVisible = () => ui.view === "avg" && !isMin() && host.style.display !== "none";
+  const avgVisible = () => ui.avgOpen && host.style.display !== "none";
 
   function titleLtp() {
     const m = document.title.match(/^(.*?)\s+([\d,]+(?:\.\d+)?)\s*-\s*Kite/i);
@@ -881,16 +869,16 @@
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
-    if (ch.layout) ui.layout = ch.layout.newValue;
+    if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.trendRes) ui.trendRes = String(ch.trendRes.newValue);
     if (ch.intervalSec) { ui.intervalSec = +ch.intervalSec.newValue; nextAt = Date.now() + ui.intervalSec * 1000; }
     if (ch.snapshot?.newValue) nextAt = Date.now() + ui.intervalSec * 1000;
     if (ch.enabled) host.style.display = ch.enabled.newValue === false ? "none" : "";
-    if (ch.snapshot || ch.status || ch.enabled || ch.deltaMode || ch.layout || ch.opacity) {
+    if (ch.snapshot || ch.status || ch.enabled || ch.deltaMode || ch.opacity) {
       chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
     }
-    if ((ch.trend || ch.trendError || ch.status || ch.trendRes) && ui.view === "trend") {
+    if ((ch.trend || ch.trendError || ch.status || ch.trendRes) && ui.trendOpen) {
       chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend);
     }
   });
@@ -906,10 +894,10 @@
     if (Date.now() >= nextAt) {
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
-        // Fyers is asked only for the view that is open: OI every interval, Trend at most once per candle
-        if ((ui.view === "oi" && !isMin()) || ovWanted) send("tick"); // the chart overlay needs OI data in any view
+        // Fyers is asked only for what is open: OI every interval, Trend at most once per candle
+        if (!isMin() || ovWanted) send("tick"); // OI panel open, or OI bars shown on the chart
 
-        if (ui.view === "trend" && !isMin()) send("trend");
+        if (ui.trendOpen) send("trend");
       }
     }
   }, 1000);

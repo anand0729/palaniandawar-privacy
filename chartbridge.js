@@ -80,7 +80,7 @@
     if (sig !== last) { last = sig; post(out); }
   }
 
-  // The content script says when it wants geometry (Horizontal layout on an index chart); idle otherwise.
+  // The content script says when it wants geometry (Chart button on, index chart open); idle otherwise.
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-cs") return;
     if (e.data.want && !timer) { last = ""; tick(); timer = setInterval(tick, 250); }

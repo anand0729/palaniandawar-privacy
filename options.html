@@ -47,12 +47,6 @@
 
   <h3 style="margin-top:28px">Panel look</h3>
 
-  <label for="layout">View</label>
-  <select id="layout">
-    <option value="horizontal">Horizontal (rows per strike, like a price ladder)</option>
-    <option value="vertical">Vertical (columns per strike, like Sensibull)</option>
-  </select>
-
   <label for="opacity">Opacity: <span id="opv"></span>%</label>
   <input id="opacity" type="range" min="20" max="100" step="5" style="padding:0">
 
@@ -64,7 +58,7 @@
     <option value="open">Since first fetch today (after your morning login)</option>
     <option value="prev">vs previous day's close</option>
   </select>
-  <div class="hint">Layout, opacity and window apply instantly, and you can also change them from the panel (⇄ button and dropdown).</div>
+  <div class="hint">Opacity and window apply instantly; the window can also be changed from the panel dropdown.</div>
 
   <button id="save">Save</button><span id="saved"></span>
   <script src="options.js"></script>

@@ -1,14 +1,13 @@
 # PalaniAndawar
 
-One floating panel on kite.zerodha.com with three views, switched from the header:
+A floating OI panel on kite.zerodha.com, plus two small windows you open from its header:
 
-| Header button | View |
-|---|---|
-| (default) | **OI**: strike-wise Call/Put Open Interest (Fyers) |
-| **AVG** | **Averaging calculator**: your Kite position, open orders and what-if buys |
-| **Trend** | **Market trend** for the selected index (Fyers candles) |
+- **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars.
+- **AVG** button: opens the averaging calculator window (your Kite position, open orders and what-if buys).
+- **Trend** button: opens the market trend window for the selected index (Fyers candles).
+- **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
-Click an active button again to go back to the OI view. The panel remembers the last view, its position and whether it's minimised.
+Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
 
 This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove those two from `chrome://extensions` so you don't get duplicate panels.
 
@@ -26,14 +25,14 @@ Open Kite and click **Login with Fyers** in the panel (or from the toolbar icon)
 ## OI view
 - Green = Put OI, red = Call OI. The blue dashed line is spot; the ATM strike is in yellow.
 - Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 3 hrs, since first fetch, vs previous day).
-- **S** tag = strike with the highest Put OI (support), **R** = highest Call OI (resistance).
-- The small numbers on the right of each strike are the Put (green) and Call (red) OI change over the chosen window.
+- Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
+- Hover a strike for its OI, OI change over the chosen window and LTP.
 - The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
 - PCR shows ▲/▼ vs about 5 minutes ago. **±3** shows only the 3 strikes above and below ATM.
 - Fyers is called only while the OI view is open on a visible Kite tab (default range ATM ±5).
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
-- **Horizontal** on an index chart (NIFTY 50, NIFTY BANK, …) also draws the OI bars on the Kite chart at each strike's price: red = Call, green = Put, darker part = OI added. The legend shows *on chart ✓* or why it can't draw.
-- ⇄ switches between Horizontal and Vertical. ⟳ refreshes, ⏻ logs out (click twice), – minimises.
+- The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG or Trend. The legend shows *on chart ✓* or why it can't draw.
+- ⟳ refreshes, ⏻ logs out (click twice), – minimises.
 
 ## AVG view
 - **Hold**: your actual quantity and average for the chart you're on, from Kite positions (or holdings). Refreshed every 5 s.
