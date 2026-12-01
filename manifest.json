@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Kite OI Overlay (Fyers data)",
+  "version": "1.1.0",
+  "description": "Shows strike-wise Call/Put Open Interest on Zerodha Kite during market hours, using your own Fyers API login.",
+  "permissions": ["storage", "alarms", "identity", "browsingData"],
+  "host_permissions": ["https://api-t1.fyers.in/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Kite OI Overlay" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://kite.zerodha.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
