@@ -108,6 +108,7 @@
     .res .sub{color:#888;font-size:11px}
     .g{color:#46c768}.r{color:#e5534b}
     .st{font-size:10px;color:#888;padding:0 9px 7px}
+    .st:empty{display:none}
 
     /* Trend */
     .tbar{display:flex;gap:6px;align-items:center;padding:6px 9px;border-bottom:1px solid #333;color:#aaa}
@@ -164,13 +165,13 @@
       <div class="altp"><span id="aSym">—</span>
         <span>LTP <b id="aLtp">—</b><button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></span></div>
       <div class="abody">
-        <table><thead><tr><th></th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
+        <table><tbody id="aRows"></tbody></table>
         <div class="abtns">
           <button id="aAdd" title="Add a buy row">＋</button><button id="aUse" title="Add a row at the current price (LTP)">◎</button><button id="aClr" title="Clear all rows">⟲</button>
         </div>
         <div class="res" id="aRes"></div>
       </div>
-      <div class="st" id="aSt">—</div>
+      <div class="st" id="aSt"></div>
     </div>
 
   </div>
@@ -607,7 +608,7 @@
     if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = ""; return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
-    note.textContent = ok ? " · on chart ✓" : ` · on chart: ${g?.ok ? "use normal/log scale" : g?.reason || "waiting…"}`;
+    note.textContent = ok ? "" : ` · on chart: ${g?.ok ? "use normal/log scale" : g?.reason || "waiting…"}`; // only say something when it can't draw
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
@@ -694,7 +695,7 @@
   function readLtp() {
     const t = titleLtp(), tr = av.tracked;
     if (!tr) return t;
-    const label = `${tr.sym} (${tr.exch})`;
+    const label = tr.sym;
     if (t.symbol && t.symbol.replace(/\s+/g, "").startsWith(tr.sym)) return { symbol: label, ltp: t.ltp };
     return { symbol: label, ltp: apiLtp };
   }
@@ -809,7 +810,7 @@
     // Follow the active chart, except index charts (no positions possible) and when pinned
     if (active && active.exch !== "INDICES" && !av.pinned && (!av.tracked || av.tracked.token !== active.token)) av.tracked = active;
     const ins = av.tracked;
-    if (!ins) { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; avgRefresh(); $("aSt").textContent = "Open an option/stock chart to start"; return; }
+    if (!ins) { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; avgRefresh(); $("aSt").textContent = "Open an option chart"; return; }
     if (av.token !== ins.token) { // switched instrument → reset what-if rows
       av.token = ins.token; apiLtp = NaN; side = 1;
       av.manual = [{ qty: "", price: "", paused: false }]; av.pausedOrders = {};
@@ -823,7 +824,7 @@
         kiteGet("/oms/portfolio/holdings").catch(() => null),
         kiteGet("/oms/orders").catch(() => null),
       ]);
-      if (!pos && !hld && !ord) { $("aSt").textContent = "Couldn't reach Kite (logged out?)"; return; }
+      if (!pos && !hld && !ord) { $("aSt").textContent = "Kite not reachable"; return; }
       let q = 0, v = 0, src = "";
       (pos?.net || []).forEach((p) => {
         if (p.instrument_token === ins.token) {
@@ -862,7 +863,8 @@
       Object.keys(av.pausedOrders).forEach((id) => { if (!orders.some((o) => o.id === id)) delete av.pausedOrders[id]; });
       avgRefresh(); avgLtp();
       const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      $("aSt").textContent = `${av.pinned ? "📌 " : ""}${q ? `Hold from ${src}` : `No position in ${ins.sym}`} · ${orders.length} open order${orders.length === 1 ? "" : "s"} · ${t}`;
+      $("aSt").textContent = ""; // all good → no status text
+      $("aSt").title = `${q ? `Hold from ${src}` : `No position in ${ins.sym}`} · ${orders.length} open order(s) · ${t}`;
     } finally { syncing = false; }
   }
   chrome.storage.local.get(AVG_KEY).then((r) => {
