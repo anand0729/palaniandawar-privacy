@@ -28,7 +28,7 @@
        font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:rgb(24,24,27);
        border:1px solid #3a3a40;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
     .p.min{height:auto!important;min-height:0}
-    .win{position:fixed;width:290px;top:150px;right:350px}
+    .win{position:fixed;width:290px;top:150px;right:350px;resize:both;min-width:220px;min-height:90px} /* drag bottom-right corner to resize */
     #wTR{top:430px}
     .cl{font-size:15px;line-height:1;padding:1px 8px}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
@@ -248,7 +248,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "opacity", "intervalSec", "trendRes", "panelSize", "panelCompact", "panelAV", "panelTR", "winPosAV", "winPosTR"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "opacity", "intervalSec", "trendRes", "panelSize", "panelCompact", "panelAV", "panelTR", "winPosAV", "winPosTR", "winSizeAV", "winSizeTR"]).then((v) => {
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     if (v.panelMin) $("p").classList.add("min");
     if (v.deltaMode) ui.mode = v.deltaMode;
@@ -259,6 +259,8 @@
     for (const k of ["AV", "TR"]) {
       const pos = v["winPos" + k];
       if (pos) Object.assign($("w" + k).style, { top: pos.top, left: pos.left, right: "auto" });
+      const sz = v["winSize" + k];
+      if (sz) Object.assign($("w" + k).style, { width: sz.w + "px", height: sz.h + "px" });
     }
     if (v.trendRes) ui.trendRes = String(v.trendRes);
     if (v.panelSize) ui.size = v.panelSize;
@@ -308,6 +310,16 @@
       }, () => chrome.storage.local.set({ ["winPos" + hd.dataset.win]: { top: w.style.top, left: w.style.left } }));
     });
   });
+  // Remember a window's size once the user has resized it (the browser sets its inline width/height)
+  for (const k of ["AV", "TR"]) {
+    const w = $("w" + k);
+    let t = null;
+    new ResizeObserver(() => {
+      if (w.hidden || !(w.style.width || w.style.height)) return;
+      clearTimeout(t);
+      t = setTimeout(() => chrome.storage.local.set({ ["winSize" + k]: { w: w.offsetWidth, h: w.offsetHeight } }), 400);
+    }).observe(w);
+  }
   root.querySelectorAll(".rz").forEach((h) => {
     h.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
