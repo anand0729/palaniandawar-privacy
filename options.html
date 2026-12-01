@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PalaniAndawar – Settings</title>
+<style>
+  body{font:14px -apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:30px auto;color:#222;padding:0 16px}
+  label{display:block;margin:14px 0 4px;font-weight:600}
+  input,select{width:100%;padding:7px;box-sizing:border-box;border:1px solid #ccc;border-radius:6px;font:inherit}
+  input[type=checkbox]{width:auto}
+  code{background:#f2f2f2;padding:6px 8px;border-radius:5px;display:block;word-break:break-all;margin-top:4px}
+  button{margin-top:18px;padding:8px 18px;border:0;border-radius:6px;background:#387ed1;color:#fff;cursor:pointer;font:inherit}
+  .hint{color:#666;font-size:12px;margin-top:4px}
+  #saved{color:green;margin-left:10px}
+</style>
+</head>
+<body>
+  <h2>PalaniAndawar – Settings</h2>
+
+  <label>Redirect URL (paste this into your Fyers API app)</label>
+  <code id="redir">…</code>
+  <div class="hint">myapi.fyers.in → your app → Redirect URL. It must match exactly.</div>
+
+  <label for="appId">Fyers App ID</label>
+  <input id="appId" placeholder="e.g. ABCD1234EF-100">
+
+  <label for="secret">Fyers Secret ID</label>
+  <input id="secret" type="password">
+  <div class="hint">Stored only in this browser (chrome.storage.local). It's used once a day to turn the login code into a token.</div>
+
+  <label for="underlying">Default index</label>
+  <select id="underlying">
+    <option>NIFTY</option><option>BANKNIFTY</option><option>FINNIFTY</option><option>MIDCPNIFTY</option><option>SENSEX</option>
+  </select>
+
+  <label><input type="checkbox" id="autoDetect"> Auto-pick the index from the Kite chart you're viewing</label>
+
+  <label for="strikeCount">Strikes above & below ATM (1–50)</label>
+  <input id="strikeCount" type="number" min="1" max="50">
+
+  <label for="intervalSec">Auto refresh every</label>
+  <select id="intervalSec">
+    <option value="30">30 seconds</option><option value="60">1 minute</option>
+    <option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
+  </select>
+  <div class="hint">Refreshes run while a Kite tab is open, during market hours (Mon–Fri 9:15–15:30 IST).</div>
+
+  <h3 style="margin-top:28px">Panel look</h3>
+
+  <label for="layout">View</label>
+  <select id="layout">
+    <option value="horizontal">Horizontal (rows per strike, like a price ladder)</option>
+    <option value="vertical">Vertical (columns per strike, like Sensibull)</option>
+  </select>
+
+  <label for="opacity">Opacity: <span id="opv"></span>%</label>
+  <input id="opacity" type="range" min="20" max="100" step="5" style="padding:0">
+
+  <label for="deltaMode">OI change window (striped / dashed part of the bars)</label>
+  <select id="deltaMode">
+    <option value="5">Last 5 mins</option><option value="10">Last 10 mins</option><option value="15">Last 15 mins</option>
+    <option value="30">Last 30 mins</option><option value="60">Last 1 hr</option><option value="120">Last 2 hrs</option>
+    <option value="180">Last 3 hrs</option>
+    <option value="open">Since first fetch today (after your morning login)</option>
+    <option value="prev">vs previous day's close</option>
+  </select>
+  <div class="hint">Layout, opacity and window apply instantly, and you can also change them from the panel (⇄ button and dropdown).</div>
+
+  <button id="save">Save</button><span id="saved"></span>
+  <script src="options.js"></script>
+</body>
+</html>

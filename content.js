@@ -1,0 +1,765 @@
+// PalaniAndawar content script: one floating panel on kite.zerodha.com with three views
+//   OI    – strike-wise Call/Put OI (Fyers)
+//   AVG   – quantity & price averaging calculator (Kite positions / holdings / open orders)
+//   Trend – market trend from SuperTrend, EMA 9/21, DMI and day open (Fyers candles)
+// Shadow DOM so Kite's CSS can't interfere.
+(() => {
+  if (window.top !== window || document.getElementById("kite-oi-overlay-host")) return;
+
+  const host = document.createElement("div");
+  host.id = "kite-oi-overlay-host";
+  host.style.cssText = "position:fixed;z-index:2147483646;top:120px;right:16px;";
+  document.documentElement.appendChild(host);
+  const root = host.attachShadow({ mode: "open" });
+
+  const WINDOWS = [
+    ["5", "Last 5 mins"], ["10", "Last 10 mins"], ["15", "Last 15 mins"], ["30", "Last 30 mins"],
+    ["60", "Last 1 hr"], ["120", "Last 2 hrs"], ["180", "Last 3 hrs"],
+    ["open", "Since first fetch today"], ["prev", "vs previous day"],
+  ];
+  const RES = [["1", "1 min"], ["3", "3 min"], ["5", "5 min"], ["15", "15 min"], ["30", "30 min"], ["60", "1 hour"]];
+
+  root.innerHTML = `
+  <style>
+    :host{all:initial}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    .p{position:relative;display:flex;flex-direction:column;width:320px;min-width:240px;min-height:60px;max-width:96vw;max-height:94vh;
+       font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:rgb(24,24,27);
+       border:1px solid #3a3a40;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
+    .p.min{height:auto!important;min-height:0}
+    .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
+    .p.sized #vOI .body{flex:1 1 auto;min-height:0;max-height:none}
+    .rz{position:absolute;z-index:5;touch-action:none}
+    .rz.r{top:0;right:0;bottom:12px;width:6px;cursor:ew-resize}
+    .rz.b{left:0;right:12px;bottom:0;height:6px;cursor:ns-resize}
+    .rz.br{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;
+       background:linear-gradient(135deg,transparent 50%,#6a6a74 50%,#6a6a74 58%,transparent 58%,transparent 70%,#6a6a74 70%,#6a6a74 78%,transparent 78%)}
+    .rz.r:hover,.rz.b:hover{background:rgba(56,126,209,.35)}
+    .min .rz.b,.min .rz.br{display:none}
+    .h{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:7px 9px;background:#2a2a30;cursor:move;user-select:none;touch-action:none}
+    .h b{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    button,select{font:inherit;color:#e6e6e6;background:#3a3a42;border:1px solid #4a4a52;border-radius:5px;padding:2px 6px;cursor:pointer}
+    button:hover{background:#4a4a54}
+    button:disabled{opacity:.4;cursor:default}
+    .tab{font-weight:600;font-size:11px}
+    .tab.on{background:#387ed1;border-color:#387ed1;color:#fff}
+    .bar{display:flex;gap:6px;align-items:center;padding:6px 9px;border-bottom:1px solid #333;flex-wrap:wrap}
+    .meta{padding:4px 9px;color:#aaa;display:flex;justify-content:space-between;gap:6px}
+    .body{max-height:60vh;overflow:auto;padding:4px 0}
+    .bar,.meta,.leg,.tbar,.altp{flex:0 0 auto}
+    .msg{padding:14px 10px;text-align:center;color:#ccc}
+    .leg{display:flex;gap:10px;padding:6px 9px;border-top:1px solid #333;color:#aaa;flex-wrap:wrap}
+    .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
+    .ce{background:#e5534b}.pe{background:#46c768}
+    .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
+         white-space:pre;font-size:11px;display:none;z-index:2147483647}
+    .min .view{display:none!important}
+    .inc{position:absolute;background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 4px)}
+    .dec{position:absolute;border:1px dashed rgba(255,255,255,.6)}
+
+    /* OI horizontal */
+    .row{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px;padding:2px 9px}
+    .row.atm .k{color:#ffd54f;font-weight:600}
+    .k{text-align:right;color:#bbb;font-variant-numeric:tabular-nums}
+    .bars{display:flex;flex-direction:column;gap:2px}
+    .hb{height:7px;border-radius:2px;position:relative;min-width:1px}
+    .hb .inc{top:0;bottom:0;right:0}
+    .hb .dec{top:-1px;bottom:-1px;left:100%;border-left:none}
+    .spot{display:flex;align-items:center;gap:6px;padding:1px 9px;color:#4fc3f7;font-size:11px}
+    .spot:before,.spot:after{content:"";flex:1;border-top:1px dashed #4fc3f7}
+
+    /* OI vertical */
+    .vwrap{position:relative;display:flex;align-items:flex-end;gap:4px;height:210px;padding:16px 10px 0;border-bottom:1px solid #444}
+    .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:1px;height:100%;min-width:14px}
+    .vb{width:45%;max-width:12px;border-radius:2px 2px 0 0;position:relative;min-height:1px}
+    .vb .inc{left:0;right:0;top:0}
+    .vb .dec{left:-1px;right:-1px;bottom:100%;border-bottom:none}
+    .vlabels{display:flex;gap:4px;padding:3px 10px 4px}
+    .vlabels span{flex:1;min-width:14px;text-align:center;font-size:10px;color:#bbb;writing-mode:vertical-rl;transform:rotate(180deg);height:40px}
+    .vlabels span.atm{color:#ffd54f;font-weight:600}
+    .vspot{position:absolute;top:0;bottom:0;border-left:1px dashed #4fc3f7;pointer-events:none}
+    .vspot i{position:absolute;top:0;left:3px;color:#4fc3f7;font-size:10px;font-style:normal;white-space:nowrap}
+
+    /* AVG */
+    .altp{padding:5px 9px;gap:6px;border-bottom:1px solid #333;color:#aaa;display:flex;justify-content:space-between;align-items:center}
+    .altp b{color:#e6e6e6}
+    .abody{padding:8px 9px}
+    table{width:100%;border-collapse:collapse}
+    th{text-align:left;font-weight:500;color:#888;font-size:10px;padding-bottom:3px}
+    td{padding:2px}
+    td.lbl{width:32px;color:#999;font-size:10px;white-space:nowrap}
+    td.act{width:46px;white-space:nowrap;text-align:right}
+    input{width:100%;min-width:0;padding:4px 5px;border:1px solid #4a4a52;border-radius:4px;font:inherit;color:#e6e6e6;background:#1f1f24}
+    input:focus{outline:none;border-color:#387ed1}
+    input[readonly]{background:#2a2a30;border-color:#3a3a40}
+    tr.ord input{background:#3a3220;border-color:#6b5a2e}
+    tr.off input{opacity:.4;text-decoration:line-through}
+    .ib{background:none;border:none;cursor:pointer;font-size:14px;line-height:1;padding:2px 3px;color:#6aa6ef}
+    .ib.x{color:#e5534b}
+    .pin{opacity:.4}.pin.on{opacity:1}
+    .abtns{display:flex;gap:4px;margin-top:6px}
+    .abtns button{flex:1}
+    .res{margin-top:8px;background:#202026;border:1px solid #333;border-radius:6px;padding:6px 8px}
+    .res div{display:flex;justify-content:space-between;gap:6px;padding:1px 0}
+    .res .big{font-size:14px;font-weight:700;color:#6aa6ef}
+    .res .sub{color:#888;font-size:11px}
+    .g{color:#46c768}.r{color:#e5534b}
+    .st{font-size:10px;color:#888;padding:0 9px 7px}
+
+    /* Trend */
+    .tbar{display:flex;gap:6px;align-items:center;padding:6px 9px;border-bottom:1px solid #333;color:#aaa}
+    .tbar span{flex:1;text-align:right}
+    .tbody{padding:9px}
+    .card{background:#151a24;border:1px solid #2a3140;border-left:4px solid #888;border-radius:8px;padding:9px 11px}
+    .card.bull{border-left-color:#22b45e}.card.bear{border-left-color:#e5534b}.card.side{border-left-color:#e0a82e}
+    .ct{display:flex;justify-content:space-between;color:#c9ccd3;font-weight:700;letter-spacing:.3px}
+    .ct .ts{font-weight:400;color:#8a90a0;letter-spacing:0}
+    .tbig{font-size:21px;font-weight:700;margin:3px 0 2px}
+    .bull .tbig{color:#22b45e}.bear .tbig{color:#e5534b}.side .tbig{color:#e0a82e}
+    .tm{color:#8a90a0}
+    .chips{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
+    .chip{white-space:nowrap}.chip.up{color:#22b45e}.chip.dn{color:#e5534b}
+    .terr{color:#e0a82e;padding-top:6px;font-size:11px}
+  </style>
+  <div class="p" id="p">
+    <div class="h" id="drag"><b id="title">OI</b>
+      <button id="tAV" class="tab" title="Average calculator">AVG</button>
+      <button id="tTR" class="tab" title="Market trend">Trend</button>
+      <button id="lay" title="Switch horizontal / vertical">⇄</button>
+      <button id="out" title="Log out of Fyers">⏻</button>
+      <button id="ref" title="Refresh now">⟳</button>
+      <button id="min" title="Minimise">–</button>
+    </div>
+
+    <div class="view" id="vOI">
+      <div class="bar">
+        <select id="und">
+          <option>NIFTY</option><option>BANKNIFTY</option><option>FINNIFTY</option><option>MIDCPNIFTY</option><option>SENSEX</option>
+        </select>
+        <select id="exp"></select>
+        <select id="mode" title="OI change window (striped / dashed part)">
+          ${WINDOWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="meta"><span id="m1"></span><span id="m2"></span></div>
+      <div class="body" id="body"></div>
+      <div class="leg">
+        <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
+        <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span>
+      </div>
+    </div>
+
+    <div class="view" id="vAV" hidden>
+      <div class="altp"><span id="aSym">—</span>
+        <span>LTP <b id="aLtp">—</b><button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></span></div>
+      <div class="abody">
+        <table><thead><tr><th></th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
+        <div class="abtns">
+          <button id="aAdd">+ Buy</button><button id="aUse">@ LTP</button><button id="aClr">Clear</button>
+        </div>
+        <div class="res" id="aRes"></div>
+      </div>
+      <div class="st" id="aSt">—</div>
+    </div>
+
+    <div class="view" id="vTR" hidden>
+      <div class="tbar">Candles
+        <select id="tRes">${RES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+        <span id="tUpd"></span></div>
+      <div class="tbody" id="tBody"></div>
+    </div>
+    <div class="rz r" data-rz="r" title="Drag to resize width"></div>
+    <div class="rz b" data-rz="b" title="Drag to resize height"></div>
+    <div class="rz br" data-rz="br" title="Drag to resize · double-click to reset size"></div>
+  </div>
+  <div class="tip" id="tip"></div>`;
+
+  const $ = (id) => root.getElementById(id);
+  const fmt = (n) => {
+    const a = Math.abs(n);
+    if (a >= 1e7) return (n / 1e7).toFixed(2) + "Cr";
+    if (a >= 1e5) return (n / 1e5).toFixed(2) + "L";
+    if (a >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return String(n);
+  };
+  const hhmm = (t) => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 60, view: "oi", trendRes: "5", size: null };
+  let nextAt = Date.now() + 60000;
+  let lastSnap = null, oiTitle = "OI";
+
+  // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel
+  ["keydown", "keyup", "keypress"].forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
+
+  // ---- views ----
+  const isMin = () => $("p").classList.contains("min");
+  function setTitle() {
+    const t = ui.view === "avg" ? "Avg Calc" : ui.view === "trend" ? `${lastSnap?.underlying || "Market"} Trend` : oiTitle;
+    $("title").textContent = t; $("title").title = t;
+  }
+  function applyLook() {
+    const p = $("p");
+    p.style.background = `rgba(24,24,27,${Math.min(100, Math.max(20, ui.opacity)) / 100})`;
+    const vert = ui.view === "oi" && ui.layout === "vertical";
+    const w = ui.size?.w, h = ui.size?.h;
+    p.style.width = w ? w + "px" : vert ? "auto" : "320px";
+    p.style.minWidth = !w && vert ? "420px" : "";
+    p.style.height = h ? h + "px" : "";
+    p.classList.toggle("sized", !!h);
+    $("mode").value = ui.mode;
+    $("tRes").value = ui.trendRes;
+    $("vOI").hidden = ui.view !== "oi";
+    $("vAV").hidden = ui.view !== "avg";
+    $("vTR").hidden = ui.view !== "trend";
+    $("tAV").classList.toggle("on", ui.view === "avg");
+    $("tTR").classList.toggle("on", ui.view === "trend");
+    $("lay").hidden = ui.view !== "oi";
+    setTitle();
+  }
+  function setView(v) {
+    ui.view = ui.view === v ? "oi" : v; // clicking the active tab goes back to OI
+    chrome.storage.local.set({ panelView: ui.view });
+    applyLook();
+    onViewShown();
+  }
+  function onViewShown() {
+    if (isMin()) return;
+    if (ui.view === "avg") { avgRefresh(true); avgLtp(); avgSync(); }
+    if (ui.view === "trend") { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
+  }
+  $("tAV").onclick = () => setView("avg");
+  $("tTR").onclick = () => setView("trend");
+
+  // ---- drag + minimise (position remembered) ----
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "layout", "opacity", "intervalSec", "panelView", "trendRes", "panelSize"]).then((v) => {
+    if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
+    if (v.panelMin) $("p").classList.add("min");
+    if (v.deltaMode) ui.mode = v.deltaMode;
+    if (v.layout) ui.layout = v.layout;
+    if (v.opacity != null) ui.opacity = +v.opacity;
+    if (v.intervalSec) ui.intervalSec = +v.intervalSec;
+    if (v.panelView) ui.view = v.panelView;
+    if (v.trendRes) ui.trendRes = String(v.trendRes);
+    if (v.panelSize) ui.size = v.panelSize;
+    applyLook();
+    keepOnScreen();
+    onViewShown();
+  });
+  // Move: drag the header. Resize: drag the right edge, bottom edge or corner (pointer events → mouse, pen, touch).
+  function keepOnScreen() {
+    const r = host.getBoundingClientRect();
+    if (host.style.left && host.style.left !== "auto") {
+      host.style.left = Math.max(0, Math.min(innerWidth - Math.min(r.width, 120), r.left)) + "px";
+    }
+    host.style.top = Math.max(0, Math.min(innerHeight - 36, r.top)) + "px";
+  }
+  addEventListener("resize", keepOnScreen);
+
+  function track(e, onMove, onEnd) {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev) => onMove(ev);
+    const up = () => {
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      onEnd();
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
+  $("drag").addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button,select")) return;
+    const r = host.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    track(e, (ev) => {
+      host.style.left = Math.max(0, Math.min(innerWidth - 120, ev.clientX - dx)) + "px";
+      host.style.top = Math.max(0, Math.min(innerHeight - 36, ev.clientY - dy)) + "px";
+      host.style.right = "auto";
+    }, () => chrome.storage.local.set({ panelPos: { top: host.style.top, left: host.style.left } }));
+  });
+  root.querySelectorAll(".rz").forEach((h) => {
+    h.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const p = $("p"), r = p.getBoundingClientRect(), kind = h.dataset.rz;
+      const sx = e.clientX, sy = e.clientY;
+      // pin the panel by its left/top so it grows right/down
+      const hr = host.getBoundingClientRect();
+      Object.assign(host.style, { left: hr.left + "px", top: hr.top + "px", right: "auto" });
+      const size = { w: Math.round(r.width), h: ui.size?.h || null };
+      track(e, (ev) => {
+        if (kind !== "b") size.w = Math.round(Math.max(240, Math.min(innerWidth - hr.left - 4, r.width + ev.clientX - sx)));
+        if (kind !== "r") size.h = Math.round(Math.max(120, Math.min(innerHeight - hr.top - 4, r.height + ev.clientY - sy)));
+        ui.size = { ...size };
+        applyLook();
+      }, () => chrome.storage.local.set({ panelSize: ui.size, panelPos: { top: host.style.top, left: host.style.left } }));
+    });
+  });
+  root.querySelector(".rz.br").addEventListener("dblclick", () => {
+    ui.size = null; applyLook(); chrome.storage.local.remove("panelSize");
+  });
+  $("min").onclick = () => { chrome.storage.local.set({ panelMin: $("p").classList.toggle("min") }); onViewShown(); };
+  $("lay").onclick = () => chrome.storage.local.set({ layout: ui.layout === "vertical" ? "horizontal" : "vertical" });
+  $("ref").onclick = () => {
+    nextAt = Date.now() + ui.intervalSec * 1000; send("refresh");
+    if (ui.view === "avg") avgSync();
+    if (ui.view === "trend") send("trend", "force");
+  };
+  $("out").onclick = () => { if (confirmOut()) send("logout"); };
+  function confirmOut() {
+    const b = $("out");
+    if (b.dataset.arm) { delete b.dataset.arm; b.textContent = "⏻"; return true; }
+    b.dataset.arm = "1"; b.textContent = "Log out?";
+    setTimeout(() => { delete b.dataset.arm; b.textContent = "⏻"; }, 3000);
+    return false;
+  }
+  $("und").onchange = (e) => chrome.storage.local.set({ underlying: e.target.value, expiryTs: "", autoDetect: false });
+  $("exp").onchange = (e) => chrome.storage.local.set({ expiryTs: e.target.value });
+  $("mode").onchange = (e) => chrome.storage.local.set({ deltaMode: e.target.value });
+  $("tRes").onchange = (e) => { $("tUpd").textContent = "loading…"; chrome.storage.local.set({ trendRes: e.target.value }); };
+
+  // ---- tooltip ----
+  const tip = $("tip");
+  root.addEventListener("mousemove", (e) => {
+    const el = e.composedPath().find((n) => n.dataset && n.dataset.tip);
+    if (!el) { tip.style.display = "none"; return; }
+    tip.textContent = el.dataset.tip;
+    tip.style.display = "block";
+    const left = e.clientX - tip.offsetWidth - 12;
+    tip.style.left = (left < 0 ? e.clientX + 12 : left) + "px";
+    tip.style.top = e.clientY + 10 + "px";
+  });
+
+  // =====================================================================
+  // OI view
+  // =====================================================================
+  function deltaSource(snap, history) {
+    if (ui.mode === "prev") {
+      const m = {};
+      for (const r of snap.rows) m[r.strike] = [r.ce?.ch || 0, r.pe?.ch || 0];
+      return { cur: null, base: m, prev: true, since: null };
+    }
+    const pts = history && history.key === snap.historyKey ? history.points : [];
+    if (!pts.length) return { base: null, since: null };
+    let ref = pts[0];
+    if (ui.mode !== "open") {
+      const target = snap.at - +ui.mode * 60000;
+      for (const p of pts) { if (p.at <= target + 20000) ref = p; else break; }
+    }
+    return { base: ref.oi, since: ref.at };
+  }
+  function delta(src, r, side) {
+    const i = side === "ce" ? 0 : 1;
+    if (!src.base) return 0;
+    if (src.prev) return src.base[r.strike]?.[i] || 0;
+    const b = src.base[r.strike]?.[i];
+    return b == null ? 0 : (r[side]?.oi || 0) - b;
+  }
+  function tipFor(r, dc, dp) {
+    const s = (d) => `${d >= 0 ? "+" : ""}${fmt(d)}`;
+    return `${r.strike}\nCall OI ${fmt(r.ce?.oi || 0)}  (${s(dc)})  LTP ${r.ce?.ltp ?? "–"}` +
+           `\nPut  OI ${fmt(r.pe?.oi || 0)}  (${s(dp)})  LTP ${r.pe?.ltp ?? "–"}`;
+  }
+  function changeMarks(oi, d, horizontal) {
+    if (d > 0 && oi > 0) {
+      const pct = Math.min(100, (d / oi) * 100);
+      return `<i class="inc" style="${horizontal ? "width" : "height"}:${pct}%"></i>`;
+    }
+    if (d < 0) {
+      const pct = Math.min(200, (-d / Math.max(oi, 1)) * 100);
+      return `<i class="dec" style="${horizontal ? "width" : "height"}:${pct}%"></i>`;
+    }
+    return "";
+  }
+  function renderHorizontal(snap, src, max, step) {
+    let html = "", spotDrawn = false;
+    for (const r of snap.rows) {
+      if (!spotDrawn && snap.spot != null && r.strike < snap.spot) {
+        html += `<div class="spot">${snap.spot}</div>`; spotDrawn = true;
+      }
+      const dc = delta(src, r, "ce"), dp = delta(src, r, "pe");
+      const atm = snap.spot != null && Math.abs(r.strike - snap.spot) < step / 2;
+      const bar = (cls, oi, d) =>
+        `<div class="hb ${cls}" style="width:${(oi / max) * 100}%">${changeMarks(oi, d, true)}</div>`;
+      html += `<div class="row${atm ? " atm" : ""}" data-tip="${tipFor(r, dc, dp)}">
+        <div class="k">${r.strike}</div>
+        <div class="bars">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>
+      </div>`;
+    }
+    if (!spotDrawn && snap.spot != null) html += `<div class="spot">${snap.spot}</div>`;
+    return html;
+  }
+  function renderVertical(snap, src, max, step) {
+    const rows = [...snap.rows].reverse();
+    let cols = "", labels = "";
+    for (const r of rows) {
+      const dc = delta(src, r, "ce"), dp = delta(src, r, "pe");
+      const atm = snap.spot != null && Math.abs(r.strike - snap.spot) < step / 2;
+      const bar = (cls, oi, d) =>
+        `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d, false)}</div>`;
+      cols += `<div class="col" data-tip="${tipFor(r, dc, dp)}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
+      labels += `<span class="${atm ? "atm" : ""}">${r.strike}</span>`;
+    }
+    let spotHtml = "";
+    if (snap.spot != null && rows.length > 1) {
+      const lo = rows[0].strike, hi = rows[rows.length - 1].strike;
+      if (snap.spot >= lo && snap.spot <= hi) {
+        const frac = (snap.spot - lo) / (hi - lo);
+        const n = rows.length;
+        const pct = ((0.5 + frac * (n - 1)) / n) * 100;
+        spotHtml = `<div class="vspot" style="left:calc(10px + (100% - 20px) * ${pct / 100})"><i>${snap.spot}</i></div>`;
+      }
+    }
+    return `<div class="vwrap" style="width:${Math.max(400, rows.length * 26)}px">${cols}${spotHtml}</div>
+            <div class="vlabels" style="width:${Math.max(400, rows.length * 26)}px">${labels}</div>`;
+  }
+  function statusView(st, enabled) {
+    if (enabled === false) return `<div class="msg">Overlay is switched off (toolbar icon → turn on).</div>`;
+    if (!st) return `<div class="msg">Starting…</div>`;
+    if (st.status === "need_login" || st.status === "logged_out")
+      return `<div class="msg">Today's Fyers login needed.<br><br><button class="login">Login with Fyers</button></div>`;
+    if (st.status === "error") return `<div class="msg">⚠ ${esc(st.message || "Error")}<br><br><button class="login">Login again</button></div>`;
+    return null;
+  }
+  function wireLogin() {
+    root.querySelectorAll(".login").forEach((lb) => {
+      lb.onclick = () => { lb.textContent = "Opening Fyers…"; send("login"); };
+    });
+  }
+
+  async function render(snap) {
+    const { status, enabled, history } = await chrome.storage.local.get(["status", "enabled", "history"]);
+    lastSnap = snap;
+    applyLook();
+    const body = $("body");
+    const sv = statusView(status, enabled);
+
+    if (!snap || (sv && status?.status !== "error")) {
+      body.innerHTML = sv || `<div class="msg">Waiting for data…</div>`;
+      $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = "";
+      wireLogin();
+      return;
+    }
+
+    oiTitle = `${snap.underlying} OI · ${snap.expiryLabel}`;
+    setTitle();
+    $("und").value = snap.underlying;
+    const exp = $("exp");
+    exp.innerHTML = snap.expiries.map((e) => `<option value="${e.ts}">${e.label}</option>`).join("");
+    const cur = snap.expiries.find((e) => e.label === snap.expiryLabel);
+    if (cur) exp.value = cur.ts;
+
+    const pcr = snap.callOi ? (snap.putOi / snap.callOi).toFixed(2) : "–";
+    $("m1").textContent = `Spot ${snap.spot ?? "–"} · PCR ${pcr}${snap.vix ? " · VIX " + snap.vix : ""}`;
+    marketClosed = status?.status === "market_closed";
+    lastAt = snap.at;
+    paintClock();
+
+    const src = deltaSource(snap, history);
+    $("chg").textContent = src.prev ? "Δ vs prev day" : src.since ? `Δ since ${hhmm(src.since)}` : "";
+
+    const max = Math.max(1, ...snap.rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
+    const step = snap.rows.length > 1 ? Math.abs(snap.rows[0].strike - snap.rows[1].strike) : 50;
+    body.innerHTML = (sv || "") +
+      (ui.layout === "vertical" ? renderVertical(snap, src, max, step) : renderHorizontal(snap, src, max, step));
+    wireLogin();
+  }
+
+  // =====================================================================
+  // Trend view
+  // =====================================================================
+  function renderTrend({ trend, trendError, status } = {}) {
+    const b = $("tBody");
+    const loginNeeded = status && (status.status === "need_login" || status.status === "logged_out");
+    if (loginNeeded) {
+      b.innerHTML = `<div class="msg">Trend uses Fyers candles.<br>Today's Fyers login needed.<br><br><button class="login">Login with Fyers</button></div>`;
+      $("tUpd").textContent = ""; wireLogin(); return;
+    }
+    if (!trend) {
+      b.innerHTML = trendError ? `<div class="msg">⚠ ${esc(trendError)}</div>` : `<div class="msg">Loading trend…</div>`;
+      $("tUpd").textContent = ""; return;
+    }
+    const { score, votes, adx } = trend;
+    const dirCls = score >= 2 ? "bull" : score <= -2 ? "bear" : "side";
+    const dirTxt = score >= 2 ? "Bullish ▲" : score <= -2 ? "Bearish ▼" : "Sideways ◆";
+    const strength = adx < 20 ? "weak" : adx < 30 ? "moderate" : "strong";
+    const d = new Date(trend.lastTs);
+    const ts = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm(d)}`;
+    const close = trend.close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const stale = trend.res !== ui.trendRes || (lastSnap && trend.underlying !== lastSnap.underlying);
+    b.innerHTML = `
+      <div class="card ${dirCls}">
+        <div class="ct"><span>${esc(trend.underlying)} TREND</span><span class="ts">${ts}</span></div>
+        <div class="tbig">${dirTxt} · ${strength}</div>
+        <div class="tm" data-tip="ADX < 20 weak · 20–30 moderate · > 30 strong">ADX ${adx.toFixed(1)} · ${score > 0 ? "+" : ""}${score} of ${votes.length} votes · ${esc(trend.underlying)} ${close}</div>
+        <div class="chips">${votes.map((v) =>
+          `<span class="chip ${v.up ? "up" : "dn"}" data-tip="${esc(v.detail)}">${v.up ? "▲" : "▼"} ${esc(v.label)}</span>`).join("")}</div>
+        ${trendError ? `<div class="terr">⚠ ${esc(trendError)} (showing last result)</div>` : ""}
+      </div>`;
+    $("tUpd").textContent = stale ? "updating…" : `updated ${hhmm(trend.at)}`;
+  }
+
+  // =====================================================================
+  // AVG view (averaging calculator)
+  //   Hold – your actual position (positions, else holdings)
+  //   Ord  – open orders for this instrument
+  //   #n   – manual what-if rows; ⏸ leaves a row out of the calculation
+  // =====================================================================
+  const AVG_KEY = "kiteAvgCalcState";
+  const avgDefaults = { token: null, tracked: null, pinned: false, manual: [{ qty: "", price: "", paused: false }], pausedOrders: {} };
+  let av = structuredClone(avgDefaults);
+  // side: 1 = long/buy, -1 = short/sell. What-if rows follow it, so option sellers can average a short.
+  let hold = { qty: 0, price: 0, src: "" }, orders = [], apiLtp = NaN, side = 1;
+  const anum = (v) => { const n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) ? n : NaN; };
+  const afmt = (n, d = 2) => isFinite(n) ? n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
+  const afmtQty = (n) => (isFinite(n) ? n.toLocaleString("en-IN") : "—");
+  const avgSave = () => { try { chrome.storage.local.set({ [AVG_KEY]: av }); } catch (e) {} };
+  const avgVisible = () => ui.view === "avg" && !isMin() && host.style.display !== "none";
+
+  function titleLtp() {
+    const m = document.title.match(/^(.*?)\s+([\d,]+(?:\.\d+)?)\s*-\s*Kite/i);
+    return m ? { symbol: m[1].trim(), ltp: anum(m[2]) } : { symbol: null, ltp: NaN };
+  }
+  function readLtp() {
+    const t = titleLtp(), tr = av.tracked;
+    if (!tr) return t;
+    const label = `${tr.sym} (${tr.exch})`;
+    if (t.symbol && t.symbol.replace(/\s+/g, "").startsWith(tr.sym)) return { symbol: label, ltp: t.ltp };
+    return { symbol: label, ltp: apiLtp };
+  }
+  function currentInstrument() {
+    const m = location.pathname.match(/\/chart\/[^/]+\/[^/]+\/([^/]+)\/([^/]+)\/(\d+)/);
+    return m ? { exch: m[1], sym: decodeURIComponent(m[2]), token: +m[3] } : null;
+  }
+  async function kiteGet(path) {
+    const tok = (document.cookie.match(/(?:^|;\s*)enctoken=([^;]+)/) || [])[1];
+    const r = await fetch(path, {
+      credentials: "include",
+      headers: tok ? { Authorization: "enctoken " + decodeURIComponent(tok) } : {},
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return (await r.json()).data;
+  }
+
+  let lastSig = "";
+  function avgRows(force) {
+    const sig = JSON.stringify([hold.qty, hold.price, orders, av.manual.map((m) => m.paused), av.manual.length, av.pausedOrders]);
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+    const pb = (p) => `<button class="ib" data-act="pause" title="${p ? "Resume" : "Pause"}">${p ? "▶" : "⏸"}</button>`;
+    // Hold row (locked) only when Kite shows an open position; its qty/avg are Kite's own numbers,
+    // so trades already closed earlier don't count. No position → the first row is a normal typing row.
+    let html = hold.qty ? `<tr data-tip="Your open position, from Kite ${esc(hold.src)}"><td class="lbl">Hold</td>
+      <td><input readonly value="${hold.qty}"></td>
+      <td><input readonly value="${+hold.price.toFixed(2)}"></td><td class="act"></td></tr>` : "";
+    orders.forEach((o) => {
+      const p = !!av.pausedOrders[o.id];
+      html += `<tr class="ord ${p ? "off" : ""}" data-oid="${esc(o.id)}" data-tip="${esc(o.label)}"><td class="lbl">Ord</td>
+        <td><input readonly value="${o.qty}"></td><td><input readonly value="${o.price}"></td>
+        <td class="act">${pb(p)}</td></tr>`;
+    });
+    av.manual.forEach((m, i) => {
+      html += `<tr class="${m.paused ? "off" : ""}" data-mi="${i}"><td class="lbl">#${i + 1}</td>
+        <td><input data-k="qty" inputmode="numeric" placeholder="Qty" value="${esc(m.qty)}"></td>
+        <td><input data-k="price" inputmode="decimal" placeholder="Price" value="${esc(m.price)}"></td>
+        <td class="act">${pb(m.paused)}<button class="ib x" data-act="del" title="Remove">×</button></td></tr>`;
+    });
+    $("aRows").innerHTML = html;
+  }
+  function avgCalc() {
+    const { ltp } = readLtp();
+    let q = hold.qty, v = hold.qty * hold.price, extra = 0;
+    orders.forEach((o) => { if (!av.pausedOrders[o.id]) { q += o.qty; v += o.qty * o.price; extra++; } });
+    av.manual.forEach((m) => {
+      const tq = anum(m.qty), mp = anum(m.price);
+      const mq = tq < 0 ? tq : side * tq; // plain qty = add in the position's direction; a typed minus is kept
+      if (!m.paused && isFinite(mq) && isFinite(mp) && mq) { q += mq; v += mq * mp; extra++; }
+    });
+    const avg = q ? v / q : NaN;
+    const pnlLine = (label, qq, aa) => {
+      if (!qq || !isFinite(ltp)) return "";
+      const pnl = (ltp - aa) * qq, pct = ((ltp - aa) / aa) * 100 * Math.sign(qq);
+      return `<div><span>${label}</span><span class="${pnl >= 0 ? "g" : "r"}">${afmt(pnl)} (${afmt(pct)}%)</span></div>`;
+    };
+    const calculated = extra > 0;
+    $("aRes").innerHTML = `
+      <div><span>Total qty</span><b>${afmtQty(q)}</b></div>
+      <div><span>${q < 0 ? "Sold value" : "Invested"}</span><b>₹${afmt(Math.abs(v))}</b></div>
+      <div><span>${calculated ? "New avg" : "Avg price"}</span><span class="big">${afmt(avg)}</span></div>
+      ${calculated
+        ? pnlLine("Calc P&amp;L", q, avg) + (hold.qty ? `<div class="sub"><span>Actual: avg ${afmt(hold.price)}</span><span>${afmtQty(hold.qty)} qty</span></div>` : "")
+        : pnlLine("P&amp;L", q, avg)}`;
+    $("aUse").disabled = !isFinite(ltp);
+    $("aAdd").textContent = side < 0 ? "+ Sell" : "+ Buy";
+  }
+  const avgRefresh = (force) => { avgRows(force); avgCalc(); };
+  function avgLtp() {
+    const { symbol, ltp } = readLtp();
+    $("aSym").textContent = symbol || "Open a chart for LTP";
+    $("aLtp").textContent = afmt(ltp);
+    avgCalc();
+  }
+
+  $("vAV").addEventListener("input", (e) => {
+    const tr = e.target.closest("tr[data-mi]");
+    if (!tr) return;
+    av.manual[+tr.dataset.mi][e.target.dataset.k] = e.target.value;
+    avgCalc(); avgSave();
+  });
+  $("vAV").addEventListener("click", (e) => {
+    const el = e.target;
+    if (el.id === "aPin") { av.pinned = !av.pinned; el.classList.toggle("on", av.pinned); avgSave(); avgSync(); return; }
+    if (el.id === "aAdd") av.manual.push({ qty: "", price: "", paused: false });
+    else if (el.id === "aUse") {
+      const { ltp } = readLtp();
+      if (isFinite(ltp)) av.manual.push({ qty: "", price: String(ltp), paused: false });
+    } else if (el.id === "aClr") av.manual = [{ qty: "", price: "", paused: false }];
+    else if (el.dataset.act) {
+      const tr = el.closest("tr");
+      if (tr.dataset.oid) {
+        const id = tr.dataset.oid;
+        if (av.pausedOrders[id]) delete av.pausedOrders[id]; else av.pausedOrders[id] = true;
+      } else if (tr.dataset.mi !== undefined) {
+        const i = +tr.dataset.mi;
+        if (el.dataset.act === "pause") av.manual[i].paused = !av.manual[i].paused;
+        if (el.dataset.act === "del") av.manual.splice(i, 1);
+        // with no locked Hold row, never leave the table empty
+        if (!hold.qty && !av.manual.length) av.manual.push({ qty: "", price: "", paused: false });
+      }
+    } else return;
+    avgRefresh(true); avgSave();
+  });
+
+  const OPEN_STATUSES = ["OPEN", "TRIGGER PENDING", "AMO REQ RECEIVED", "OPEN PENDING", "VALIDATION PENDING", "PUT ORDER REQ RECEIVED", "MODIFY PENDING"];
+  let syncing = false;
+  async function avgSync() {
+    if (!avgVisible()) return;
+    const active = currentInstrument();
+    // Follow the active chart, except index charts (no positions possible) and when pinned
+    if (active && active.exch !== "INDICES" && !av.pinned && (!av.tracked || av.tracked.token !== active.token)) av.tracked = active;
+    const ins = av.tracked;
+    if (!ins) { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; avgRefresh(); $("aSt").textContent = "Open an option/stock chart to start"; return; }
+    if (av.token !== ins.token) { // switched instrument → reset what-if rows
+      av.token = ins.token; apiLtp = NaN; side = 1;
+      av.manual = [{ qty: "", price: "", paused: false }]; av.pausedOrders = {};
+      avgSave();
+    }
+    if (syncing) return;
+    syncing = true;
+    try {
+      const [pos, hld, ord] = await Promise.all([
+        kiteGet("/oms/portfolio/positions").catch(() => null),
+        kiteGet("/oms/portfolio/holdings").catch(() => null),
+        kiteGet("/oms/orders").catch(() => null),
+      ]);
+      if (!pos && !hld && !ord) { $("aSt").textContent = "Couldn't reach Kite (logged out?)"; return; }
+      let q = 0, v = 0, src = "";
+      (pos?.net || []).forEach((p) => {
+        if (p.instrument_token === ins.token) {
+          if (p.last_price) apiLtp = p.last_price;
+          if (p.quantity) { q += p.quantity; v += p.quantity * p.average_price; src = "positions"; }
+        }
+      });
+      if (!q) (hld || []).forEach((h) => {
+        const hq = (h.quantity || 0) + (h.t1_quantity || 0);
+        if (h.instrument_token === ins.token && h.last_price && !isFinite(apiLtp)) apiLtp = h.last_price;
+        if (h.instrument_token === ins.token && hq) { q += hq; v += hq * h.average_price; src = "holdings"; }
+      });
+      hold = { qty: q, price: q ? v / q : 0, src };
+      if (!isFinite(apiLtp)) {
+        try {
+          const d = await kiteGet(`/oms/quote/ltp?i=${encodeURIComponent(ins.exch.split("-")[0] + ":" + ins.sym)}`);
+          const k = d && Object.keys(d)[0];
+          if (k && d[k].last_price) apiLtp = d[k].last_price;
+        } catch (e) {}
+      }
+      // Direction: from the position; if flat, from the open orders (only SELL orders → planning a short)
+      const open = (ord || []).filter((o) => o.instrument_token === ins.token && OPEN_STATUSES.includes(o.status));
+      const sideTxt = q < 0 ? "SELL" : q > 0 ? "BUY"
+        : open.length && open.every((o) => o.transaction_type === "SELL") ? "SELL" : "BUY";
+      side = sideTxt === "SELL" ? -1 : 1;
+      const { ltp } = readLtp();
+      orders = open
+        .filter((o) => o.transaction_type === sideTxt)
+        .map((o) => {
+          const pq = o.pending_quantity ?? (o.quantity - (o.filled_quantity || 0));
+          const price = o.price || o.trigger_price || ltp || 0;
+          return { id: o.order_id, qty: side * pq, price: +(+price).toFixed(2),
+                   label: `${o.transaction_type} ${o.order_type} ${pq} @ ${price} (${o.status})` };
+        })
+        .filter((o) => o.qty);
+      Object.keys(av.pausedOrders).forEach((id) => { if (!orders.some((o) => o.id === id)) delete av.pausedOrders[id]; });
+      avgRefresh(); avgLtp();
+      const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      $("aSt").textContent = `${av.pinned ? "📌 " : ""}${q ? `Hold from ${src}` : `No position in ${ins.sym}`} · ${orders.length} open order${orders.length === 1 ? "" : "s"} · ${t}`;
+    } finally { syncing = false; }
+  }
+  chrome.storage.local.get(AVG_KEY).then((r) => {
+    const s = r[AVG_KEY];
+    if (s && Array.isArray(s.manual)) av = { ...structuredClone(avgDefaults), ...s };
+    $("aPin").classList.toggle("on", !!av.pinned);
+    avgRefresh(true);
+    if (avgVisible()) { avgLtp(); avgSync(); }
+  });
+  new MutationObserver(() => avgVisible() && avgLtp()).observe(
+    document.querySelector("title") || document.head, { childList: true, subtree: true, characterData: true });
+  setInterval(() => { if (avgVisible() && !document.hidden) avgSync(); }, 5000);
+  setInterval(() => avgVisible() && avgLtp(), 2000);
+
+  // =====================================================================
+  // storage + timers
+  // =====================================================================
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local") return;
+    if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
+    if (ch.layout) ui.layout = ch.layout.newValue;
+    if (ch.opacity) ui.opacity = +ch.opacity.newValue;
+    if (ch.trendRes) ui.trendRes = String(ch.trendRes.newValue);
+    if (ch.intervalSec) { ui.intervalSec = +ch.intervalSec.newValue; nextAt = Date.now() + ui.intervalSec * 1000; }
+    if (ch.snapshot?.newValue) nextAt = Date.now() + ui.intervalSec * 1000;
+    if (ch.enabled) host.style.display = ch.enabled.newValue === false ? "none" : "";
+    if (ch.snapshot || ch.status || ch.enabled || ch.deltaMode || ch.layout || ch.opacity) {
+      chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
+    }
+    if ((ch.trend || ch.trendError || ch.status || ch.trendRes) && ui.view === "trend") {
+      chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend);
+    }
+  });
+
+  let marketClosed = false, lastAt = null;
+  function paintClock() {
+    if (!lastAt) return;
+    const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000));
+    $("m2").textContent = marketClosed ? `closed · ${hhmm(lastAt)}` : `${hhmm(lastAt)} · next ${left}s`;
+  }
+  setInterval(() => {
+    paintClock();
+    if (Date.now() >= nextAt) {
+      nextAt = Date.now() + ui.intervalSec * 1000;
+      if (!document.hidden && host.style.display !== "none") {
+        send("tick");
+        // Trend only while its view is open; the background calls Fyers at most once per candle
+        if (ui.view === "trend" && !isMin()) send("trend");
+      }
+    }
+  }, 1000);
+
+  // Auto-detect underlying from the Kite URL (single-page app, so poll); also re-sync AVG on chart change
+  let lastPath = "";
+  function detect() {
+    const p = decodeURIComponent(location.pathname + location.search).toUpperCase();
+    if (p === lastPath) return;
+    lastPath = p;
+    const m = p.match(/BANKNIFTY|FINNIFTY|MIDCPNIFTY|SENSEX|NIFTY/);
+    if (m) send("setUnderlying", m[0]);
+    avgSync();
+  }
+  setInterval(detect, 1000);
+  detect();
+
+  chrome.storage.local.get(["snapshot", "enabled"]).then((v) => {
+    if (v.enabled === false) host.style.display = "none";
+    render(v.snapshot);
+  });
+  send("refresh");
+})();
