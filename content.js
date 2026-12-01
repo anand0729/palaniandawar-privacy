@@ -578,7 +578,8 @@
   let geo = null, ovWanted = false, lastSrc = null;
 
   function overlayWanted() {
-    return ui.layout === "horizontal" && ui.view === "oi" && host.style.display !== "none" &&
+    // stays on in AVG / Trend view too, so the chart keeps its OI levels
+    return ui.layout === "horizontal" && host.style.display !== "none" &&
            !!lastSnap && chartIndex() === lastSnap.underlying;
   }
   function syncOverlay() {
@@ -906,7 +907,7 @@
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
         // Fyers is asked only for the view that is open: OI every interval, Trend at most once per candle
-        if (ui.view === "oi" && (!isMin() || ovWanted)) send("tick"); // overlay on chart still needs data
+        if ((ui.view === "oi" && !isMin()) || ovWanted) send("tick"); // the chart overlay needs OI data in any view
 
         if (ui.view === "trend" && !isMin()) send("trend");
       }
