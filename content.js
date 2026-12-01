@@ -28,7 +28,7 @@
        font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:rgb(24,24,27);
        border:1px solid #3a3a40;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
     .p.min{height:auto!important;min-height:0}
-    .win{position:fixed;width:290px;top:150px;right:350px;resize:both;min-width:160px;min-height:90px} /* drag bottom-right corner to resize */
+    .win{position:fixed;width:290px;top:150px;right:350px;resize:horizontal;min-width:160px;min-height:0} /* width: drag the corner; height always fits the content */
     #wAV{width:200px} /* compact: fits the space beside Kite's watchlist */
     #wAV .abtns button{font-size:14px;padding:1px 0}
     #wTR{top:430px;width:200px} /* compact, like AVG */
@@ -262,7 +262,7 @@
       const pos = v["winPos" + k];
       if (pos) Object.assign($("w" + k).style, { top: pos.top, left: pos.left, right: "auto" });
       const sz = v["winSize" + k];
-      if (sz) Object.assign($("w" + k).style, { width: sz.w + "px", height: sz.h + "px" });
+      if (sz) $("w" + k).style.width = sz.w + "px"; // older saved heights are ignored so windows fit their content
     }
     if (v.trendRes) ui.trendRes = String(v.trendRes);
     if (v.panelSize) ui.size = v.panelSize;
@@ -317,9 +317,9 @@
     const w = $("w" + k);
     let t = null;
     new ResizeObserver(() => {
-      if (w.hidden || !(w.style.width || w.style.height)) return;
+      if (w.hidden || !w.style.width) return;
       clearTimeout(t);
-      t = setTimeout(() => chrome.storage.local.set({ ["winSize" + k]: { w: w.offsetWidth, h: w.offsetHeight } }), 400);
+      t = setTimeout(() => chrome.storage.local.set({ ["winSize" + k]: { w: w.offsetWidth } }), 400);
     }).observe(w);
   }
   root.querySelectorAll(".rz").forEach((h) => {
