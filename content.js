@@ -614,7 +614,7 @@
     const rows = lastSnap.rows;
     const step = rows.length > 1 ? Math.abs(rows[0].strike - rows[1].strike) : 50;
     const band = Math.abs(yOf(rows[0]?.strike || 0) - yOf((rows[0]?.strike || 0) - step));
-    const bh = Math.max(2, Math.min(24, band / 2 - 1)); // each strike: half band for Call, half for Put
+    const bh = Math.max(2, Math.min(7, band * 0.18)); // thin bars: Call just above the strike price, Put just below
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     const maxW = width * 0.4, right = left + width;
     let html = "";
