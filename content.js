@@ -31,7 +31,9 @@
     .win{position:fixed;width:290px;top:150px;right:350px;resize:both;min-width:160px;min-height:90px} /* drag bottom-right corner to resize */
     #wAV{width:200px} /* compact: fits the space beside Kite's watchlist */
     #wAV .abtns button{font-size:14px;padding:1px 0}
-    #wTR{top:430px}
+    #wTR{top:430px;width:200px} /* compact, like AVG */
+    #wTR .tbody{padding:7px}
+    #wTR .tbig{font-size:17px}
     .cl{font-size:15px;line-height:1;padding:1px 8px}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -116,8 +118,6 @@
     .tbody{padding:9px}
     .card{background:#151a24;border:1px solid #2a3140;border-left:4px solid #888;border-radius:8px;padding:9px 11px}
     .card.bull{border-left-color:#22b45e}.card.bear{border-left-color:#e5534b}.card.side{border-left-color:#e0a82e}
-    .ct{display:flex;justify-content:space-between;color:#c9ccd3;font-weight:700;letter-spacing:.3px}
-    .ct .ts{font-weight:400;color:#8a90a0;letter-spacing:0}
     .tbig{font-size:21px;font-weight:700;margin:3px 0 2px}
     .bull .tbig{color:#22b45e}.bear .tbig{color:#e5534b}.side .tbig{color:#e0a82e}
     .tm{color:#8a90a0}
@@ -178,8 +178,7 @@
   <div class="p win" id="wTR" hidden>
     <div class="h wh" data-win="TR" title="Drag to move"><b id="tTitle">Trend</b><button class="cl" data-close="TR" title="Close">×</button></div>
     <div class="view" id="vTR">
-      <div class="tbar">Candles
-        <select id="tRes">${RES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+      <div class="tbar"><select id="tRes" title="Candle size">${RES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
         <span id="tUpd"></span></div>
       <div class="tbody" id="tBody"></div>
     </div>
@@ -367,7 +366,7 @@
   $("und").onchange = (e) => chrome.storage.local.set({ underlying: e.target.value, expiryTs: "", autoDetect: false });
   $("exp").onchange = (e) => chrome.storage.local.set({ expiryTs: e.target.value });
   $("mode").onchange = (e) => chrome.storage.local.set({ deltaMode: e.target.value });
-  $("tRes").onchange = (e) => { $("tUpd").textContent = "loading…"; chrome.storage.local.set({ trendRes: e.target.value }); };
+  $("tRes").onchange = (e) => { $("tUpd").textContent = "…"; chrome.storage.local.set({ trendRes: e.target.value }); };
 
   // ---- tooltip ----
   const tip = $("tip");
@@ -640,35 +639,35 @@
   // =====================================================================
   // Trend view
   // =====================================================================
+  const SHORT = { "SuperTrend (10,3)": "ST", "EMA 9 vs 21": "EMA", "+DI vs −DI": "DMI", "Price vs day open": "Open" }; // full name on hover
   function renderTrend({ trend, trendError, status } = {}) {
     const b = $("tBody");
     const loginNeeded = status && (status.status === "need_login" || status.status === "logged_out");
     if (loginNeeded) {
-      b.innerHTML = `<div class="msg">Trend uses Fyers candles.<br>Today's Fyers login needed.<br><br><button class="login">Login with Fyers</button></div>`;
+      b.innerHTML = `<div class="msg"><button class="login">Login with Fyers</button></div>`;
       $("tUpd").textContent = ""; wireLogin(); return;
     }
     if (!trend) {
-      b.innerHTML = trendError ? `<div class="msg">⚠ ${esc(trendError)}</div>` : `<div class="msg">Loading trend…</div>`;
+      b.innerHTML = trendError ? `<div class="msg">⚠ ${esc(trendError)}</div>` : `<div class="msg">…</div>`;
       $("tUpd").textContent = ""; return;
     }
     const { score, votes, adx } = trend;
     const dirCls = score >= 2 ? "bull" : score <= -2 ? "bear" : "side";
-    const dirTxt = score >= 2 ? "Bullish ▲" : score <= -2 ? "Bearish ▼" : "Sideways ◆";
+    const dirTxt = score >= 2 ? "▲ Bullish" : score <= -2 ? "▼ Bearish" : "◆ Sideways";
     const strength = adx < 20 ? "weak" : adx < 30 ? "moderate" : "strong";
     const d = new Date(trend.lastTs);
     const ts = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm(d)}`;
-    const close = trend.close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const stale = trend.res !== ui.trendRes || (lastSnap && trend.underlying !== lastSnap.underlying);
     b.innerHTML = `
       <div class="card ${dirCls}">
-        <div class="ct"><span>${esc(trend.underlying)} TREND</span><span class="ts">${ts}</span></div>
-        <div class="tbig">${dirTxt} · ${strength}</div>
-        <div class="tm" data-tip="ADX < 20 weak · 20–30 moderate · > 30 strong">ADX ${adx.toFixed(1)} · ${score > 0 ? "+" : ""}${score} of ${votes.length} votes · ${esc(trend.underlying)} ${close}</div>
+        <div class="tbig">${dirTxt}</div>
+        <div class="tm" data-tip="ADX ${adx.toFixed(1)} (< 20 weak · 20–30 moderate · > 30 strong) · ${score > 0 ? "+" : ""}${score} of ${votes.length} votes · last candle ${ts}">${strength} · ${score > 0 ? "+" : ""}${score}/${votes.length}</div>
         <div class="chips">${votes.map((v) =>
-          `<span class="chip ${v.up ? "up" : "dn"}" data-tip="${esc(v.detail)}">${v.up ? "▲" : "▼"} ${esc(v.label)}</span>`).join("")}</div>
-        ${trendError ? `<div class="terr">⚠ ${esc(trendError)} (showing last result)</div>` : ""}
+          `<span class="chip ${v.up ? "up" : "dn"}" data-tip="${esc(v.label + " · " + v.detail)}">${v.up ? "▲" : "▼"} ${esc(SHORT[v.label] || v.label)}</span>`).join("")}</div>
+        ${trendError ? `<div class="terr" title="${esc(trendError)} (showing last result)">⚠ update failed</div>` : ""}
       </div>`;
-    $("tUpd").textContent = stale ? "updating…" : `updated ${hhmm(trend.at)}`;
+    $("tUpd").textContent = stale ? "…" : hhmm(trend.at);
+    $("tUpd").title = stale ? "Updating" : "Last updated";
   }
 
   // =====================================================================
