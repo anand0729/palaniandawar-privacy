@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "My IPv4",
+  "version": "1.0.0",
+  "description": "Click the icon to see your public IPv4 address and copy it.",
+  "host_permissions": ["https://api.ipify.org/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "My IPv4"
+  },
+  "icons": {
+    "128": "icon128.png"
+  }
+}
