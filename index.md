@@ -4,10 +4,12 @@
 
 ## 1. About this extension
 
-PalaniAndawar is a Chrome extension intended for personal use. It shows
-a floating panel on the Zerodha Kite website with three views:
-strike-wise options Open Interest, a share-averaging calculator, and a
-market trend summary.
+PalaniAndawar is a private Chrome extension built and used only by its
+developer, for the developer's own trading. It is not offered to the
+public, and it is published privately so that only the developer can
+install it. It shows a floating panel on the Zerodha Kite website with
+three views: strike-wise options Open Interest, a share-averaging
+calculator, and a market trend summary.
 
 The extension is an independent utility. It is not affiliated with,
 endorsed by, or officially connected to Zerodha or Fyers.
@@ -36,7 +38,8 @@ From Fyers (using the user's own Fyers API app and login):
 -   Index price candles used to calculate the trend
 
 This information can include financial and authentication-related
-information.
+information. Because the extension is used only by its developer, this
+is the developer's own account information, used with their own consent.
 
 ## 3. How information is used
 
