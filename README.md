@@ -32,6 +32,7 @@ Open Kite and click **Login with Fyers** in the panel (or from the toolbar icon)
 - PCR shows ▲/▼ vs about 5 minutes ago. **±3** shows only the 3 strikes above and below ATM.
 - Fyers is called only while the OI view is open on a visible Kite tab (default range ATM ±5).
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
+- **Horizontal** on an index chart (NIFTY 50, NIFTY BANK, …) also draws the OI bars on the Kite chart at each strike's price: red = Call, green = Put, darker part = OI added. The legend shows *on chart ✓* or why it can't draw.
 - ⇄ switches between Horizontal and Vertical. ⟳ refreshes, ⏻ logs out (click twice), – minimises.
 
 ## AVG view

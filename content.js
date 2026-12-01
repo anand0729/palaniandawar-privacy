@@ -158,7 +158,7 @@
       <div class="body" id="body"></div>
       <div class="leg">
         <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
-        <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span>
+        <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span><span id="ovl"></span>
       </div>
     </div>
 
@@ -229,6 +229,7 @@
     $("tAV").classList.toggle("on", ui.view === "avg");
     $("tTR").classList.toggle("on", ui.view === "trend");
     $("cmp").classList.toggle("on", ui.compact);
+    syncOverlay();
     $("lay").hidden = ui.view !== "oi";
     setTitle();
   }
@@ -504,6 +505,7 @@
       body.innerHTML = sv || `<div class="msg">Waiting for data…</div>`;
       $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = ""; $("sum").innerHTML = "";
       wireLogin();
+      lastSrc = null; drawOverlay();
       return;
     }
 
@@ -544,6 +546,91 @@
     body.innerHTML = (sv || "") +
       (ui.layout === "vertical" ? renderVertical(view, src, max, step, sr) : renderHorizontal(view, src, max, step, sr));
     wireLogin();
+    lastSrc = src;
+    drawOverlay();
+  }
+
+  // =====================================================================
+  // OI on the Kite chart (Horizontal layout, index charts only)
+  //   chartbridge.js (page world) reports the chart's visible price range and pane position;
+  //   here each strike gets a Call (red, above) and Put (green, below) bar at its price level.
+  // =====================================================================
+  const IDX = [[/NIFTY BANK|BANKNIFTY/, "BANKNIFTY"], [/NIFTY FIN SERVICE|FINNIFTY/, "FINNIFTY"],
+               [/NIFTY MID SELECT|MIDCPNIFTY/, "MIDCPNIFTY"], [/SENSEX/, "SENSEX"], [/NIFTY/, "NIFTY"]];
+  function pathUnderlying() {
+    const p = decodeURIComponent(location.pathname + location.search).toUpperCase();
+    for (const [re, u] of IDX) if (re.test(p)) return u;
+    return null;
+  }
+  const chartIndex = () => (currentInstrument()?.exch === "INDICES" ? pathUnderlying() : null);
+
+  const ovHost = document.createElement("div");
+  ovHost.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;z-index:2147483645;pointer-events:none;";
+  document.documentElement.appendChild(ovHost);
+  const ovRoot = ovHost.attachShadow({ mode: "open" });
+  ovRoot.innerHTML = `<style>
+    :host{all:initial}
+    .ob{position:absolute;border-radius:2px 0 0 2px;overflow:hidden}
+    .oc{background:rgba(229,83,75,.5)}.op{background:rgba(70,199,104,.5)}
+    .ob i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.28)}
+  </style><div id="ov"></div>`;
+  const ovEl = ovRoot.getElementById("ov");
+  let geo = null, ovWanted = false, lastSrc = null;
+
+  function overlayWanted() {
+    return ui.layout === "horizontal" && ui.view === "oi" && host.style.display !== "none" &&
+           !!lastSnap && chartIndex() === lastSnap.underlying;
+  }
+  function syncOverlay() {
+    const w = overlayWanted();
+    if (w !== ovWanted) {
+      ovWanted = w;
+      window.postMessage({ source: "palani-cs", want: w }, location.origin);
+    }
+    drawOverlay();
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.data?.source !== "palani-bridge") return;
+    if (e.data.hello) { // bridge (re)loaded → tell it again what we need
+      if (ovWanted) window.postMessage({ source: "palani-cs", want: true }, location.origin);
+      return;
+    }
+    geo = e.data;
+    drawOverlay();
+  });
+
+  function drawOverlay() {
+    const note = $("ovl");
+    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = ""; return; }
+    const g = geo;
+    const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
+    note.textContent = ok ? " · on chart ✓" : ` · on chart: ${g?.ok ? "use normal/log scale" : g?.reason || "waiting…"}`;
+    if (!ok) { ovEl.innerHTML = ""; return; }
+    const { from, to, top, left, width, height } = g;
+    const L = (x) => Math.log(x);
+    const yOf = g.mode === 1 && from > 0
+      ? (p) => top + ((L(to) - L(p)) / (L(to) - L(from))) * height
+      : (p) => top + ((to - p) / (to - from)) * height;
+    const rows = lastSnap.rows;
+    const step = rows.length > 1 ? Math.abs(rows[0].strike - rows[1].strike) : 50;
+    const band = Math.abs(yOf(rows[0]?.strike || 0) - yOf((rows[0]?.strike || 0) - step));
+    const bh = Math.max(2, Math.min(24, band / 2 - 1)); // each strike: half band for Call, half for Put
+    const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
+    const maxW = width * 0.4, right = left + width;
+    let html = "";
+    for (const r of rows) {
+      const y = yOf(r.strike);
+      if (y - bh < top || y + bh > top + height) continue; // outside the visible price range
+      const bar = (cls, oi, d, y0) => {
+        const w = Math.max(1, (oi / max) * maxW);
+        const inc = d > 0 && oi > 0 ? Math.min(100, (d / oi) * 100) : 0; // OI added in the chosen window (darker part)
+        return `<div class="ob ${cls}" style="left:${(right - w).toFixed(1)}px;top:${y0.toFixed(1)}px;width:${w.toFixed(1)}px;height:${bh.toFixed(1)}px">` +
+               (inc ? `<i style="width:${inc.toFixed(1)}%"></i>` : "") + `</div>`;
+      };
+      const src = lastSrc || {};
+      html += bar("oc", r.ce?.oi || 0, delta(src, r, "ce"), y - bh) + bar("op", r.pe?.oi || 0, delta(src, r, "pe"), y);
+    }
+    ovEl.innerHTML = html;
   }
 
   // =====================================================================
@@ -819,7 +906,8 @@
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
         // Fyers is asked only for the view that is open: OI every interval, Trend at most once per candle
-        if (ui.view === "oi" && !isMin()) send("tick");
+        if (ui.view === "oi" && (!isMin() || ovWanted)) send("tick"); // overlay on chart still needs data
+
         if (ui.view === "trend" && !isMin()) send("trend");
       }
     }
@@ -831,8 +919,9 @@
     const p = decodeURIComponent(location.pathname + location.search).toUpperCase();
     if (p === lastPath) return;
     lastPath = p;
-    const m = p.match(/BANKNIFTY|FINNIFTY|MIDCPNIFTY|SENSEX|NIFTY/);
-    if (m) send("setUnderlying", m[0]);
+    const u = pathUnderlying(); // "NIFTY BANK" index → BANKNIFTY, option symbols by prefix
+    if (u) send("setUnderlying", u);
+    syncOverlay();
     avgSync();
   }
   setInterval(detect, 1000);
