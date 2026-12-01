@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["appId", "secret", "underlying", "strikeCount", "intervalSec", "layout", "opacity", "deltaMode"];
-const DEF = { strikeCount: 5, intervalSec: 60, layout: "horizontal", opacity: 96, deltaMode: "5", underlying: "NIFTY" };
+const DEF = { strikeCount: 5, intervalSec: 30, layout: "horizontal", opacity: 96, deltaMode: "5", underlying: "NIFTY" };
 
 chrome.runtime.sendMessage({ type: "redirectUrl" }).then((r) => ($("redir").textContent = r?.url || "?"));
 
@@ -25,7 +25,7 @@ $("save").onclick = async () => {
     underlying: $("underlying").value,
     autoDetect: $("autoDetect").checked,
     strikeCount: Math.min(50, Math.max(1, parseInt($("strikeCount").value, 10) || 10)),
-    intervalSec: +$("intervalSec").value || 60,
+    intervalSec: +$("intervalSec").value || 30,
     layout: $("layout").value,
     opacity: +$("opacity").value,
     deltaMode: $("deltaMode").value,

@@ -199,8 +199,8 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 60, view: "oi", trendRes: "5", size: null, compact: false };
-  let nextAt = Date.now() + 60000;
+  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 30, view: "oi", trendRes: "5", size: null, compact: false };
+  let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
 
   // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel

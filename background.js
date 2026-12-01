@@ -16,7 +16,7 @@ const DEFAULTS = {
   underlying: "NIFTY",
   autoDetect: true,
   strikeCount: 5,
-  intervalSec: 60,
+  intervalSec: 30,
   expiryTs: "", // "" = nearest expiry
   layout: "horizontal", // or "vertical"
   opacity: 96, // %
@@ -152,10 +152,10 @@ async function fetchChain() {
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0] }; // t = chain totals, for PCR change
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
   h.points.push(point);
-  // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 250 points
+  // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 400 points (3 hrs at 30 s)
   const cutoff = point.at - 185 * 60000;
   h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
-  if (h.points.length > 250) h.points.splice(1, h.points.length - 250);
+  if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
   await set({ history: h });
 
   return {
@@ -333,8 +333,9 @@ async function refresh(force = false) {
 // so Fyers isn't called when nobody is looking.
 chrome.runtime.onInstalled.addListener(async (d) => {
   const s = await get(Object.keys(DEFAULTS));
-  // 2.0 → 2.1: the default strike range went from ±10 to ±5
-  if (d.reason === "update" && String(d.previousVersion).startsWith("2.0") && s.strikeCount === 10) s.strikeCount = 5;
+  const old = d.reason === "update" ? String(d.previousVersion) : "";
+  if (old.startsWith("2.0") && s.strikeCount === 10) s.strikeCount = 5; // 2.1: default range ±10 → ±5
+  if ((old.startsWith("2.0") || old.startsWith("2.1")) && +s.intervalSec === 60) s.intervalSec = 30; // 2.2: refresh 60 s → 30 s
   await set({ ...DEFAULTS, ...s });
 });
 
