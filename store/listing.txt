@@ -1,0 +1,28 @@
+SUMMARY (short description)
+Click the icon to see your public IPv4 address and copy it.
+
+DESCRIPTION
+My IPv4 shows your public IPv4 address in one click.
+
+Click the toolbar icon and your IP appears right away. Press Copy to put it on your clipboard, ready to paste anywhere.
+
+Handy when you need to:
+- Add your IP to a server, firewall, or cloud allow-list
+- Share your IP with support or a teammate
+- Check if your VPN is on
+
+Simple and private:
+- No account, no settings
+- Nothing is saved
+- No tracking, no ads
+- Reads no web pages or browsing data
+
+Your IP is fetched from the free ipify service (api.ipify.org) each time you open the popup.
+
+Privacy policy: https://anand0729.github.io/palaniandawar-privacy/my-ipv4
+
+SINGLE PURPOSE
+Show the user's public IPv4 address and let them copy it.
+
+PERMISSION JUSTIFICATION (host permission: api.ipify.org)
+Needed to ask ipify for the user's public IPv4 address when the popup opens. No other site is accessed.
