@@ -7,9 +7,10 @@
 PalaniAndawar is a private Chrome extension built and used only by its
 developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
-install it. It shows a floating panel on the Zerodha Kite website with
-three views: strike-wise options Open Interest, a share-averaging
-calculator, and a market trend summary.
+install it. On the Zerodha Kite website it shows a floating options Open
+Interest panel, optional Open Interest bars drawn on the Kite index
+chart, and two small windows: a share-averaging calculator and a market
+trend summary.
 
 The extension is an independent utility. It is not affiliated with,
 endorsed by, or officially connected to Zerodha or Fyers.
@@ -27,6 +28,9 @@ From Zerodha Kite (using the user's existing Kite session):
 -   Live market prices
 -   The Kite authentication session information needed to make
     authenticated requests to Zerodha Kite services
+-   The visible price range and on-screen position of the Kite chart,
+    read inside the browser only to line up the Open Interest bars with
+    the chart's price levels
 
 From Fyers (using the user's own Fyers API app and login):
 
@@ -45,7 +49,8 @@ is the developer's own account information, used with their own consent.
 
 The extension uses the accessed information only to:
 
--   Show strike-wise Call/Put Open Interest and its change over time
+-   Show strike-wise Call/Put Open Interest and its change over time,
+    in the panel and, when switched on, on the Kite index chart
 -   Calculate share quantities and average purchase prices
 -   Calculate a rules-based market trend from price candles
 -   Display those results in its panel on the Kite website
@@ -56,11 +61,15 @@ manually.
 ## 4. Storage and sharing
 
 Settings, the Fyers App ID and Secret ID, the daily Fyers access token,
-recent Open Interest snapshots, the last trend result, and calculator
-inputs are stored using Chrome's local storage on the user's browser.
+recent Open Interest snapshots, the last trend result, calculator
+inputs, and panel and window positions and sizes are stored using
+Chrome's local storage on the user's browser. Chart position information
+is used on the page as it changes and is not stored.
 
 The extension makes authenticated requests directly to Zerodha Kite
-services and to the Fyers API. These requests go to Zerodha's and
+services and to the Fyers API. Fyers is called only while the Open
+Interest panel or chart bars, or the trend window, are open on a Kite
+tab. These requests go to Zerodha's and
 Fyers' services, not to a server operated by the extension developer.
 
 The extension does not include its own remote database, analytics, or
