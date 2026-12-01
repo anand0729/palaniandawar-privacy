@@ -28,7 +28,9 @@
        font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:rgb(24,24,27);
        border:1px solid #3a3a40;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
     .p.min{height:auto!important;min-height:0}
-    .win{position:fixed;width:290px;top:150px;right:350px;resize:both;min-width:220px;min-height:90px} /* drag bottom-right corner to resize */
+    .win{position:fixed;width:290px;top:150px;right:350px;resize:both;min-width:160px;min-height:90px} /* drag bottom-right corner to resize */
+    #wAV{width:200px} /* compact: fits the space beside Kite's watchlist */
+    #wAV .abtns button{font-size:14px;padding:1px 0}
     #wTR{top:430px}
     .cl{font-size:15px;line-height:1;padding:1px 8px}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
@@ -88,8 +90,8 @@
     table{width:100%;border-collapse:collapse}
     th{text-align:left;font-weight:500;color:#888;font-size:10px;padding-bottom:3px}
     td{padding:2px}
-    td.lbl{width:32px;color:#999;font-size:10px;white-space:nowrap}
-    td.act{width:46px;white-space:nowrap;text-align:right}
+    td.lbl{width:26px;color:#999;font-size:10px;white-space:nowrap}
+    td.act{width:34px;white-space:nowrap;text-align:right}
     input{width:100%;min-width:0;padding:4px 5px;border:1px solid #4a4a52;border-radius:4px;font:inherit;color:#e6e6e6;background:#1f1f24}
     input:focus{outline:none;border-color:#387ed1}
     input[readonly]{background:#2a2a30;border-color:#3a3a40}
@@ -157,14 +159,14 @@
     <div class="rz br" data-rz="br" title="Drag to resize · double-click to reset size"></div>
   </div>
   <div class="p win" id="wAV" hidden>
-    <div class="h wh" data-win="AV" title="Drag to move"><b>Avg Calc</b><button class="cl" data-close="AV" title="Close">×</button></div>
+    <div class="h wh" data-win="AV" title="Drag to move"><b>AVG</b><button class="cl" data-close="AV" title="Close">×</button></div>
     <div class="view" id="vAV">
       <div class="altp"><span id="aSym">—</span>
         <span>LTP <b id="aLtp">—</b><button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></span></div>
       <div class="abody">
         <table><thead><tr><th></th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
         <div class="abtns">
-          <button id="aAdd">+ Buy</button><button id="aUse">@ LTP</button><button id="aClr">Clear</button>
+          <button id="aAdd" title="Add a buy row">＋</button><button id="aUse" title="Add a row at the current price (LTP)">◎</button><button id="aClr" title="Clear all rows">⟲</button>
         </div>
         <div class="res" id="aRes"></div>
       </div>
@@ -752,14 +754,14 @@
     };
     const calculated = extra > 0;
     $("aRes").innerHTML = `
-      <div><span>Total qty</span><b>${afmtQty(q)}</b></div>
-      <div><span>${q < 0 ? "Sold value" : "Invested"}</span><b>₹${afmt(Math.abs(v))}</b></div>
-      <div><span>${calculated ? "New avg" : "Avg price"}</span><span class="big">${afmt(avg)}</span></div>
+      <div><span>Qty</span><b>${afmtQty(q)}</b></div>
+      <div><span title="${q < 0 ? "Sold value" : "Invested"}">${q < 0 ? "Sold" : "Inv"}</span><b>₹${afmt(Math.abs(v))}</b></div>
+      <div><span>${calculated ? "New avg" : "Avg"}</span><span class="big">${afmt(avg)}</span></div>
       ${calculated
-        ? pnlLine("Calc P&amp;L", q, avg) + (hold.qty ? `<div class="sub"><span>Actual: avg ${afmt(hold.price)}</span><span>${afmtQty(hold.qty)} qty</span></div>` : "")
+        ? pnlLine("P&amp;L", q, avg) + (hold.qty ? `<div class="sub" title="Your actual position now"><span>Now ${afmt(hold.price)}</span><span>${afmtQty(hold.qty)}</span></div>` : "")
         : pnlLine("P&amp;L", q, avg)}`;
     $("aUse").disabled = !isFinite(ltp);
-    $("aAdd").textContent = side < 0 ? "+ Sell" : "+ Buy";
+    $("aAdd").title = side < 0 ? "Add a sell row (you are short)" : "Add a buy row";
   }
   const avgRefresh = (force) => { avgRows(force); avgCalc(); };
   function avgLtp() {
