@@ -424,7 +424,8 @@
         `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d, false)}</div>`;
       cols += `<div class="col" data-tip="${tipFor(r, dc, dp)}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
       const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : atm ? "atm" : "";
-      labels += `<span class="${lc}">${r.strike}${sr.S === r.strike ? " S" : sr.R === r.strike ? " R" : ""}</span>`;
+      const tg = (sr.S === r.strike ? " S" : "") + (sr.R === r.strike ? " R" : ""); // one strike can be both
+      labels += `<span class="${lc}">${r.strike}${tg}</span>`;
     }
     let spotHtml = "";
     if (snap.spot != null && rows.length > 1) {
