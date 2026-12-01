@@ -26,6 +26,12 @@ Open Kite and click **Login with Fyers** in the panel (or from the toolbar icon)
 ## OI view
 - Green = Put OI, red = Call OI. The blue dashed line is spot; the ATM strike is in yellow.
 - Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 3 hrs, since first fetch, vs previous day).
+- **S** tag = strike with the highest Put OI (support), **R** = highest Call OI (resistance).
+- The small numbers on the right of each strike are the Put (green) and Call (red) OI change over the chosen window.
+- The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
+- PCR shows ▲/▼ vs about 5 minutes ago. **±3** shows only the 3 strikes above and below ATM.
+- Fyers is called only while the OI view is open on a visible Kite tab (default range ATM ±5).
+- Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
 - ⇄ switches between Horizontal and Vertical. ⟳ refreshes, ⏻ logs out (click twice), – minimises.
 
 ## AVG view

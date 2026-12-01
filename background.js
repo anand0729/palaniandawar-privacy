@@ -1,4 +1,4 @@
-// Background service worker: Fyers login, polling during market hours, OI snapshot storage.
+// Background service worker: Fyers login, OI and trend fetches (asked for by the open Kite tab), OI snapshot storage.
 const API = "https://api-t1.fyers.in";
 
 const SYMBOLS = {
@@ -15,7 +15,7 @@ const DEFAULTS = {
   secret: "",
   underlying: "NIFTY",
   autoDetect: true,
-  strikeCount: 10,
+  strikeCount: 5,
   intervalSec: 60,
   expiryTs: "", // "" = nearest expiry
   layout: "horizontal", // or "vertical"
@@ -149,10 +149,13 @@ async function fetchChain() {
   const key = `${istParts().date}|${s.underlying}|${expiryLabel}`;
   const { history } = await get("history");
   const h = history && history.key === key ? history : { key, points: [] };
-  const point = { at: Date.now(), oi: {} };
+  const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0] }; // t = chain totals, for PCR change
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
   h.points.push(point);
-  if (h.points.length > 420) h.points.splice(1, h.points.length - 420); // keep first point (open) + recent
+  // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 250 points
+  const cutoff = point.at - 185 * 60000;
+  h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
+  if (h.points.length > 250) h.points.splice(1, h.points.length - 250);
   await set({ history: h });
 
   return {
@@ -325,25 +328,18 @@ async function refresh(force = false) {
   }
 }
 
-async function schedule() {
-  const s = await settings();
-  await chrome.alarms.clear("poll");
-  // Alarms can't fire more often than once a minute; the open Kite tab drives faster refreshes.
-  chrome.alarms.create("poll", { periodInMinutes: Math.max(1, Math.round((+s.intervalSec || 60) / 60)) });
-}
-
 // ---------- events ----------
-chrome.runtime.onInstalled.addListener(async () => {
+// No background timer: the open Kite tab asks for data ("tick") only while the OI view is visible,
+// so Fyers isn't called when nobody is looking.
+chrome.runtime.onInstalled.addListener(async (d) => {
   const s = await get(Object.keys(DEFAULTS));
+  // 2.0 → 2.1: the default strike range went from ±10 to ±5
+  if (d.reason === "update" && String(d.previousVersion).startsWith("2.0") && s.strikeCount === 10) s.strikeCount = 5;
   await set({ ...DEFAULTS, ...s });
-  await schedule();
 });
-chrome.runtime.onStartup.addListener(schedule);
-chrome.alarms.onAlarm.addListener((a) => a.name === "poll" && refresh());
 
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local") return;
-  if (ch.intervalSec) schedule();
   if (ch.underlying || ch.expiryTs || ch.strikeCount) refresh(true);
   if (ch.trendRes) updateTrend();
 });

@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["appId", "secret", "underlying", "strikeCount", "intervalSec", "layout", "opacity", "deltaMode"];
-const DEF = { strikeCount: 10, intervalSec: 60, layout: "horizontal", opacity: 96, deltaMode: "5", underlying: "NIFTY" };
+const DEF = { strikeCount: 5, intervalSec: 60, layout: "horizontal", opacity: 96, deltaMode: "5", underlying: "NIFTY" };
 
 chrome.runtime.sendMessage({ type: "redirectUrl" }).then((r) => ($("redir").textContent = r?.url || "?"));
 

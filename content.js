@@ -30,6 +30,9 @@
     .p.min{height:auto!important;min-height:0}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
     .p.sized #vOI .body{flex:1 1 auto;min-height:0;max-height:none}
+    .p.sized #vOI .body.vert{display:flex;flex-direction:column}
+    .p.sized .vwrap{flex:1 1 auto;height:auto;min-height:120px}
+    .p.sized .vlabels{flex:0 0 auto}
     .rz{position:absolute;z-index:5;touch-action:none}
     .rz.r{top:0;right:0;bottom:12px;width:6px;cursor:ew-resize}
     .rz.b{left:0;right:12px;bottom:0;height:6px;cursor:ns-resize}
@@ -47,7 +50,7 @@
     .bar{display:flex;gap:6px;align-items:center;padding:6px 9px;border-bottom:1px solid #333;flex-wrap:wrap}
     .meta{padding:4px 9px;color:#aaa;display:flex;justify-content:space-between;gap:6px}
     .body{max-height:60vh;overflow:auto;padding:4px 0}
-    .bar,.meta,.leg,.tbar,.altp{flex:0 0 auto}
+    .bar,.meta,.sum,.leg,.tbar,.altp{flex:0 0 auto}
     .msg{padding:14px 10px;text-align:center;color:#ccc}
     .leg{display:flex;gap:10px;padding:6px 9px;border-top:1px solid #333;color:#aaa;flex-wrap:wrap}
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
@@ -59,7 +62,13 @@
     .dec{position:absolute;border:1px dashed rgba(255,255,255,.6)}
 
     /* OI horizontal */
-    .row{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px;padding:2px 9px}
+    .row{display:grid;grid-template-columns:62px 1fr 40px;align-items:center;gap:6px;padding:2px 9px}
+    .dv{display:flex;flex-direction:column;align-items:flex-end;font-size:10px;line-height:1.15;font-variant-numeric:tabular-nums}
+    .dP{color:#7fd99a}.dC{color:#f08a84}
+    .tg{display:inline-block;margin-left:3px;padding:0 3px;border-radius:3px;font-size:9px;font-weight:700;color:#111;vertical-align:1px}
+    .tgS{background:#46c768}.tgR{background:#e5534b}
+    .sum{padding:0 9px 5px;color:#aaa;font-size:11px;line-height:1.5}
+    .sum b{color:#e6e6e6;font-weight:600}
     .row.atm .k{color:#ffd54f;font-weight:600}
     .k{text-align:right;color:#bbb;font-variant-numeric:tabular-nums}
     .bars{display:flex;flex-direction:column;gap:2px}
@@ -78,6 +87,7 @@
     .vlabels{display:flex;gap:4px;padding:3px 10px 4px}
     .vlabels span{flex:1;min-width:14px;text-align:center;font-size:10px;color:#bbb;writing-mode:vertical-rl;transform:rotate(180deg);height:40px}
     .vlabels span.atm{color:#ffd54f;font-weight:600}
+    .vlabels span.lsup{color:#46c768;font-weight:700}.vlabels span.lres{color:#e5534b;font-weight:700}
     .vspot{position:absolute;top:0;bottom:0;border-left:1px dashed #4fc3f7;pointer-events:none}
     .vspot i{position:absolute;top:0;left:3px;color:#4fc3f7;font-size:10px;font-style:normal;white-space:nowrap}
 
@@ -141,8 +151,10 @@
         <select id="mode" title="OI change window (striped / dashed part)">
           ${WINDOWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
         </select>
+        <button id="cmp" class="tab" title="Show only ATM ±3 strikes">±3</button>
       </div>
       <div class="meta"><span id="m1"></span><span id="m2"></span></div>
+      <div class="sum" id="sum"></div>
       <div class="body" id="body"></div>
       <div class="leg">
         <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
@@ -187,7 +199,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 60, view: "oi", trendRes: "5", size: null };
+  const ui = { mode: "5", layout: "horizontal", opacity: 96, intervalSec: 60, view: "oi", trendRes: "5", size: null, compact: false };
   let nextAt = Date.now() + 60000;
   let lastSnap = null, oiTitle = "OI";
 
@@ -206,7 +218,7 @@
     const vert = ui.view === "oi" && ui.layout === "vertical";
     const w = ui.size?.w, h = ui.size?.h;
     p.style.width = w ? w + "px" : vert ? "auto" : "320px";
-    p.style.minWidth = !w && vert ? "420px" : "";
+    p.style.minWidth = !w && vert ? (ui.compact ? "300px" : "420px") : "";
     p.style.height = h ? h + "px" : "";
     p.classList.toggle("sized", !!h);
     $("mode").value = ui.mode;
@@ -216,6 +228,7 @@
     $("vTR").hidden = ui.view !== "trend";
     $("tAV").classList.toggle("on", ui.view === "avg");
     $("tTR").classList.toggle("on", ui.view === "trend");
+    $("cmp").classList.toggle("on", ui.compact);
     $("lay").hidden = ui.view !== "oi";
     setTitle();
   }
@@ -227,6 +240,7 @@
   }
   function onViewShown() {
     if (isMin()) return;
+    if (ui.view === "oi") send("tick"); // fresh OI when coming back (background skips it if fetched < 20 s ago)
     if (ui.view === "avg") { avgRefresh(true); avgLtp(); avgSync(); }
     if (ui.view === "trend") { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
   }
@@ -234,7 +248,7 @@
   $("tTR").onclick = () => setView("trend");
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "layout", "opacity", "intervalSec", "panelView", "trendRes", "panelSize"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "layout", "opacity", "intervalSec", "panelView", "trendRes", "panelSize", "panelCompact"]).then((v) => {
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     if (v.panelMin) $("p").classList.add("min");
     if (v.deltaMode) ui.mode = v.deltaMode;
@@ -244,6 +258,7 @@
     if (v.panelView) ui.view = v.panelView;
     if (v.trendRes) ui.trendRes = String(v.trendRes);
     if (v.panelSize) ui.size = v.panelSize;
+    ui.compact = !!v.panelCompact;
     applyLook();
     keepOnScreen();
     onViewShown();
@@ -301,11 +316,17 @@
   $("min").onclick = () => { chrome.storage.local.set({ panelMin: $("p").classList.toggle("min") }); onViewShown(); };
   $("lay").onclick = () => chrome.storage.local.set({ layout: ui.layout === "vertical" ? "horizontal" : "vertical" });
   $("ref").onclick = () => {
-    nextAt = Date.now() + ui.intervalSec * 1000; send("refresh");
+    nextAt = Date.now() + ui.intervalSec * 1000;
+    if (ui.view === "oi") send("refresh");
     if (ui.view === "avg") avgSync();
     if (ui.view === "trend") send("trend", "force");
   };
   $("out").onclick = () => { if (confirmOut()) send("logout"); };
+  $("cmp").onclick = () => {
+    ui.compact = !ui.compact;
+    chrome.storage.local.set({ panelCompact: ui.compact });
+    chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
+  };
   function confirmOut() {
     const b = $("out");
     if (b.dataset.arm) { delete b.dataset.arm; b.textContent = "⏻"; return true; }
@@ -371,7 +392,10 @@
     }
     return "";
   }
-  function renderHorizontal(snap, src, max, step) {
+  const sgn = (d) => (d === 0 ? "0" : (d > 0 ? "+" : "−") + fmt(Math.abs(d)));
+  const tags = (sr, k) => (sr.S === k ? `<i class="tg tgS" title="Support: highest Put OI">S</i>` : "") +
+                          (sr.R === k ? `<i class="tg tgR" title="Resistance: highest Call OI">R</i>` : "");
+  function renderHorizontal(snap, src, max, step, sr) {
     let html = "", spotDrawn = false;
     for (const r of snap.rows) {
       if (!spotDrawn && snap.spot != null && r.strike < snap.spot) {
@@ -382,14 +406,15 @@
       const bar = (cls, oi, d) =>
         `<div class="hb ${cls}" style="width:${(oi / max) * 100}%">${changeMarks(oi, d, true)}</div>`;
       html += `<div class="row${atm ? " atm" : ""}" data-tip="${tipFor(r, dc, dp)}">
-        <div class="k">${r.strike}</div>
+        <div class="k">${r.strike}${tags(sr, r.strike)}</div>
         <div class="bars">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>
+        <div class="dv">${src.base ? `<span class="dP">${sgn(dp)}</span><span class="dC">${sgn(dc)}</span>` : ""}</div>
       </div>`;
     }
     if (!spotDrawn && snap.spot != null) html += `<div class="spot">${snap.spot}</div>`;
     return html;
   }
-  function renderVertical(snap, src, max, step) {
+  function renderVertical(snap, src, max, step, sr) {
     const rows = [...snap.rows].reverse();
     let cols = "", labels = "";
     for (const r of rows) {
@@ -398,7 +423,8 @@
       const bar = (cls, oi, d) =>
         `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d, false)}</div>`;
       cols += `<div class="col" data-tip="${tipFor(r, dc, dp)}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
-      labels += `<span class="${atm ? "atm" : ""}">${r.strike}</span>`;
+      const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : atm ? "atm" : "";
+      labels += `<span class="${lc}">${r.strike}${sr.S === r.strike ? " S" : sr.R === r.strike ? " R" : ""}</span>`;
     }
     let spotHtml = "";
     if (snap.spot != null && rows.length > 1) {
@@ -410,8 +436,10 @@
         spotHtml = `<div class="vspot" style="left:calc(10px + (100% - 20px) * ${pct / 100})"><i>${snap.spot}</i></div>`;
       }
     }
-    return `<div class="vwrap" style="width:${Math.max(400, rows.length * 26)}px">${cols}${spotHtml}</div>
-            <div class="vlabels" style="width:${Math.max(400, rows.length * 26)}px">${labels}</div>`;
+    // Fills the panel width (so resizing shrinks/expands it); scrolls only when strikes get too narrow
+    const minW = rows.length * 22 + 20;
+    return `<div class="vwrap" style="min-width:${minW}px">${cols}${spotHtml}</div>
+            <div class="vlabels" style="min-width:${minW}px">${labels}</div>`;
   }
   function statusView(st, enabled) {
     if (enabled === false) return `<div class="msg">Overlay is switched off (toolbar icon → turn on).</div>`;
@@ -427,6 +455,44 @@
     });
   }
 
+  // PCR now, with ▲/▼ vs about 5 minutes ago (from the stored chain totals)
+  function pcrText(snap, history) {
+    if (!snap.callOi) return "–";
+    const now = snap.putOi / snap.callOi;
+    const pts = history && history.key === snap.historyKey ? history.points : [];
+    let ref = null;
+    for (const p of pts) { if (p.at <= snap.at - 5 * 60000 + 20000) ref = p; else break; }
+    if (!ref?.t?.[0] || snap.at - ref.at < 4 * 60000) return now.toFixed(2);
+    const old = ref.t[1] / ref.t[0];
+    const arrow = now > old + 0.005 ? "▲" : now < old - 0.005 ? "▼" : "=";
+    return `${now.toFixed(2)} ${arrow} (5m ${old.toFixed(2)})`;
+  }
+
+  // Two lines above the chart: support/resistance, then the biggest OI moves in the chosen window
+  function summaryHtml(snap, src, sup, res) {
+    const all = snap.rows;
+    let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
+               ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})</div>`;
+    if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
+    let bp = null, bc = null, sumP = 0, sumC = 0, tot = 0;
+    for (const r of all) {
+      const dp = delta(src, r, "pe"), dc = delta(src, r, "ce");
+      sumP += dp; sumC += dc; tot += Math.abs(dp) + Math.abs(dc);
+      if (!bp || Math.abs(dp) > Math.abs(bp.d)) bp = { k: r.strike, d: dp };
+      if (!bc || Math.abs(dc) > Math.abs(bc.d)) bc = { k: r.strike, d: dc };
+    }
+    const when = src.prev ? "vs prev day" : `since ${hhmm(src.since)}`;
+    if (!tot) return html + `<div>No OI change ${when}</div>`;
+    const move = (b, side) => {
+      if (!b || !b.d) return "";
+      const add = b.d > 0, bull = side === "Put" ? add : !add; // Put writing / Call unwinding = bullish
+      return `<span class="${bull ? "g" : "r"}">${side} ${add ? "writing" : "unwinding"}</span> <b>${b.k}</b> ${sgn(b.d)}`;
+    };
+    const net = sumP - sumC;
+    const bias = net > 0.15 * tot ? `<span class="g">▲ bullish</span>` : net < -0.15 * tot ? `<span class="r">▼ bearish</span>` : `◆ neutral`;
+    return html + `<div>${when}: ${[move(bp, "Put"), move(bc, "Call")].filter(Boolean).join(" · ")} · ${bias}</div>`;
+  }
+
   async function render(snap) {
     const { status, enabled, history } = await chrome.storage.local.get(["status", "enabled", "history"]);
     lastSnap = snap;
@@ -436,7 +502,7 @@
 
     if (!snap || (sv && status?.status !== "error")) {
       body.innerHTML = sv || `<div class="msg">Waiting for data…</div>`;
-      $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = "";
+      $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = ""; $("sum").innerHTML = "";
       wireLogin();
       return;
     }
@@ -449,8 +515,7 @@
     const cur = snap.expiries.find((e) => e.label === snap.expiryLabel);
     if (cur) exp.value = cur.ts;
 
-    const pcr = snap.callOi ? (snap.putOi / snap.callOi).toFixed(2) : "–";
-    $("m1").textContent = `Spot ${snap.spot ?? "–"} · PCR ${pcr}${snap.vix ? " · VIX " + snap.vix : ""}`;
+    $("m1").textContent = `Spot ${snap.spot ?? "–"} · PCR ${pcrText(snap, history)}${snap.vix ? " · VIX " + snap.vix : ""}`;
     marketClosed = status?.status === "market_closed";
     lastAt = snap.at;
     paintClock();
@@ -458,10 +523,26 @@
     const src = deltaSource(snap, history);
     $("chg").textContent = src.prev ? "Δ vs prev day" : src.since ? `Δ since ${hhmm(src.since)}` : "";
 
-    const max = Math.max(1, ...snap.rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
-    const step = snap.rows.length > 1 ? Math.abs(snap.rows[0].strike - snap.rows[1].strike) : 50;
+    const all = snap.rows;
+    const step = all.length > 1 ? Math.abs(all[0].strike - all[1].strike) : 50;
+    // Support / resistance = strikes with the highest Put / Call OI in the fetched range
+    const top = (side) => all.reduce((b, r) => ((r[side]?.oi || 0) > (b?.[side]?.oi || 0) ? r : b), null);
+    const sup = top("pe"), res = top("ce");
+    const sr = { S: sup?.strike, R: res?.strike };
+    $("sum").innerHTML = summaryHtml(snap, src, sup, res);
+
+    // ±3 mode: only the 3 strikes above and below ATM
+    let rows = all;
+    if (ui.compact && snap.spot != null && all.length > 7) {
+      let ai = 0;
+      all.forEach((r, i) => { if (Math.abs(r.strike - snap.spot) < Math.abs(all[ai].strike - snap.spot)) ai = i; });
+      rows = all.slice(Math.max(0, ai - 3), ai + 4);
+    }
+    const view = { ...snap, rows };
+    body.classList.toggle("vert", ui.layout === "vertical");
+    const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     body.innerHTML = (sv || "") +
-      (ui.layout === "vertical" ? renderVertical(snap, src, max, step) : renderHorizontal(snap, src, max, step));
+      (ui.layout === "vertical" ? renderVertical(view, src, max, step, sr) : renderHorizontal(view, src, max, step, sr));
     wireLogin();
   }
 
@@ -737,8 +818,8 @@
     if (Date.now() >= nextAt) {
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
-        send("tick");
-        // Trend only while its view is open; the background calls Fyers at most once per candle
+        // Fyers is asked only for the view that is open: OI every interval, Trend at most once per candle
+        if (ui.view === "oi" && !isMin()) send("tick");
         if (ui.view === "trend" && !isMin()) send("trend");
       }
     }
@@ -761,5 +842,4 @@
     if (v.enabled === false) host.style.display = "none";
     render(v.snapshot);
   });
-  send("refresh");
 })();
