@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 2, 2026
+**Last updated:** December 3, 2026
 
 ## 1. About this extension
 
@@ -79,6 +79,10 @@ and login time, recent Open Interest and India VIX values, the last
 trend result, the price lines, the times of the latest alerts,
 calculator inputs, and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
+The settings password chosen by the user is never stored as typed; only
+a salted hash of it is kept, in the same local storage. The password
+hides the settings page; it does not encrypt the stored values. It is
+not sent anywhere.
 Chart position information is used on the page as it changes and is not
 stored.
 
@@ -127,8 +131,11 @@ happens when Chrome next runs.
 Each logout removes the saved token, Open Interest data, trend result
 and price lines, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
-App ID and Secret ID, the times of the latest alerts, calculator inputs,
-and window positions and sizes are kept.
+App ID and Secret ID, the settings password hash, the times of the
+latest alerts, calculator inputs, and window positions and sizes are
+kept. If the user resets a forgotten settings password, the extension
+logs out and also erases the Fyers App ID, Secret ID and the password
+hash.
 
 Users should keep their browser, Zerodha account and Fyers account
 secure and should not share their credentials.
