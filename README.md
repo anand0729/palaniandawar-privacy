@@ -28,6 +28,7 @@ Open Kite and click **Login with Fyers** in the panel (or from the toolbar icon)
 - Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
 - Hover a strike for its OI, OI change over the chosen window and LTP.
 - The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
+- The **i** button explains these words in a table and shows the total Put / Call OI change behind the bias.
 - PCR and India VIX show ▲/▼ vs about 5 minutes ago (VIX comes with the OI call, so no extra Fyers calls). **±3** shows only the 3 strikes above and below ATM.
 - Fyers is called only while the OI view is open on a visible Kite tab (default range ATM ±5).
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.

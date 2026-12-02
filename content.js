@@ -67,7 +67,17 @@
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
     .p.out #tTR,.p.out #lay,.p.out #out,.p.out #ref,.p.out #min,.p:not(.out) #in{display:none}
-    #ref{padding:4px 6px}
+    #ref,#inf{padding:4px 6px}
+    #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
+    .p.out #inf{display:none}
+    #wIN{width:400px;max-width:96vw;resize:none}
+    .ibody{padding:8px 9px;overflow:auto}
+    .ibody table{width:100%;border-collapse:collapse;margin-bottom:8px}
+    .ibody th{text-align:left;color:#999;font-weight:600;font-size:11px;padding:3px 5px;border-bottom:1px solid #4a4a52}
+    .ibody td{padding:4px 5px;border-bottom:1px solid #333;vertical-align:top}
+    .ibody td:first-child{white-space:nowrap;font-weight:600}
+    .ibody td.g,.ibody td.r{white-space:nowrap}
+    .inote{color:#999;font-size:11px}
     #in{display:flex;align-items:center;padding:3px 7px;background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out.min .rz{display:none}
     .inc{position:absolute;background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 4px)}
@@ -135,6 +145,7 @@
       <button id="tTR" class="tab" title="Open / close the market trend window">Trend</button>
       <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
       <button id="in" title="Login with Fyers" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
+      <button id="inf" title="What do these words mean?" aria-label="Help"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.01"/></svg></button>
       <button id="ref" title="Refresh now (OI, and AVG / Trend if open)" aria-label="Refresh now"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 3v6h-6M3 21v-6h6M20.5 9A9 9 0 0 0 5.6 5.6L3 8M3.5 15a9 9 0 0 0 14.9 3.4L21 16"/></svg></button>
       <button id="min" title="Minimise / restore">–</button>
       <button id="out" title="Log out of Fyers (click twice)">⏻</button>
@@ -187,6 +198,26 @@
         <span id="tUpd"></span></div>
       <div class="tbody" id="tBody"></div>
     </div>
+  </div>
+  <div class="p win" id="wIN" hidden>
+    <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
+    <div class="view"><div class="ibody">
+      <table><thead><tr><th>You see</th><th>What happened</th><th>Usually means</th></tr></thead><tbody>
+        <tr><td class="g">Put writing</td><td>Put OI went up. Sellers expect price to stay above this strike.</td><td class="g">▲ bullish</td></tr>
+        <tr><td class="r">Put unwinding</td><td>Put OI went down. Support at this strike is getting weaker.</td><td class="r">▼ bearish</td></tr>
+        <tr><td class="r">Call writing</td><td>Call OI went up. Sellers expect price to stay below this strike.</td><td class="r">▼ bearish</td></tr>
+        <tr><td class="g">Call unwinding</td><td>Call OI went down. The ceiling at this strike is getting weaker.</td><td class="g">▲ bullish</td></tr>
+      </tbody></table>
+      <table><thead><tr><th>Right now</th><th>Put OI change</th><th>Call OI change</th><th>Result</th></tr></thead><tbody id="iNow"></tbody></table>
+      <table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody>
+        <tr><td>OI</td><td>Open Interest: option contracts still open.</td></tr>
+        <tr><td>S / R</td><td>Support / Resistance: strike with the most Put OI / Call OI.</td></tr>
+        <tr><td>PCR</td><td>Put OI ÷ Call OI. Above 1 = more Puts open, below 1 = more Calls open.</td></tr>
+        <tr><td>VIX</td><td>Expected market movement. Rising = bigger moves expected, either way.</td></tr>
+        <tr><td>K / L / Cr</td><td>Thousand / Lakh / Crore.</td></tr>
+      </tbody></table>
+      <div class="inote">The line names only the biggest Put and Call change. ▲ / ▼ adds up all the strikes loaded, so it can differ from the names. ◆ neutral = Puts and Calls nearly balanced. Every option has a buyer and a seller, so this is only a hint, not trading advice.</div>
+    </div></div>
   </div>
   <div class="tip" id="tip"></div>`;
 
@@ -257,6 +288,7 @@
   function setLoggedIn(on) {
     if (on === ui.loggedIn) return;
     ui.loggedIn = on; ui.loggingIn = false; ui.loginErr = "";
+    if (!on) toggleInfo(false);
     if (on) { ui.min = false; chrome.storage.local.set({ panelMin: false }); } // login opens the panel
     applyLook(); keepOnScreen();
     if (on) { onShown("oi"); onShown("TR"); }
@@ -271,6 +303,19 @@
     chrome.storage.local.get("snapshot").then((v) => render(v.snapshot)); // also clears the "Finish the login" message
   }
   $("in").onclick = () => { if (!ui.loggingIn) doLogin(); };
+  // Help window: opens beside the panel
+  function toggleInfo(open) {
+    const w = $("wIN");
+    w.hidden = !open; $("inf").classList.toggle("on", open);
+    if (!open) return;
+    const h = host.getBoundingClientRect(), b = w.getBoundingClientRect();
+    const left = h.right + 8 + b.width <= innerWidth ? h.right + 8 : h.left - b.width - 8;
+    Object.assign(w.style, { right: "auto",
+      left: Math.max(0, Math.min(innerWidth - b.width, left)) + "px",
+      top: Math.max(0, Math.min(innerHeight - b.height, h.top)) + "px" });
+  }
+  $("inf").onclick = () => toggleInfo($("wIN").hidden);
+  $("infX").onclick = () => toggleInfo(false);
   $("tAV").onclick = () => toggleWin("AV");
   $("tTR").onclick = () => toggleWin("TR");
   root.addEventListener("click", (e) => {
@@ -511,6 +556,7 @@
   // Two lines above the chart: support/resistance, then the biggest OI moves in the chosen window
   function summaryHtml(snap, src, sup, res) {
     const all = snap.rows;
+    $("iNow").innerHTML = `<tr><td colspan="4">Waiting for the next update…</td></tr>`;
     let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
                ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
@@ -522,6 +568,7 @@
       if (!bc || Math.abs(dc) > Math.abs(bc.d)) bc = { k: r.strike, d: dc };
     }
     const when = src.prev ? "vs prev day" : `since ${hhmm(src.since)}`;
+    if (!tot) $("iNow").innerHTML = `<tr><td colspan="4">No OI change ${when}</td></tr>`;
     if (!tot) return html + `<div>No OI change ${when}</div>`;
     const move = (b, side) => {
       if (!b || !b.d) return "";
@@ -530,6 +577,7 @@
     };
     const net = sumP - sumC;
     const bias = net > 0.15 * tot ? `<span class="g">▲ bullish</span>` : net < -0.15 * tot ? `<span class="r">▼ bearish</span>` : `◆ neutral`;
+    $("iNow").innerHTML = `<tr><td>${when}</td><td>${sgn(sumP)}</td><td>${sgn(sumC)}</td><td>${bias}</td></tr>`;
     return html + `<div>${when}: ${[move(bp, "Put"), move(bc, "Call")].filter(Boolean).join(" · ")} · ${bias}</div>`;
   }
 
