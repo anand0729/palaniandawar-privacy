@@ -8,9 +8,9 @@ PalaniAndawar is a private Chrome extension built and used only by its
 developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
-Interest panel, optional Open Interest bars drawn on the Kite index
-chart, and two small windows: a share-averaging calculator and a market
-trend summary.
+Interest panel, optional Open Interest bars and price lines drawn on the
+Kite index chart, optional sound alerts, and two small windows: a
+share-averaging calculator and a market trend summary.
 
 The extension is an independent utility. It is not affiliated with,
 endorsed by, or officially connected to Zerodha or Fyers.
@@ -30,8 +30,8 @@ From Zerodha Kite (using the user's existing Kite session):
 -   The Kite authentication session information needed to make
     authenticated requests to Zerodha Kite services
 -   The visible price range and on-screen position of the Kite chart,
-    read inside the browser only to line up the Open Interest bars with
-    the chart's price levels
+    read inside the browser only to line up the Open Interest bars and
+    price lines with the chart's price levels
 
 Positions, holdings and open orders are read only while the averaging
 calculator is open and the user is logged in to Fyers in the extension.
@@ -46,7 +46,7 @@ From Fyers (using the user's own Fyers API app and login):
     official Fyers login page
 -   Index option chain data (Open Interest and prices) and the India VIX
     value that comes with it
--   Index price candles used to calculate the trend
+-   Index price candles used to calculate the trend and the price lines
 
 This information can include financial and authentication-related
 information. Because the extension is used only by its developer, this
@@ -61,7 +61,12 @@ The extension uses the accessed information only to:
 -   Show the Put/Call ratio and India VIX, and their change over about 5
     minutes
 -   Calculate share quantities and average purchase prices
+-   Show how often the Open Interest numbers change
 -   Calculate a rules-based market trend from price candles
+-   Draw the previous day's high/low and the first 15 minutes' high/low
+    on the Kite index chart, when switched on
+-   Play a sound and show a message when the index price reaches a support
+    or resistance level or the trend changes, when switched on
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -71,17 +76,23 @@ manually.
 
 Settings, the Fyers App ID and Secret ID, the daily Fyers access token
 and login time, recent Open Interest and India VIX values, the last
-trend result, calculator inputs, and panel and window positions and
-sizes are stored using Chrome's local storage on the user's browser.
+trend result, the price lines, the times of the latest alerts,
+calculator inputs, and panel and window positions and sizes are stored
+using Chrome's local storage on the user's browser.
 Chart position information is used on the page as it changes and is not
 stored.
+
+When the developer loads the extension from a folder on their own
+computer, it can also read the Fyers App ID, Secret ID and other settings
+from an optional file in that folder. That file stays on the computer and
+is not part of the Chrome Web Store package.
 
 The extension makes authenticated requests directly to Zerodha Kite
 services and to the Fyers API. Apart from login, Fyers data is requested
 only while the user is logged in, and only when:
 
--   the Open Interest panel, chart bars or trend window is open on a Kite
-    tab
+-   the Open Interest panel, chart bars, price lines or trend window is
+    open on a Kite tab, or alerts are switched on
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
 
@@ -113,20 +124,22 @@ extension also logs out automatically, using a timer in Chrome:
 If Chrome is closed or the computer is asleep at that time, the logout
 happens when Chrome next runs.
 
-Each logout removes the saved token, Open Interest data and trend
-result, and clears Fyers login cookies and site data in the browser so
-the next login starts fresh. Settings, including the Fyers App ID and
-Secret ID, calculator inputs, and window positions and sizes are kept.
+Each logout removes the saved token, Open Interest data, trend result
+and price lines, and clears Fyers login cookies and site data in the
+browser so the next login starts fresh. Settings, including the Fyers
+App ID and Secret ID, the times of the latest alerts, calculator inputs,
+and window positions and sizes are kept.
 
 Users should keep their browser, Zerodha account and Fyers account
 secure and should not share their credentials.
 
 ## 6. Data security and retention
 
-The Fyers token, Open Interest data and trend result are removed at each
-logout, as described in section 5. Other saved information remains in
-the browser's Chrome storage until it is changed or removed by the user,
-or the extension is uninstalled.
+The Fyers token, Open Interest data, trend result and price lines are
+removed at each logout, as described in section 5. Other saved
+information remains in the browser's Chrome storage until it is changed
+or removed by the user, or the extension is uninstalled. The optional
+settings file remains until the developer deletes it.
 
 No internet-connected service operated by the extension developer is
 used to store this information.
