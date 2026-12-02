@@ -53,6 +53,23 @@ function marketOpen() {
   return mins >= 9 * 60 + 10 && mins <= 15 * 60 + 35; // small buffer around 9:15–15:30
 }
 
+// Auto logout: 15:36 IST on weekdays, and at midnight for a login made after that (or at the weekend).
+const CLOSE_MINS = 15 * 60 + 36;
+async function checkSession() {
+  const { token, tokenDate, tokenAt } = await get(["token", "tokenDate", "tokenAt"]);
+  if (!token) return;
+  const now = istParts();
+  const loginMins = tokenAt ? istParts(new Date(tokenAt)).mins : 0;
+  const weekend = now.weekday === "Sat" || now.weekday === "Sun";
+  if (tokenDate !== now.date || (!weekend && now.mins >= CLOSE_MINS && loginMins < CLOSE_MINS)) await logout();
+}
+function scheduleSessionCheck() {
+  const day = 864e5, ist = 5.5 * 36e5, now = Date.now();
+  const midnight = Math.floor((now + ist) / day) * day - ist; // today 00:00 IST
+  const when = [midnight + CLOSE_MINS * 60000 + 2000, midnight + day + 2000].find((t) => t > now);
+  chrome.alarms.create("session", { when });
+}
+
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -92,13 +109,13 @@ async function login() {
   const j = await r.json();
   if (j.s !== "ok" || !j.access_token) throw new Error("Token exchange failed: " + (j.message || r.status));
 
-  await set({ token: j.access_token, tokenDate: istParts().date });
+  await set({ token: j.access_token, tokenDate: istParts().date, tokenAt: Date.now() });
   await setStatus("logged_in");
   await refresh(true);
 }
 
 async function logout() {
-  await chrome.storage.local.remove(["token", "tokenDate", "snapshot", "history", "trend", "trendError", "trendTry"]);
+  await chrome.storage.local.remove(["token", "tokenDate", "tokenAt", "snapshot", "history", "trend", "trendError", "trendTry"]);
   await setStatus("logged_out");
   // Clear Fyers' login cookies too; otherwise the next "Login" silently re-uses the old session.
   try {
@@ -148,7 +165,7 @@ async function fetchChain() {
   const key = `${istParts().date}|${s.underlying}|${expiryLabel}`;
   const { history } = await get("history");
   const h = history && history.key === key ? history : { key, points: [] };
-  const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0] }; // t = chain totals, for PCR change
+  const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
   h.points.push(point);
   // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 400 points (3 hrs at 30 s)
@@ -299,7 +316,9 @@ async function updateTrend(force = false) {
     if (!force && !(await trendDue())) return;
     const s = await settings();
     await set({ trendTry: { at: Date.now(), key: `${s.underlying}|${String(s.trendRes || "5")}` } });
-    await set({ trend: await fetchTrend(), trendError: "" });
+    const trend = await fetchTrend();
+    if (!(await tokenValid())) return; // logged out meanwhile
+    await set({ trend, trendError: "" });
   } catch (e) {
     if (e.auth) await setStatus("need_login");
     await set({ trendError: String(e.message || e) });
@@ -318,6 +337,7 @@ async function refresh(force = false) {
     if (!marketOpen() && !force) { await setStatus("market_closed"); return; }
     lastFetch = Date.now();
     const snapshot = await fetchChain();
+    if (!(await tokenValid())) return; // logged out meanwhile
     await set({ snapshot });
     await setStatus("ok");
   } catch (e) {
@@ -328,6 +348,15 @@ async function refresh(force = false) {
 }
 
 // ---------- events ----------
+// Runs each time the worker wakes; messages wait for it, so an old token is never used.
+const sessionReady = checkSession().catch(() => {});
+scheduleSessionCheck();
+chrome.alarms.onAlarm.addListener(async (a) => {
+  if (a.name !== "session") return;
+  await checkSession();
+  scheduleSessionCheck();
+});
+chrome.runtime.onStartup.addListener(() => {}); // wakes the worker when Chrome starts
 // No background timer: the open Kite tab asks for data ("tick") only while the OI view is visible,
 // so Fyers isn't called when nobody is looking.
 chrome.runtime.onInstalled.addListener(async (d) => {
@@ -347,6 +376,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     try {
+      await sessionReady;
       if (msg.type === "login") await login();
       else if (msg.type === "logout") await logout();
       else if (msg.type === "refresh") await refresh(true);

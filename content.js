@@ -66,6 +66,10 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
+    .p.out #tTR,.p.out #lay,.p.out #out,.p.out #ref,.p.out #min,.p:not(.out) #in{display:none}
+    #ref{padding:4px 6px}
+    #in{display:flex;align-items:center;padding:3px 7px;background:#387ed1;border-color:#387ed1;color:#fff}
+    .p.out.min .rz{display:none}
     .inc{position:absolute;background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 4px)}
     .dec{position:absolute;border:1px dashed rgba(255,255,255,.6)}
 
@@ -130,9 +134,10 @@
       <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
       <button id="tTR" class="tab" title="Open / close the market trend window">Trend</button>
       <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
-      <button id="out" title="Log out of Fyers (click twice)">⏻</button>
-      <button id="ref" title="Refresh now (OI, and AVG / Trend if open)">⟳</button>
+      <button id="in" title="Login with Fyers" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
+      <button id="ref" title="Refresh now (OI, and AVG / Trend if open)" aria-label="Refresh now"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 3v6h-6M3 21v-6h6M20.5 9A9 9 0 0 0 5.6 5.6L3 8M3.5 15a9 9 0 0 0 14.9 3.4L21 16"/></svg></button>
       <button id="min" title="Minimise / restore">–</button>
+      <button id="out" title="Log out of Fyers (click twice)">⏻</button>
     </div>
 
     <div class="view" id="vOI">
@@ -197,7 +202,8 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", chartOi: true, avgOpen: false, trendOpen: false, opacity: 96, intervalSec: 30, trendRes: "5", size: null, compact: false };
+  const ui = { mode: "5", chartOi: true, avgOpen: false, trendOpen: false, opacity: 96, intervalSec: 30, trendRes: "5", size: null, compact: false,
+               min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
 
@@ -206,14 +212,20 @@
 
   // ---- views ----
   const isMin = () => $("p").classList.contains("min");
+  const istDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   function setTitle() {
-    $("title").textContent = oiTitle; $("title").title = oiTitle;
+    const t = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : ui.loginErr ? "⚠ " + ui.loginErr : "Logged out";
+    $("title").textContent = t; $("title").title = t;
     $("tTitle").textContent = `${lastSnap?.underlying || "Market"} Trend`;
   }
   function applyLook() {
     const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
     root.querySelectorAll(".p").forEach((el) => (el.style.background = `rgba(24,24,27,${op})`));
-    const w = ui.size?.w, h = ui.size?.h;
+    // Logged out: only a small header with AVG and the login icon (opens up while logging in)
+    const shut = !ui.loggedIn && !ui.loggingIn;
+    p.classList.toggle("out", !ui.loggedIn);
+    p.classList.toggle("min", ui.loggedIn ? ui.min : shut);
+    const w = shut ? 240 : ui.size?.w, h = ui.size?.h;
     p.style.width = w ? w + "px" : "auto";
     p.style.minWidth = w ? "" : ui.compact ? "300px" : "420px";
     p.style.height = h ? h + "px" : "";
@@ -221,7 +233,7 @@
     $("mode").value = ui.mode;
     $("tRes").value = ui.trendRes;
     $("wAV").hidden = !ui.avgOpen;
-    $("wTR").hidden = !ui.trendOpen;
+    $("wTR").hidden = !ui.trendOpen || !ui.loggedIn;
     $("tAV").classList.toggle("on", ui.avgOpen);
     $("tTR").classList.toggle("on", ui.trendOpen);
     $("cmp").classList.toggle("on", ui.compact);
@@ -240,8 +252,25 @@
   function onShown(k) {
     if (k === "oi" && !isMin()) send("tick"); // fresh OI (background skips it if fetched < 20 s ago)
     if (k === "AV" && ui.avgOpen) { avgRefresh(true); avgLtp(); avgSync(); }
-    if (k === "TR" && ui.trendOpen) { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
+    if (k === "TR" && ui.trendOpen && ui.loggedIn) { chrome.storage.local.get(["trend", "trendError", "status"]).then(renderTrend); send("trend"); }
   }
+  function setLoggedIn(on) {
+    if (on === ui.loggedIn) return;
+    ui.loggedIn = on; ui.loggingIn = false; ui.loginErr = "";
+    if (on) { ui.min = false; chrome.storage.local.set({ panelMin: false }); } // login opens the panel
+    applyLook(); keepOnScreen();
+    if (on) { onShown("oi"); onShown("TR"); }
+    avgSync();
+  }
+  async function doLogin() {
+    ui.loggingIn = true; ui.loginErr = ""; applyLook(); keepOnScreen();
+    $("body").innerHTML = `<div class="msg">Finish the login in the Fyers window…</div>`;
+    const r = await send("login");
+    ui.loggingIn = false;
+    if (!ui.loggedIn && !r?.ok) ui.loginErr = r?.error || "Login failed";
+    chrome.storage.local.get("snapshot").then((v) => render(v.snapshot)); // also clears the "Finish the login" message
+  }
+  $("in").onclick = () => { if (!ui.loggingIn) doLogin(); };
   $("tAV").onclick = () => toggleWin("AV");
   $("tTR").onclick = () => toggleWin("TR");
   root.addEventListener("click", (e) => {
@@ -250,9 +279,10 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "opacity", "intervalSec", "trendRes", "panelSize", "panelCompact", "panelAV", "panelTR", "winPosAV", "winPosTR", "winSizeAV", "winSizeTR"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "opacity", "intervalSec", "trendRes", "panelSize", "panelCompact", "panelAV", "panelTR", "winPosAV", "winPosTR", "winSizeAV", "winSizeTR", "tokenDate"]).then((v) => {
+    ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
-    if (v.panelMin) $("p").classList.add("min");
+    ui.min = !!v.panelMin;
     if (v.deltaMode) ui.mode = v.deltaMode;
     ui.chartOi = v.chartOi !== false; // on unless switched off
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -342,7 +372,7 @@
   root.querySelector(".rz.br").addEventListener("dblclick", () => {
     ui.size = null; applyLook(); chrome.storage.local.remove("panelSize");
   });
-  $("min").onclick = () => { chrome.storage.local.set({ panelMin: $("p").classList.toggle("min") }); onShown("oi"); };
+  $("min").onclick = () => { ui.min = !ui.min; chrome.storage.local.set({ panelMin: ui.min }); applyLook(); onShown("oi"); };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
   $("ref").onclick = () => {
     nextAt = Date.now() + ui.intervalSec * 1000;
@@ -454,22 +484,29 @@
   }
   function wireLogin() {
     root.querySelectorAll(".login").forEach((lb) => {
-      lb.onclick = () => { lb.textContent = "Opening Fyers…"; send("login"); };
+      lb.onclick = () => { lb.textContent = "Opening Fyers…"; doLogin(); };
     });
   }
 
-  // PCR now, with ▲/▼ vs about 5 minutes ago (from the stored chain totals)
-  function pcrText(snap, history) {
-    if (!snap.callOi) return "–";
-    const now = snap.putOi / snap.callOi;
+  // The stored point from about 5 minutes ago (null until there is one)
+  function fiveMinAgo(snap, history) {
     const pts = history && history.key === snap.historyKey ? history.points : [];
     let ref = null;
     for (const p of pts) { if (p.at <= snap.at - 5 * 60000 + 20000) ref = p; else break; }
-    if (!ref?.t?.[0] || snap.at - ref.at < 4 * 60000) return now.toFixed(2);
-    const old = ref.t[1] / ref.t[0];
+    return !ref || snap.at - ref.at < 4 * 60000 ? null : ref;
+  }
+  // Value now, with ▲/▼ vs about 5 minutes ago
+  function withArrow(now, old) {
+    if (old == null) return now.toFixed(2);
     const arrow = now > old + 0.005 ? "▲" : now < old - 0.005 ? "▼" : "=";
     return `${now.toFixed(2)} ${arrow} (5m ${old.toFixed(2)})`;
   }
+  function pcrText(snap, history) {
+    if (!snap.callOi) return "–";
+    const t = fiveMinAgo(snap, history)?.t;
+    return withArrow(snap.putOi / snap.callOi, t?.[0] ? t[1] / t[0] : null);
+  }
+  const vixText = (snap, history) => withArrow(+snap.vix, fiveMinAgo(snap, history)?.v);
 
   // Two lines above the chart: support/resistance, then the biggest OI moves in the chosen window
   function summaryHtml(snap, src, sup, res) {
@@ -501,7 +538,7 @@
     lastSnap = snap;
     applyLook();
     const body = $("body");
-    const sv = statusView(status, enabled);
+    const sv = ui.loggingIn ? `<div class="msg">Finish the login in the Fyers window…</div>` : statusView(status, enabled);
 
     if (!snap || (sv && status?.status !== "error")) {
       body.innerHTML = sv || `<div class="msg">Waiting for data…</div>`;
@@ -519,7 +556,7 @@
     const cur = snap.expiries.find((e) => e.label === snap.expiryLabel);
     if (cur) exp.value = cur.ts;
 
-    $("m1").textContent = `Spot ${snap.spot ?? "–"} · PCR ${pcrText(snap, history)}${snap.vix ? " · VIX " + snap.vix : ""}`;
+    $("m1").textContent = `Spot ${snap.spot ?? "–"} · PCR ${pcrText(snap, history)}${snap.vix ? " · VIX " + vixText(snap, history) : ""}`;
     marketClosed = status?.status === "market_closed";
     lastAt = snap.at;
     paintClock();
@@ -564,7 +601,6 @@
     for (const [re, u] of IDX) if (re.test(p)) return u;
     return null;
   }
-  const chartIndex = () => (currentInstrument()?.exch === "INDICES" ? pathUnderlying() : null);
 
   const ovHost = document.createElement("div");
   ovHost.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;z-index:2147483645;pointer-events:none;";
@@ -577,17 +613,17 @@
     .ob i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.28)}
   </style><div id="ov"></div>`;
   const ovEl = ovRoot.getElementById("ov");
-  let geo = null, ovWanted = false, lastSrc = null;
+  let geo = null, ovWanted = null, lastSrc = null;
 
   function overlayWanted() {
     // independent of the AVG / Trend windows, so the chart keeps its OI levels
-    return ui.chartOi && host.style.display !== "none" &&
-           !!lastSnap && chartIndex() === lastSnap.underlying;
+    // any chart page will do: the bridge finds the index chart, even when another chart of a split layout is selected
+    return ui.loggedIn && ui.chartOi && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
   }
   function syncOverlay() {
     const w = overlayWanted();
     if (w !== ovWanted) {
-      ovWanted = w;
+      ovWanted = w; geo = null;
       window.postMessage({ source: "palani-cs", want: w }, location.origin);
     }
     drawOverlay();
@@ -595,9 +631,10 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-bridge") return;
     if (e.data.hello) { // bridge (re)loaded → tell it again what we need
-      if (ovWanted) window.postMessage({ source: "palani-cs", want: true }, location.origin);
+      if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted }, location.origin);
       return;
     }
+    if (e.data.idx !== ovWanted) return; // late answer for another index
     geo = e.data;
     drawOverlay();
   });
@@ -607,7 +644,8 @@
     if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = ""; return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
-    note.textContent = ok ? "" : ` · on chart: ${g?.ok ? "use normal/log scale" : g?.reason || "waiting…"}`; // only say something when it can't draw
+    note.textContent = ok ? "" : ` · on chart: ${g?.ok ? "use normal/log scale" : g?.reason || "waiting…"}`;
+    if (g && !g.ok && !g.reason) note.textContent = ""; // only say something when it can't draw
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
@@ -808,6 +846,12 @@
     const active = currentInstrument();
     // Follow the active chart, except index charts (no positions possible) and when pinned
     if (active && active.exch !== "INDICES" && !av.pinned && (!av.tracked || av.tracked.token !== active.token)) av.tracked = active;
+    if (!ui.loggedIn) { // logged out: only typed rows, nothing taken from Kite's positions or orders
+      hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; apiLtp = NaN;
+      if (!av.manual.length) av.manual.push({ qty: "", price: "", paused: false });
+      avgRefresh(); avgLtp(); $("aSt").textContent = ""; $("aSt").title = "";
+      return;
+    }
     const ins = av.tracked;
     if (!ins) { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; avgRefresh(); $("aSt").textContent = "Open an option chart"; return; }
     if (av.token !== ins.token) { // switched instrument → reset what-if rows
@@ -823,6 +867,7 @@
         kiteGet("/oms/portfolio/holdings").catch(() => null),
         kiteGet("/oms/orders").catch(() => null),
       ]);
+      if (!ui.loggedIn) return; // logged out meanwhile
       if (!pos && !hld && !ord) { $("aSt").textContent = "Kite not reachable"; return; }
       let q = 0, v = 0, src = "";
       (pos?.net || []).forEach((p) => {
@@ -883,6 +928,7 @@
   // =====================================================================
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
+    if (ch.tokenDate) setLoggedIn(ch.tokenDate.newValue === istDate());
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
@@ -910,9 +956,8 @@
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
         // Fyers is asked only for what is open: OI every interval, Trend at most once per candle
-        if (!isMin() || ovWanted) send("tick"); // OI panel open, or OI bars shown on the chart
-
-        if (ui.trendOpen) send("trend");
+        if (ui.loggedIn && (!isMin() || (ovWanted && geo?.ok))) send("tick"); // OI panel open, or OI bars shown on the chart
+        if (ui.trendOpen && ui.loggedIn) send("trend");
       }
     }
   }, 1000);
