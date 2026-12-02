@@ -70,7 +70,7 @@
     #ref,#inf{padding:4px 6px}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
-    #wIN{width:400px;max-width:96vw;resize:none}
+    #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
     .ibody{padding:8px 9px;overflow:auto}
     .ibody table{width:100%;border-collapse:collapse;margin-bottom:8px}
     .ibody th{text-align:left;color:#999;font-weight:600;font-size:11px;padding:3px 5px;border-bottom:1px solid #4a4a52}
