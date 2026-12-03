@@ -50,10 +50,11 @@ picks an instrument. The Kite page then loads that chart from Zerodha.
 This places no orders.
 
 Market depth is read only while the depth window is open on a visible
-Kite tab, whether or not the user is logged in to Fyers. While it is open,
+Kite tab and the user is logged in to Fyers in the extension. While it is open,
 the extension asks Kite's existing live price connection for full market
 data, which includes depth, for the one instrument shown. When the
-window is closed, the tab is hidden or the instrument changes, it goes
+window is closed, the tab is hidden, the user logs out or the instrument
+changes, it goes
 back to what the Kite page had asked for. The list of instruments is
 followed while the Kite page is open, so that this can be done. The
 extension opens no price connection of its own and places no orders.
