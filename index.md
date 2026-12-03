@@ -117,11 +117,16 @@ The extension uses the accessed information only to:
 The extension also allows the user to enter quantities and prices
 manually.
 
+If the extension is updated, reloaded or turned off while a Kite page is
+open, the copy still on that page hides its panel, stops its regular data
+requests and market depth, and shows a message asking the user to refresh
+the page. This message contains no personal data and is not sent anywhere.
+
 ## 4. Storage and sharing
 
 Settings (including the chosen alert sound and how long it plays), the
-Fyers App ID and Secret ID, the daily Fyers access token and login time, the latest option chain data, recent Open Interest and
-India VIX values, the price lines, the times of the latest alerts,
+Fyers App ID and Secret ID, the daily Fyers access token and login time,
+the latest option chain data, recent Open Interest and India VIX values, the price lines, the times of the latest alerts,
 calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
