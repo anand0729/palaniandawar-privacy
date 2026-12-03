@@ -5,7 +5,7 @@ A floating OI panel on kite.zerodha.com, plus three small windows you open from 
 - **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars.
 - **AVG** button: opens the averaging calculator window (your Kite position, open orders and what-if buys).
 - **Trend** button: opens the market trend window for the selected index (Fyers candles).
-- **Depth** icon (in the row with the dropdowns; next to AVG while logged out): opens the market depth window (Kite's live feed, no Fyers calls).
+- **Depth** icon (in the row with the dropdowns; hidden while logged out, with its window): opens the market depth window (Kite's live feed, no Fyers calls).
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
 Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.

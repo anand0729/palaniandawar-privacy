@@ -70,7 +70,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTR,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in,.p:not(.out) #tDP2{display:none!important}
+    .p.out #tTR,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p.out #tDP,.p:not(.out) #in{display:none!important}
     #ref,#inf{padding:4px 6px}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
@@ -180,7 +180,6 @@
     <div class="h" id="drag"><b id="title">OI</b>
       <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
       <button id="tTR" class="tab" title="Open / close the market trend window">Trend</button>
-      <button id="tDP2" class="tab dpb" title="Open / close the market depth window (no Fyers needed)" aria-label="Market depth"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" style="display:block"><path stroke="#46c768" d="M10 5H2M10 12H5M10 19H7"/><path stroke="#ff7b73" d="M14 5h3M14 12h8M14 19h5"/></svg></button>
       <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
       <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
       <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
@@ -201,7 +200,7 @@
           ${WINDOWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
         </select>
         <button id="cmp" class="tab" title="Show only ATM ±3 strikes">±3</button>
-        <button id="tDP" class="tab dpb" title="Open / close the market depth window (no Fyers needed)" aria-label="Market depth"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" style="display:block"><path stroke="#46c768" d="M10 5H2M10 12H5M10 19H7"/><path stroke="#ff7b73" d="M14 5h3M14 12h8M14 19h5"/></svg></button>
+        <button id="tDP" class="tab dpb" title="Open / close the market depth window" aria-label="Market depth"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" style="display:block"><path stroke="#46c768" d="M10 5H2M10 12H5M10 19H7"/><path stroke="#ff7b73" d="M14 5h3M14 12h8M14 19h5"/></svg></button>
         <button id="alr" class="tab" title="Sound + message when price reaches support / resistance, or the trend flips">🔔</button>
       </div>
       <div class="meta"><span id="m1"></span><span id="m2"></span></div>
@@ -316,8 +315,8 @@
     $("tRes").value = ui.trendRes;
     $("wAV").hidden = !ui.avgOpen;
     $("wTR").hidden = !ui.trendOpen || !ui.loggedIn;
-    $("wDP").hidden = !ui.depthOpen;
-    for (const id of ["tDP", "tDP2"]) $(id).classList.toggle("on", ui.depthOpen);
+    $("wDP").hidden = !ui.depthOpen || !ui.loggedIn;
+    $("tDP").classList.toggle("on", ui.depthOpen);
     $("tAV").classList.toggle("on", ui.avgOpen);
     $("tTR").classList.toggle("on", ui.trendOpen);
     $("cmp").classList.toggle("on", ui.compact);
@@ -346,6 +345,7 @@
     if (on === ui.loggedIn) return;
     ui.loggedIn = on; ui.loggingIn = false; ui.loginErr = "";
     if (!on) toggleInfo(false);
+    depthSync(); // logged out: depth stops
     if (on) { ui.min = false; chrome.storage.local.set({ panelMin: false }); } // login opens the panel
     applyLook(); keepOnScreen();
     if (on) { onShown("oi"); onShown("TR"); }
@@ -375,7 +375,7 @@
   $("infX").onclick = () => toggleInfo(false);
   $("tAV").onclick = () => toggleWin("AV");
   $("tTR").onclick = () => toggleWin("TR");
-  $("tDP").onclick = $("tDP2").onclick = () => toggleWin("DP");
+  $("tDP").onclick = () => toggleWin("DP");
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
@@ -1145,7 +1145,7 @@
   function depthSync() {
     const a = currentInstrument();
     if (a && a.exch !== "INDICES" && a.token !== dIns?.token) { dIns = a; dep = null; depAsked = 0; }
-    const on = ui.depthOpen && !document.hidden && host.style.display !== "none" && dIns;
+    const on = ui.depthOpen && ui.loggedIn && !document.hidden && host.style.display !== "none" && dIns;
     if (on) {
       if (!depAsked) depAsked = Date.now();
       window.postMessage({ source: "palani-depth-want", token: dIns.token }, location.origin);

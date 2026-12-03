@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PalaniAndawar",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "description": "Strike-wise OI, averaging calculator and market trend on Zerodha Kite, using your own Fyers API login.",
   "permissions": [
     "storage",
