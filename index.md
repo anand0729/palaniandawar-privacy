@@ -108,7 +108,10 @@ The extension uses the accessed information only to:
 -   Play a sound and show a message when the index price reaches a support
     or resistance level or Kite's trend changes between bullish and
     bearish. These alerts are always on in market hours, on a visible Kite
-    tab while the user is logged in to Fyers in the extension
+    tab while the user is logged in to Fyers in the extension. The user
+    chooses the sound and how long it plays, and can try it, in Settings.
+    The sounds are made inside the browser; nothing is downloaded, and the
+    microphone is not used
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -116,8 +119,8 @@ manually.
 
 ## 4. Storage and sharing
 
-Settings, the Fyers App ID and Secret ID, the daily Fyers access token
-and login time, the latest option chain data, recent Open Interest and
+Settings (including the chosen alert sound and how long it plays), the
+Fyers App ID and Secret ID, the daily Fyers access token and login time, the latest option chain data, recent Open Interest and
 India VIX values, the price lines, the times of the latest alerts,
 calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
