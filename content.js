@@ -107,7 +107,7 @@
     .col[data-k]:hover{background:rgba(255,255,255,.07)}
     .vlabels span:hover{color:#fff;text-decoration:underline}
     #pick{position:fixed;z-index:20;display:flex;gap:4px;padding:5px;background:#111;border:1px solid #4a4a52;border-radius:6px;font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif}
-    #pick .pe{color:#46c768}#pick .ce{color:#e5534b}
+    #pick button{background:#3a3a42;font-weight:600}#pick button:hover{background:#4a4a54}#pick .pe{color:#46c768}#pick .ce{color:#ff7b73}
 
     /* AVG */
     .altp{padding:5px 9px;gap:6px;border-bottom:1px solid #333;color:#aaa;display:flex;justify-content:space-between;align-items:center}
@@ -209,9 +209,7 @@
       <div class="body" id="body"></div>
       <div class="leg">
         <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
-        <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span><span id="oic" data-tip="When the OI numbers from Fyers last changed,
-and the usual time between changes today.
-We check only at each refresh, so it cannot show less than your refresh time."></span><span id="ovl"></span>
+        <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span><span id="ovl"></span>
       </div>
     </div>
 
@@ -568,12 +566,6 @@ We check only at each refresh, so it cannot show less than your refresh time."><
     const b = src.base[r.strike]?.[i];
     return b == null ? 0 : (r[side]?.oi || 0) - b;
   }
-  function tipFor(r, dc, dp) {
-    const s = (d) => `${d >= 0 ? "+" : ""}${fmt(d)}`;
-    return `${r.strike}\nCall OI ${fmt(r.ce?.oi || 0)}  (${s(dc)})  LTP ${r.ce?.ltp ?? "–"}` +
-           `\nPut  OI ${fmt(r.pe?.oi || 0)}  (${s(dp)})  LTP ${r.pe?.ltp ?? "–"}` +
-           `\nClick to open its chart: left half = Put, right half = Call`;
-  }
   function changeMarks(oi, d) { // vertical bars: striped top = OI added, dashed box above = OI removed
     if (d > 0 && oi > 0) return `<i class="inc" style="height:${Math.min(100, (d / oi) * 100)}%"></i>`;
     if (d < 0) return `<i class="dec" style="height:${Math.min(200, (-d / Math.max(oi, 1)) * 100)}%"></i>`;
@@ -589,9 +581,9 @@ We check only at each refresh, so it cannot show less than your refresh time."><
       const atm = snap.spot != null && Math.abs(r.strike - snap.spot) < step / 2;
       const bar = (cls, oi, d) =>
         `<div class="vb ${cls}" style="height:${(oi / max) * 85}%">${changeMarks(oi, d)}</div>`;
-      cols += `<div class="col" data-k="${r.strike}" data-tip="${tipFor(r, dc, dp)}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
+      cols += `<div class="col" data-k="${r.strike}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
       const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : atm ? "atm" : "";
-      labels += `<span class="${lc}" data-k="${r.strike}" data-tip="Click to open its chart">${r.strike}</span>`; // S/R named in the line above; here only coloured
+      labels += `<span class="${lc}" data-k="${r.strike}">${r.strike}</span>`; // S/R named in the line above; here only coloured
     }
     let spotHtml = "";
     if (snap.spot != null && rows.length > 1) {
@@ -647,7 +639,6 @@ We check only at each refresh, so it cannot show less than your refresh time."><
     p.innerHTML = `<button class="pe">${strike} PE</button><button class="ce">${strike} CE</button>`;
     for (const side of ["pe", "ce"]) p.querySelector("." + side).onclick = () => openOption(strike, side);
     p.hidden = false;
-    tip.style.display = "none";
     p.style.left = Math.max(4, Math.min(e.clientX - p.offsetWidth / 2, innerWidth - p.offsetWidth - 4)) + "px";
     p.style.top = Math.max(4, e.clientY - p.offsetHeight - 10) + "px";
   });
@@ -747,7 +738,7 @@ We check only at each refresh, so it cannot show less than your refresh time."><
 
     if (!snap || (sv && status?.status !== "error")) {
       body.innerHTML = sv || `<div class="msg">Waiting for data…</div>`;
-      $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = ""; $("oic").textContent = ""; $("sum").innerHTML = "";
+      $("m1").textContent = ""; $("m2").textContent = ""; $("chg").textContent = ""; $("sum").innerHTML = "";
       wireLogin();
       lastSrc = null; drawOverlay();
       return;
@@ -769,8 +760,6 @@ We check only at each refresh, so it cannot show less than your refresh time."><
     const src = deltaSource(snap, history);
     $("chg").textContent = src.prev ? "Δ vs prev day" : src.since ? `Δ since ${hhmm(src.since)}` : "";
 
-    const gap = snap.oiGap ? snap.oiGap / 1000 : 0;
-    $("oic").textContent = snap.oiChangedAt ? `OI changed ${hhmm(snap.oiChangedAt)}${gap ? ` · every ~${gap < 90 ? Math.round(gap) + " s" : (gap / 60).toFixed(1) + " min"}` : ""}` : "OI changed –";
 
     const all = snap.rows;
     const step = all.length > 1 ? Math.abs(all[0].strike - all[1].strike) : 50;

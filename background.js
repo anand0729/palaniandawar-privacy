@@ -127,19 +127,6 @@ async function logout() {
 }
 
 // ---------- data ----------
-const median = (a) => (a.length < 3 ? null : [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]);
-// How often Fyers' OI really changes: time of the last change, and the gaps between changes (last 20).
-// A gap counts only if we kept fetching all the way through it (no pause over 95 s, e.g. a hidden tab).
-function noteOiChange(h, point) {
-  const prev = h.points.at(-1);
-  if (!prev) return;
-  if (point.at - prev.at > 95000) h.paused = true;
-  const changed = Object.keys(point.oi).some((k) => prev.oi[k] && (prev.oi[k][0] !== point.oi[k][0] || prev.oi[k][1] !== point.oi[k][1]));
-  if (!changed) return;
-  if (h.lastChg && !h.paused) h.gaps = [...(h.gaps || []), point.at - h.lastChg].slice(-20);
-  h.lastChg = point.at;
-  h.paused = false;
-}
 
 async function fetchChain() {
   const s = await settings();
@@ -183,7 +170,6 @@ async function fetchChain() {
   const h = history && history.key === key ? history : { key, points: [] };
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
-  noteOiChange(h, point);
   h.points.push(point);
   // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 400 points (3 hrs at 30 s)
   const cutoff = point.at - 185 * 60000;
@@ -202,8 +188,6 @@ async function fetchChain() {
     rows: Object.values(rows).sort((a, b) => b.strike - a.strike),
     historyKey: key,
     at: point.at,
-    oiChangedAt: h.lastChg || null,
-    oiGap: median(h.gaps || []),
   };
 }
 

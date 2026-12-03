@@ -30,7 +30,6 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - Green = Put OI, red = Call OI. The blue dashed line is spot; the ATM strike is in yellow.
 - Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 3 hrs, since first fetch, vs previous day).
 - Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
-- Hover a strike for its OI, OI change over the chosen window and LTP.
 - Click a strike to open that option in the selected Kite chart (split layouts too): left half of the bars = Put, right half = Call. Click the strike number to choose PE or CE.
 - The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
 - **Scalp: 25650 CE · 25700 PE** (market hours, next to S / R): the easiest Call and Put to get in and out of. Picked from options that move 0.35–0.65 per index point, with at least a quarter of the busiest strike's volume and a buy-sell gap of 2% or less; the winner needs the smallest index move to cover its gap. Hover for the numbers. It does not say which one to buy, and is as old as the last refresh. Same Fyers call as OI.
@@ -38,7 +37,6 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - PCR and India VIX show ▲/▼ vs about 5 minutes ago (VIX comes with the OI call, so no extra Fyers calls). **±3** shows only the 3 strikes above and below ATM.
 - **Prev Day** and **15 Min** buttons (blue = on): draw the previous day's high/low, and today's first 15 minutes' high/low (after 9:31), on the Kite index chart. Normally two Fyers calls a day per index.
 - **🔔** (blue = on, off by default): a sound and a message when price reaches support / resistance (highest Put / Call OI strike, within 0.03%) or the trend flips Bullish ↔ Bearish. Works in market hours, while logged in and the Kite tab is visible. With the index chart selected the price is live; otherwise it is as old as the last OI refresh.
-- *OI changed 11:02 · every ~3 min* under the bars: when Fyers' OI numbers last changed, and the usual time between changes (after 3 gaps).
 - Fyers is called only on a visible Kite tab, while the OI view, chart bars, Prev Day / 15 Min lines, 🔔 or Trend need it (default range ATM ±5).
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
 - The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG or Trend. The legend shows *on chart ✓* or why it can't draw.
