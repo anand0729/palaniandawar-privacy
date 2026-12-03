@@ -58,8 +58,9 @@ From Fyers (using the user's own Fyers API app and login):
     extension's settings
 -   The daily Fyers access token returned after the user logs in on the
     official Fyers login page
--   Index option chain data (Open Interest and prices) and the India VIX
-    value that comes with it
+-   Index option chain data (Open Interest, prices, best buy and sell
+    prices, volume, and Greeks such as delta) and the India VIX value that
+    comes with it
 -   Index price candles used to calculate the trend and the price lines
 
 This information can include financial and authentication-related
@@ -76,6 +77,8 @@ The extension uses the accessed information only to:
     minutes
 -   Calculate share quantities and average purchase prices
 -   Show market depth for the selected instrument
+-   Show which Call and Put strikes look easiest to trade in and out of,
+    from their buy-sell gap, volume and delta
 -   Show how often the Open Interest numbers change
 -   Calculate a rules-based market trend from price candles
 -   Draw the previous day's high/low and the first 15 minutes' high/low
@@ -90,8 +93,8 @@ manually.
 ## 4. Storage and sharing
 
 Settings, the Fyers App ID and Secret ID, the daily Fyers access token
-and login time, recent Open Interest and India VIX values, the last
-trend result, the price lines, the times of the latest alerts,
+and login time, the latest option chain data, recent Open Interest and
+India VIX values, the last trend result, the price lines, the times of the latest alerts,
 calculator inputs, and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
@@ -144,8 +147,8 @@ extension also logs out automatically, using a timer in Chrome:
 If Chrome is closed or the computer is asleep at that time, the logout
 happens when Chrome next runs.
 
-Each logout removes the saved token, Open Interest data, trend result
-and price lines, and clears Fyers login cookies and site data in the
+Each logout removes the saved token, option chain and Open Interest
+data, trend result and price lines, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
@@ -158,8 +161,8 @@ secure and should not share their credentials.
 
 ## 6. Data security and retention
 
-The Fyers token, Open Interest data, trend result and price lines are
-removed at each logout, as described in section 5. Other saved
+The Fyers token, option chain and Open Interest data, trend result and
+price lines are removed at each logout, as described in section 5. Other saved
 information remains in the browser's Chrome storage until it is changed
 or removed by the user, or the extension is uninstalled. The optional
 settings file remains until the developer deletes it.
