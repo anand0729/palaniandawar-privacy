@@ -43,6 +43,12 @@ calculator is open and the user is logged in to Fyers in the extension.
 While logged out of Fyers, the calculator uses only what the user types
 and the price shown on the Kite page.
 
+When the user clicks a strike in the panel, the extension works out
+Kite's symbol and identification number for that option from the Fyers
+data, and asks the Kite page to open its chart, as Kite does when the user
+picks an instrument. The Kite page then loads that chart from Zerodha.
+This places no orders.
+
 Market depth is read only while the depth window is open on a visible
 Kite tab, whether or not the user is logged in to Fyers. While it is open,
 the extension asks Kite's existing live price connection for full market
@@ -59,8 +65,9 @@ From Fyers (using the user's own Fyers API app and login):
 -   The daily Fyers access token returned after the user logs in on the
     official Fyers login page
 -   Index option chain data (Open Interest, prices, best buy and sell
-    prices, volume, and Greeks such as delta) and the India VIX value that
-    comes with it
+    prices, volume, and Greeks such as delta), including each option's
+    symbol and identification number, and the India VIX value that comes
+    with it
 -   Index price candles used to calculate the trend and the price lines
 
 This information can include financial and authentication-related
@@ -77,6 +84,8 @@ The extension uses the accessed information only to:
     minutes
 -   Calculate share quantities and average purchase prices
 -   Show market depth for the selected instrument
+-   Open the chart of an option in the selected Kite chart, when the user
+    clicks its strike in the panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
 -   Show how often the Open Interest numbers change
@@ -95,7 +104,8 @@ manually.
 Settings, the Fyers App ID and Secret ID, the daily Fyers access token
 and login time, the latest option chain data, recent Open Interest and
 India VIX values, the last trend result, the price lines, the times of the latest alerts,
-calculator inputs, and panel and window positions and sizes are stored
+calculator inputs (including which open orders the user chose to count in
+the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
 a salted hash of it is kept, in the same local storage. The password
