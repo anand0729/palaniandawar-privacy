@@ -1,6 +1,7 @@
 // PalaniAndawar chart bridge. Runs in the page itself (MAIN world) because only the page can reach
 // Kite's TradingView chart. It reports the main pane's visible price range and its position on screen,
-// so the content script can draw OI bars lined up with the chart's price axis. Reads only; changes nothing.
+// so the content script can draw OI bars lined up with the chart's price axis.
+// When a strike is clicked in the panel it also opens that option in the selected chart, through Kite's own page change.
 (() => {
   if (window.top !== window || window.__palaniBridge) return;
   window.__palaniBridge = true;
@@ -131,6 +132,28 @@
     const sig = JSON.stringify(out);
     if (sig !== last) { last = sig; post(out); }
   }
+
+  // Open an option in the selected chart. Kite's own router does it (same as clicking a stock in the watchlist):
+  // only the selected chart of a split layout changes, and the address follows.
+  function kiteRouter() {
+    for (const el of [document.getElementById("app"), ...document.querySelectorAll("body *")]) {
+      const r = el?.__vue__?.$router;
+      if (r && typeof r.push === "function") return r;
+    }
+    return null;
+  }
+  function openChart({ seg, sym: name, token }) {
+    const fail = (reason) => post({ opened: false, reason });
+    if (!/^(NFO|BFO)-OPT$/.test(seg) || !/^[A-Z0-9]+$/.test(name) || !Number.isInteger(token) || token <= 0) return fail("bad symbol");
+    const router = kiteRouter();
+    if (!router) return fail("Kite page not readable");
+    const base = location.pathname.match(/^(.*\/chart\/[^/]+\/[^/]+)\/[^/]+\/[^/]+\/\d+/)?.[1] || "/markets/chart/web/tvc";
+    try { Promise.resolve(router.push(`${base}/${seg}/${name}/${token}`)).catch(() => {}); }
+    catch (e) { fail("Kite refused"); }
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source === window && e.data?.source === "palani-open") openChart(e.data);
+  });
 
   // The content script says when it wants geometry (Chart button on, a chart open) and for which index; idle otherwise.
   window.addEventListener("message", (e) => {

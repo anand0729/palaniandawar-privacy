@@ -87,7 +87,7 @@ async function setStatus(status, extra = {}) {
 // ---------- login (official Fyers OAuth page) ----------
 async function login() {
   const s = await settings();
-  if (!s.appId || !s.secret) throw new Error("Set your Fyers App ID and Secret in Options first.");
+  if (!s.appId || !s.secret) throw new Error("Set your Fyers App ID and Secret in Settings first (toolbar icon).");
   const redirect = chrome.identity.getRedirectURL();
   const state = crypto.randomUUID();
   const url =
@@ -115,7 +115,7 @@ async function login() {
 }
 
 async function logout() {
-  await chrome.storage.local.remove(["token", "tokenDate", "tokenAt", "snapshot", "history", "trend", "trendError", "trendTry"]);
+  await chrome.storage.local.remove(["token", "tokenDate", "tokenAt", "snapshot", "history", "trend", "trendError", "trendTry", "levels", "levelsTry"]);
   await setStatus("logged_out");
   // Clear Fyers' login cookies too; otherwise the next "Login" silently re-uses the old session.
   try {
@@ -127,6 +127,20 @@ async function logout() {
 }
 
 // ---------- data ----------
+const median = (a) => (a.length < 3 ? null : [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]);
+// How often Fyers' OI really changes: time of the last change, and the gaps between changes (last 20).
+// A gap counts only if we kept fetching all the way through it (no pause over 95 s, e.g. a hidden tab).
+function noteOiChange(h, point) {
+  const prev = h.points.at(-1);
+  if (!prev) return;
+  if (point.at - prev.at > 95000) h.paused = true;
+  const changed = Object.keys(point.oi).some((k) => prev.oi[k] && (prev.oi[k][0] !== point.oi[k][0] || prev.oi[k][1] !== point.oi[k][1]));
+  if (!changed) return;
+  if (h.lastChg && !h.paused) h.gaps = [...(h.gaps || []), point.at - h.lastChg].slice(-20);
+  h.lastChg = point.at;
+  h.paused = false;
+}
+
 async function fetchChain() {
   const s = await settings();
   const { token } = await get("token");
@@ -135,6 +149,7 @@ async function fetchChain() {
     symbol,
     strikecount: String(Math.min(Math.max(+s.strikeCount || 10, 1), 50)),
     timestamp: s.expiryTs || "",
+    greeks: "1", // delta comes with the same call
   });
   const r = await fetch(`${API}/data/options-chain-v3?${q}`, {
     headers: { Authorization: `${s.appId}:${token}` },
@@ -154,7 +169,8 @@ async function fetchChain() {
     const k = o.strike_price;
     rows[k] ||= { strike: k };
     rows[k][o.option_type === "CE" ? "ce" : "pe"] = {
-      oi: o.oi || 0, ch: o.oich || 0, ltp: o.ltp, symbol: o.symbol,
+      oi: o.oi || 0, ch: o.oich || 0, ltp: o.ltp, symbol: o.symbol, fyToken: String(o.fyToken || o.fytoken || ""),
+      bid: o.bid || 0, ask: o.ask || 0, vol: o.volume || 0, delta: o.greeks?.delta ?? null,
     };
   }
   const expiries = (d.expiryData || []).map((e) => ({ label: e.date, ts: String(e.expiry) }));
@@ -167,6 +183,7 @@ async function fetchChain() {
   const h = history && history.key === key ? history : { key, points: [] };
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
+  noteOiChange(h, point);
   h.points.push(point);
   // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 400 points (3 hrs at 30 s)
   const cutoff = point.at - 185 * 60000;
@@ -185,6 +202,8 @@ async function fetchChain() {
     rows: Object.values(rows).sort((a, b) => b.strike - a.strike),
     historyKey: key,
     at: point.at,
+    oiChangedAt: h.lastChg || null,
+    oiGap: median(h.gaps || []),
   };
 }
 
@@ -268,11 +287,9 @@ function computeTrend(candles) {
   };
 }
 
-async function fetchTrend() {
-  const s = await settings();
+async function fetchCandles(s, res, days) {
   const { token } = await get("token");
-  const res = String(s.trendRes || "5");
-  const from = istParts(new Date(Date.now() - (TREND_DAYS[res] || 8) * 864e5)).date;
+  const from = istParts(new Date(Date.now() - days * 864e5)).date;
   const q = new URLSearchParams({
     symbol: SYMBOLS[s.underlying] || SYMBOLS.NIFTY, resolution: res, date_format: "1",
     range_from: from, range_to: istParts().date, cont_flag: "1",
@@ -284,7 +301,58 @@ async function fetchTrend() {
     throw Object.assign(new Error("Session expired. Please log in again."), { auth: true });
   }
   if (j.s !== "ok" || !j.candles?.length) throw new Error(j.message || `No candles (HTTP ${r.status})`);
-  return { underlying: s.underlying, res, at: Date.now(), ...computeTrend(j.candles) };
+  return j.candles;
+}
+
+async function fetchTrend() {
+  const s = await settings();
+  const res = String(s.trendRes || "5");
+  const candles = await fetchCandles(s, res, TREND_DAYS[res] || 8);
+  return { underlying: s.underlying, res, at: Date.now(), ...computeTrend(candles) };
+}
+
+// ---------- price levels for the chart: previous session's high/low, and today's first 15 minutes' high/low ----------
+const OR_READY = 9 * 60 + 31; // the 9:15–9:30 candle is final by then
+function computeLevels(candles, now = istParts()) { // candles = 15-min
+  const list = candles.map((c) => ({ ...istParts(new Date(c[0] * 1000)), h: c[2], l: c[3] }));
+  const prevDate = list.filter((c) => c.date < now.date).at(-1)?.date;
+  const prev = list.filter((c) => c.date === prevDate);
+  const or = now.mins >= OR_READY ? list.find((c) => c.date === now.date && c.mins === 9 * 60 + 15) : null;
+  return {
+    date: now.date, prevDate: prevDate || "",
+    pdh: prev.length ? Math.max(...prev.map((c) => c.h)) : null,
+    pdl: prev.length ? Math.min(...prev.map((c) => c.l)) : null,
+    orh: or ? or.h : null, orl: or ? or.l : null,
+  };
+}
+// Normally two Fyers calls a day per index: one before 9:31 (previous day) and one after it (first 15 minutes).
+async function levelsDue() {
+  const s = await settings();
+  const now = istParts();
+  const { levels, levelsTry } = await get(["levels", "levelsTry"]);
+  const key = `${s.underlying}|${now.date}`;
+  const have = levels && levels.underlying === s.underlying && levels.date === now.date;
+  const since = levelsTry?.key === key ? Date.now() - levelsTry.at : Infinity;
+  if (since < 60000) return false;
+  if (!have) return true;
+  if (levels.orh != null || now.mins < OR_READY || !marketOpen()) return false;
+  // First 15 minutes still missing: retry every minute at first, then every 15 min (e.g. a market holiday)
+  return levelsTry?.mins < OR_READY || now.mins <= 9 * 60 + 45 || since >= 15 * 60000;
+}
+let levelsBusy = false;
+async function updateLevels() {
+  if (levelsBusy) return;
+  levelsBusy = true;
+  try {
+    if (!(await tokenValid()) || !(await levelsDue())) return;
+    const s = await settings(), now = istParts();
+    await set({ levelsTry: { at: Date.now(), mins: now.mins, key: `${s.underlying}|${now.date}` } });
+    const lv = computeLevels(await fetchCandles(s, "15", 12)); // 12 days covers long holidays
+    if (!(await tokenValid())) return; // logged out meanwhile
+    await set({ levels: { underlying: s.underlying, ...lv } });
+  } catch (e) {
+    if (e.auth) await setStatus("need_login");
+  } finally { levelsBusy = false; }
 }
 
 // Fyers is called for the trend only when the Trend view asks, and at most once per candle:
@@ -359,8 +427,22 @@ chrome.alarms.onAlarm.addListener(async (a) => {
 chrome.runtime.onStartup.addListener(() => {}); // wakes the worker when Chrome starts
 // No background timer: the open Kite tab asks for data ("tick") only while the OI view is visible,
 // so Fyers isn't called when nobody is looking.
+// Optional my-config.json in the extension folder: fills settings that are still blank, so removing and
+// adding the extension again doesn't need the App ID and Secret typed in. Never include it in a shared zip.
+async function fileConfig(s) {
+  let text;
+  try { text = await (await fetch(chrome.runtime.getURL("my-config.json"))).text(); } catch (e) { return; } // no file
+  try {
+    const c = JSON.parse(text);
+    for (const k of Object.keys(DEFAULTS)) {
+      const v = typeof c[k] === "string" ? c[k].trim() : c[k];
+      if (typeof v === typeof DEFAULTS[k] && v !== "" && (s[k] == null || s[k] === "")) s[k] = v;
+    }
+  } catch (e) { await setStatus("error", { message: "my-config.json has a typing mistake; settings not loaded from it." }); }
+}
 chrome.runtime.onInstalled.addListener(async (d) => {
   const s = await get(Object.keys(DEFAULTS));
+  await fileConfig(s);
   const old = d.reason === "update" ? String(d.previousVersion) : "";
   if (old.startsWith("2.0") && s.strikeCount === 10) s.strikeCount = 5; // 2.1: default range ±10 → ±5
   if ((old.startsWith("2.0") || old.startsWith("2.1")) && +s.intervalSec === 60) s.intervalSec = 30; // 2.2: refresh 60 s → 30 s
@@ -382,6 +464,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       else if (msg.type === "refresh") await refresh(true);
       else if (msg.type === "tick") await refresh(false);
       else if (msg.type === "trend") await updateTrend(msg.value === "force");
+      else if (msg.type === "levels") await updateLevels();
       else if (msg.type === "setUnderlying") {
         const s = await settings();
         if (s.autoDetect && SYMBOLS[msg.value] && msg.value !== s.underlying) {
@@ -390,6 +473,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       } else if (msg.type === "redirectUrl") return reply({ ok: true, url: chrome.identity.getRedirectURL() });
       reply({ ok: true });
     } catch (e) {
+      // Login window closed without logging in: not an error, just stay logged out
+      if (msg.type === "login" && /did not approve/i.test(String(e.message || e))) return reply({ ok: false, cancelled: true, error: "Login cancelled" });
       await setStatus("error", { message: String(e.message || e) });
       reply({ ok: false, error: String(e.message || e) });
     }

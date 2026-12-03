@@ -1,25 +1,18 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <style>
-  body{width:250px;font:13px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:12px;color:#222}
-  h1{font-size:14px;margin:0 0 10px}
-  .row{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
-  button{width:100%;padding:7px;margin-top:6px;border:0;border-radius:6px;background:#387ed1;color:#fff;cursor:pointer;font-size:13px}
-  button.sec{background:#eee;color:#333}
-  #st{font-size:12px;color:#555;margin-top:6px;word-break:break-word}
-  a{font-size:12px;color:#387ed1}
+  :root{color-scheme:light dark;--bg:#fff;--fg:#1d2330;--line:#d9dee7;--hover:#f3f6fa}
+  @media (prefers-color-scheme:dark){:root{--bg:#1f2126;--fg:#e8eaee;--line:#3a3e47;--hover:#2a2d34}}
+  body{width:170px;margin:0;padding:10px;background:var(--bg)}
+  button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
+  button:hover{background:var(--hover)}
+  button:focus-visible{outline:2px solid #387ed1;outline-offset:2px}
 </style>
 </head>
 <body>
-  <h1>PalaniAndawar</h1>
-  <div class="row"><label for="en">Show overlay on Kite</label><input type="checkbox" id="en"></div>
-  <div id="st">…</div>
-  <button id="login">Login with Fyers</button>
-  <button id="ref" class="sec">Refresh now</button>
-  <button id="out" class="sec">Log out</button>
-  <div class="row"><a href="options.html" target="_blank">Settings</a></div>
+  <button id="settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Settings</button>
   <script src="popup.js"></script>
 </body>
 </html>
