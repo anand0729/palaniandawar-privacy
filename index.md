@@ -9,8 +9,8 @@ developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
 Interest panel, optional Open Interest bars and price lines drawn on the
-Kite index chart, optional sound alerts, and two small windows: a
-share-averaging calculator and a market trend summary.
+Kite index chart, optional sound alerts, and three small windows: a
+share-averaging calculator, a market trend summary and market depth.
 
 The extension is an independent utility. It is not affiliated with,
 endorsed by, or officially connected to Zerodha or Fyers.
@@ -27,6 +27,11 @@ From Zerodha Kite (using the user's existing Kite session):
 -   Open orders
 -   Share quantities and average purchase prices
 -   Live market prices
+-   Market depth (the best buy and sell prices, quantities and number of
+    orders, and the total buy and sell quantities), read from the live
+    price connection the Kite page already has open
+-   The list of instruments, and the level of detail for each, that the
+    Kite page asks for on that connection
 -   The Kite authentication session information needed to make
     authenticated requests to Zerodha Kite services
 -   The visible price range and on-screen position of the Kite chart,
@@ -37,6 +42,15 @@ Positions, holdings and open orders are read only while the averaging
 calculator is open and the user is logged in to Fyers in the extension.
 While logged out of Fyers, the calculator uses only what the user types
 and the price shown on the Kite page.
+
+Market depth is read only while the depth window is open on a visible
+Kite tab, whether or not the user is logged in to Fyers. While it is open,
+the extension asks Kite's existing live price connection for full market
+data, which includes depth, for the one instrument shown. When the
+window is closed, the tab is hidden or the instrument changes, it goes
+back to what the Kite page had asked for. The list of instruments is
+followed while the Kite page is open, so that this can be done. The
+extension opens no price connection of its own and places no orders.
 
 From Fyers (using the user's own Fyers API app and login):
 
@@ -61,6 +75,7 @@ The extension uses the accessed information only to:
 -   Show the Put/Call ratio and India VIX, and their change over about 5
     minutes
 -   Calculate share quantities and average purchase prices
+-   Show market depth for the selected instrument
 -   Show how often the Open Interest numbers change
 -   Calculate a rules-based market trend from price candles
 -   Draw the previous day's high/low and the first 15 minutes' high/low
@@ -83,8 +98,8 @@ The settings password chosen by the user is never stored as typed; only
 a salted hash of it is kept, in the same local storage. The password
 hides the settings page; it does not encrypt the stored values. It is
 not sent anywhere.
-Chart position information is used on the page as it changes and is not
-stored.
+Chart position information, market depth and the list of instruments are
+used on the page as they change and are not stored.
 
 When the developer loads the extension from a folder on their own
 computer, it can also read the Fyers App ID, Secret ID and other settings
@@ -92,7 +107,8 @@ from an optional file in that folder. That file stays on the computer and
 is not part of the Chrome Web Store package.
 
 The extension makes authenticated requests directly to Zerodha Kite
-services and to the Fyers API. Apart from login, Fyers data is requested
+services and to the Fyers API, and sends the market depth requests
+described in section 2 over Kite's existing connection. Apart from login, Fyers data is requested
 only while the user is logged in, and only when:
 
 -   the Open Interest panel, chart bars, price lines or trend window is
