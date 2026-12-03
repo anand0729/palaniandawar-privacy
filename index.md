@@ -88,7 +88,6 @@ The extension uses the accessed information only to:
     clicks its strike in the panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
--   Show how often the Open Interest numbers change
 -   Calculate a rules-based market trend from price candles
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
