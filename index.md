@@ -9,8 +9,9 @@ developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
 Interest panel, optional Open Interest bars and price lines drawn on the
-Kite index chart, optional sound alerts, and three small windows: a
-share-averaging calculator, a market trend summary and market depth.
+Kite index chart, sound alerts, and three small windows: a
+share-averaging calculator, the market trend shown by Kite, and market
+depth.
 
 The extension is an independent utility. It is not affiliated with,
 endorsed by, or officially connected to Zerodha or Fyers.
@@ -32,6 +33,8 @@ From Zerodha Kite (using the user's existing Kite session):
     price connection the Kite page already has open
 -   The list of instruments, and the level of detail for each, that the
     Kite page asks for on that connection
+-   The trend, momentum, volatility and volume summary that Kite's own
+    Technicals page shows for the selected index
 -   The Kite authentication session information needed to make
     authenticated requests to Zerodha Kite services
 -   The visible price range and on-screen position of the Kite chart,
@@ -59,6 +62,15 @@ back to what the Kite page had asked for. The list of instruments is
 followed while the Kite page is open, so that this can be done. The
 extension opens no price connection of its own and places no orders.
 
+To show the trend, the extension loads Kite's own Technicals page for the
+selected index, out of sight, inside the open Kite tab, using the user's
+Kite session. It reads the summary and then removes the page. That page
+is Kite's, so it loads index price candles from Zerodha, and a font from
+Google. This happens about once a minute in market hours, also when the
+trend window is closed because the alerts use it, and less often
+otherwise. It is done only on a visible Kite tab while the user is
+logged in to Fyers in the extension.
+
 From Fyers (using the user's own Fyers API app and login):
 
 -   The Fyers App ID and Secret ID that the user enters in the
@@ -69,7 +81,7 @@ From Fyers (using the user's own Fyers API app and login):
     prices, volume, and Greeks such as delta), including each option's
     symbol and identification number, and the India VIX value that comes
     with it
--   Index price candles used to calculate the trend and the price lines
+-   Index price candles used to work out the price lines
 
 This information can include financial and authentication-related
 information. Because the extension is used only by its developer, this
@@ -89,11 +101,14 @@ The extension uses the accessed information only to:
     clicks its strike in the panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
--   Calculate a rules-based market trend from price candles
+-   Show Kite's trend, momentum, volatility and volume summary for the
+    selected index
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
 -   Play a sound and show a message when the index price reaches a support
-    or resistance level or the trend changes, when switched on
+    or resistance level or Kite's trend changes between bullish and
+    bearish. These alerts are always on in market hours, on a visible Kite
+    tab while the user is logged in to Fyers in the extension
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -103,7 +118,7 @@ manually.
 
 Settings, the Fyers App ID and Secret ID, the daily Fyers access token
 and login time, the latest option chain data, recent Open Interest and
-India VIX values, the last trend result, the price lines, the times of the latest alerts,
+India VIX values, the price lines, the times of the latest alerts,
 calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
@@ -111,8 +126,8 @@ The settings password chosen by the user is never stored as typed; only
 a salted hash of it is kept, in the same local storage. The password
 hides the settings page; it does not encrypt the stored values. It is
 not sent anywhere.
-Chart position information, market depth and the list of instruments are
-used on the page as they change and are not stored.
+Chart position information, market depth, the trend summary and the list
+of instruments are used on the page as they change and are not stored.
 
 When the developer loads the extension from a folder on their own
 computer, it can also read the Fyers App ID, Secret ID and other settings
@@ -124,8 +139,8 @@ services and to the Fyers API, and sends the market depth requests
 described in section 2 over Kite's existing connection. Apart from login, Fyers data is requested
 only while the user is logged in, and only when:
 
--   the Open Interest panel, chart bars, price lines or trend window is
-    open on a Kite tab, or alerts are switched on
+-   a Kite tab is visible with the panel shown, even if the panel is
+    minimised, because the alerts need current data
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
 
@@ -158,7 +173,7 @@ If Chrome is closed or the computer is asleep at that time, the logout
 happens when Chrome next runs.
 
 Each logout removes the saved token, option chain and Open Interest
-data, trend result and price lines, and clears Fyers login cookies and site data in the
+data and price lines, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
@@ -171,8 +186,7 @@ secure and should not share their credentials.
 
 ## 6. Data security and retention
 
-The Fyers token, option chain and Open Interest data, trend result and
-price lines are removed at each logout, as described in section 5. Other saved
+The Fyers token, option chain and Open Interest data, and price lines are removed at each logout, as described in section 5. Other saved
 information remains in the browser's Chrome storage until it is changed
 or removed by the user, or the extension is uninstalled. The optional
 settings file remains until the developer deletes it.
