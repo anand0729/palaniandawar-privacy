@@ -1,12 +1,13 @@
 # PalaniAndawar
 
-A floating OI panel on kite.zerodha.com, plus a small averaging window you open from its header:
+A floating OI panel on kite.zerodha.com, plus two small windows you open from its header:
 
 - **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars.
 - **AVG** button: opens the averaging calculator window (your Kite position and open orders, via your own Kite Connect app, plus rows you type).
+- **Trend OI** button: opens the Trending OI window (how total Call / Put OI near the price changed through the day).
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
-The AVG window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
+Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
 
 This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove those two from `chrome://extensions` so you don't get duplicate panels.
 
@@ -40,6 +41,11 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
 - The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG. The legend shows *on chart ✓* or why it can't draw.
 - The two-arrow button refreshes, ⏻ logs out (click twice), – minimises and □ brings it back. After logout the panel shrinks to just **AVG** and the login icon; logging in opens it again.
+
+## Trend OI view
+- One row every 5 minutes, newest on top: time, spot, total Call OI change and Put OI change vs yesterday's close over the strikes in the panel's range (ATM ± your setting), **Diff** = Put − Call, and a signal: ▲ Bullish (Put writing leads), ▼ Bearish (Call writing leads), ◆ Neutral.
+- No extra Fyers calls: it saves one point from each normal OI refresh, in market hours, kept for the day per index and expiry. It fills only while a Kite tab is open, so gaps mean the tab was closed or hidden.
+- Drag the bottom-right corner to change its width and height. A hint, not trading advice.
 
 ## AVG view
 - **Kite login** (bottom of the window): logs in with your own Kite Connect app (Settings). Lasts until midnight; **Kite logout** ends it. Kite's own website stays logged in either way.

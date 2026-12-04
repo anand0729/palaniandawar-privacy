@@ -117,7 +117,7 @@ async function login() {
 }
 
 async function logout() {
-  await chrome.storage.local.remove(["token", "tokenDate", "tokenAt", "snapshot", "history", "trend", "trendError", "trendTry", "levels", "levelsTry"]);
+  await chrome.storage.local.remove(["token", "tokenDate", "tokenAt", "snapshot", "history", "trendOi", "levels", "levelsTry"]);
   await setStatus("logged_out");
   // Clear Fyers' login cookies too; otherwise the next "Login" silently re-uses the old session.
   try {
@@ -280,6 +280,21 @@ async function fetchChain() {
   h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
   if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
   await set({ history: h });
+
+  // Trending OI: total Call / Put OI change vs the previous day's close over the fetched strikes (ATM ± range),
+  // one point per fetch in market hours, kept for the whole day. Same Fyers call, nothing extra.
+  if (marketOpen()) {
+    // Kept per index + expiry for the day, so switching index and back doesn't lose the morning
+    const { trendOi } = await get("trendOi");
+    const day = istParts().date;
+    const tr = trendOi?.date === day && trendOi.byKey ? trendOi : { date: day, byKey: {} };
+    const pts = (tr.byKey[key] ||= []);
+    let c = 0, p = 0;
+    for (const r of Object.values(rows)) { c += r.ce?.ch || 0; p += r.pe?.ch || 0; }
+    pts.push({ at: point.at, c, p, s: spot });
+    if (pts.length > 1500) pts.splice(0, pts.length - 1500); // a day of 15 s fetches
+    await set({ trendOi: tr });
+  }
 
   return {
     underlying: s.underlying,

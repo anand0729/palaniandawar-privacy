@@ -1,5 +1,6 @@
 // PalaniAndawar content script: one floating panel on kite.zerodha.com with two views
 //   OI    – strike-wise Call/Put OI (Fyers)
+//   Trend OI – total Call / Put OI change near the price through the day (Fyers, same call as OI)
 //   AVG   – quantity & price averaging calculator (your Kite position / open orders via your own Kite Connect login, plus rows you type)
 // Shadow DOM so Kite's CSS can't interfere.
 (() => {
@@ -64,6 +65,16 @@
     .win{position:fixed;width:290px;top:150px;right:350px;resize:horizontal;min-width:160px;min-height:0} /* width: drag the corner; height always fits the content */
     #wAV{width:240px} /* compact: fits the space beside Kite's watchlist */
     #wAV .abtns button{font-size:14px;padding:1px 0}
+    /* Trend OI: drag the corner to change width and height; the table scrolls */
+    #wTO{width:400px;height:320px;top:430px;resize:both;min-width:300px;min-height:140px}
+    #wTO .view{flex:1 1 auto;min-height:0}
+    #toBody{flex:1 1 auto;min-height:0;overflow:auto;font-variant-numeric:tabular-nums}
+    #toBody table{width:100%}
+    #toBody th{position:sticky;top:0;background:#232328;padding:4px 6px;text-align:right;font-size:10px}
+    #toBody th:first-child,#toBody td:first-child{text-align:left}
+    #toBody td{padding:3px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid #2c2c32;font-size:11px}
+    #toBody tr.now td{background:#26262c;font-weight:600}
+    .tonote{flex:0 0 auto;padding:5px 8px;color:#888;font-size:10px;border-top:1px solid #333}
     .cl{font-size:15px;line-height:1;padding:2px 8px;border-color:transparent;background:none;color:#a8a8b0}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -98,7 +109,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #lay,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -197,6 +208,7 @@
       <div class="tools">
         <div class="grp">
           <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
+          <button id="tTO" class="tab" title="Open / close the Trending OI window">Trend OI</button>
         </div>
         <div class="grp" id="gCh">
           <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
@@ -252,6 +264,11 @@
     </div>
 
   </div>
+  <div class="p win" id="wTO" hidden>
+    <div class="h wh" data-win="TO" title="Drag to move"><b id="toTitle">Trending OI</b><button class="cl" data-close="TO" title="Close">×</button></div>
+    <div class="view"><div id="toBody"></div>
+      <div class="tonote">OI change vs yesterday's close, strikes in the panel's range (around ATM). Diff = Put − Call. A hint, not trading advice.</div></div>
+  </div>
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
     <div class="view"><div class="ibody">
@@ -289,7 +306,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", chartOi: true, linePd: true, line15: true, avgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "5", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
@@ -321,6 +338,8 @@
     $("mode").value = ui.mode;
     $("wAV").hidden = !ui.avgOpen;
     $("tAV").classList.toggle("on", ui.avgOpen);
+    $("wTO").hidden = !ui.toOpen || !ui.loggedIn;
+    $("tTO").classList.toggle("on", ui.toOpen);
     $("cmp").classList.toggle("on", ui.compact);
     $("lay").classList.toggle("on", ui.chartOi);
     $("lpd").classList.toggle("on", ui.linePd);
@@ -328,17 +347,19 @@
     syncOverlay();
     setTitle();
   }
-  // AVG opens in its own small window (AVG button toggles, × closes)
+  // AVG and Trend OI open in their own small windows (their buttons toggle, × closes)
   function toggleWin(k, open) {
-    if (k !== "AV") return;
-    ui.avgOpen = open ?? !ui.avgOpen;
-    chrome.storage.local.set({ panelAV: ui.avgOpen });
+    const key = { AV: "avgOpen", TO: "toOpen" }[k];
+    if (!key) return;
+    ui[key] = open ?? !ui[key];
+    chrome.storage.local.set({ ["panel" + k]: ui[key] });
     applyLook();
-    if (ui.avgOpen) onShown(k);
+    if (ui[key]) onShown(k);
   }
   function onShown(k) {
     if (k === "oi" && !isMin()) send("tick"); // fresh OI (background skips it if fetched < 20 s ago)
     if (k === "AV" && ui.avgOpen) avgSync();
+    if (k === "TO" && ui.toOpen) renderTrendOi();
   }
   function setLoggedIn(on) {
     if (on === ui.loggedIn) return;
@@ -371,13 +392,14 @@
   $("inf").onclick = () => toggleInfo($("wIN").hidden);
   $("infX").onclick = () => toggleInfo(false);
   $("tAV").onclick = () => toggleWin("AV");
+  $("tTO").onclick = () => toggleWin("TO");
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -388,16 +410,20 @@
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
-    ui.avgOpen = !!v.panelAV;
-    if (v.winPosAV) Object.assign($("wAV").style, { top: v.winPosAV.top, left: v.winPosAV.left, right: "auto" });
-    if (v.winSizeAV) $("wAV").style.width = v.winSizeAV.w + "px"; // older saved heights are ignored so the window fits its content
+    ui.avgOpen = !!v.panelAV; ui.toOpen = !!v.panelTO;
+    for (const k of ["AV", "TO"]) {
+      const pos = v["winPos" + k], sz = v["winSize" + k], w = $("w" + k);
+      if (pos) Object.assign(w.style, { top: pos.top, left: pos.left, right: "auto" });
+      if (sz?.w) w.style.width = sz.w + "px";
+      if (sz?.h && k === "TO") w.style.height = sz.h + "px"; // AVG's height always fits its content
+    }
     if (v.alertSound) ui.alertSound = v.alertSound;
     if (v.alertSecs) ui.alertSecs = +v.alertSecs;
     if (v.panelSize) ui.size = v.panelSize;
     ui.compact = !!v.panelCompact;
     applyLook();
     keepOnScreen();
-    onShown("oi"); onShown("AV");
+    onShown("oi"); onShown("AV"); onShown("TO");
   });
   // Move: drag the header. Resize: drag the right edge, bottom edge or corner (pointer events → mouse, pen, touch).
   function keepOnScreen() {
@@ -441,14 +467,14 @@
       }, () => chrome.storage.local.set({ ["winPos" + hd.dataset.win]: { top: w.style.top, left: w.style.left } }));
     });
   });
-  // Remember the AVG window's width once the user has resized it (the browser sets its inline width)
-  {
-    const w = $("wAV");
+  // Remember a window's size once the user has resized it (the browser sets its inline width / height)
+  for (const k of ["AV", "TO"]) {
+    const w = $("w" + k);
     let t = null;
     new ResizeObserver(() => {
       if (w.hidden || !w.style.width) return;
       clearTimeout(t);
-      t = setTimeout(() => chrome.storage.local.set({ winSizeAV: { w: w.offsetWidth } }), 400);
+      t = setTimeout(() => chrome.storage.local.set({ ["winSize" + k]: { w: w.offsetWidth, ...(k === "TO" ? { h: w.offsetHeight } : {}) } }), 400);
     }).observe(w);
   }
   root.querySelectorAll(".rz").forEach((h) => {
@@ -710,6 +736,7 @@
     const { status, enabled, history } = await chrome.storage.local.get(["status", "enabled", "history"]);
     lastSnap = snap;
     applyLook();
+    renderTrendOi();
     const body = $("body");
     const sv = ui.loggingIn ? `<div class="msg">Finish the login in the Fyers window…</div>` : statusView(status, enabled);
 
@@ -865,6 +892,37 @@
     }
     ovEl.innerHTML = html;
   }
+
+  // =====================================================================
+  // Trend OI view: one row per 5 minutes (the last refresh in it), newest on top. Data: background.js "trendOi".
+  // =====================================================================
+  let trendOi = null;
+  function renderTrendOi() {
+    if (!ui.toOpen) return;
+    $("toTitle").textContent = `${lastSnap?.underlying || ""} Trending OI`.trim();
+    const pts = (lastSnap && trendOi?.byKey?.[lastSnap.historyKey]) || [];
+    if (!pts.length) { $("toBody").innerHTML = `<div class="msg">Builds up from the first refresh in market hours (9:15–15:30), while this Kite tab is open.</div>`; return; }
+    const ist = (t) => { const d = new Date(t + 5.5 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+    const rows = [];
+    for (const p of pts) { // last point of each 5-minute slot
+      const slot = Math.floor(ist(p.at) / 5);
+      if (rows.length && rows[rows.length - 1].slot === slot) rows[rows.length - 1] = { slot, ...p };
+      else rows.push({ slot, ...p });
+    }
+    const sig = (c, p) => {
+      const d = p - c, tot = Math.abs(c) + Math.abs(p);
+      return !tot ? "◆" : d > 0.15 * tot ? `<span class="g">▲ Bullish</span>` : d < -0.15 * tot ? `<span class="r">▼ Bearish</span>` : "◆ Neutral";
+    };
+    const col = (n) => `<span class="${n > 0 ? "g" : n < 0 ? "r" : ""}">${sgn(n)}</span>`;
+    const t24 = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+    const body = rows.reverse().map((r, i) => `<tr class="${i ? "" : "now"}"><td>${t24(r.at)}</td><td>${r.s ?? "–"}</td>` +
+      `<td>${sgn(r.c)}</td><td>${sgn(r.p)}</td><td>${col(r.p - r.c)}</td><td>${sig(r.c, r.p)}</td></tr>`).join("");
+    $("toBody").innerHTML = `<table><thead><tr><th>Time</th><th>Spot</th><th>Call OI</th><th>Put OI</th><th>Diff</th><th>Signal</th></tr></thead><tbody>${body}</tbody></table>`;
+  }
+  chrome.storage.local.get("trendOi").then((v) => { trendOi = v.trendOi || null; renderTrendOi(); });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area === "local" && ch.trendOi) { trendOi = ch.trendOi.newValue || null; renderTrendOi(); }
+  });
 
   // =====================================================================
   // AVG view (averaging calculator)
