@@ -80,6 +80,8 @@ The extension uses the accessed information only to:
     in the panel and, when switched on, on the Kite index chart
 -   Show the Put/Call ratio and India VIX, and their change over about 5
     minutes
+-   Show how the total Call and Put Open Interest near the index price
+    changed through the day (Trending OI), from the same option chain data
 -   Calculate share quantities and average purchase prices from the
     user's Kite position and open orders and the numbers the user types
 -   Open the chart of an option in the selected Kite chart, when the user
@@ -111,7 +113,8 @@ Fyers App ID and Secret ID, the daily Fyers access token and login time,
 the Kite Connect API key and API secret, the daily Kite Connect access
 token, the day's lot sizes for the index shown in the calculator, the
 latest option chain data, recent Open Interest and India VIX values, the
-price lines, the times of the latest alerts, calculator inputs (including which open orders the user chose to count in
+day's total Call and Put Open Interest change for the Trending OI window,
+the price lines, the times of the latest alerts, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
