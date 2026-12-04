@@ -10,7 +10,7 @@
   let timer = null, last = "", hit = null, hitAt = 0;
 
   // Index chart to look for, as Kite names it. In a split layout it need not be the selected chart.
-  const NAMES = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", FINNIFTY: "NIFTY FIN SERVICE", MIDCPNIFTY: "NIFTY MID SELECT", SENSEX: "SENSEX" };
+  const NAMES = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
   let idx = null;                        // underlying asked for by the content script
   const known = {};                      // underlying → chart symbol, learned when the name itself isn't readable
   let urlSig = "", urlSince = 0;

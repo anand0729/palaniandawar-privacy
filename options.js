@@ -1,10 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
-  appId: "", secret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, // need Save
+  appId: "", secret: "", kiteKey: "", kiteSecret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, alertSound: "beep", alertSecs: 5, // need Save
   enabled: true, opacity: 96, deltaMode: "5", // apply at once
 };
 const LIVE = ["enabled", "opacity", "deltaMode"];
 const SAVED = Object.keys(DEF).filter((k) => !LIVE.includes(k));
+
+for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
+for (const n of PalaniSound.LENGTHS) $("alertSecs").add(new Option(n + " sec", n));
 
 const isBox = (k) => $(k).type === "checkbox";
 const read = (k) => (isBox(k) ? $(k).checked : $(k).value);
@@ -38,13 +41,13 @@ async function load() {
 
 $("save").onclick = async () => {
   if (!lock && !(await askNew(true))) return; // first Save: choose the password
-  for (const k of ["appId", "secret"]) $(k).value = $(k).value.trim();
+  for (const k of ["appId", "secret", "kiteKey", "kiteSecret"]) $(k).value = $(k).value.trim();
   $("strikeCount").value = Math.min(50, Math.max(1, parseInt($("strikeCount").value, 10) || 5));
   const vals = Object.fromEntries(SAVED.map((k) => [k, read(k)]));
   try {
     // Only what changed here, so a pick made in the panel meanwhile isn't undone.
     const changed = Object.fromEntries(SAVED.filter((k) => vals[k] !== base[k]).map((k) =>
-      [k, k === "strikeCount" || k === "intervalSec" ? +vals[k] : vals[k]]));
+      [k, ["strikeCount", "intervalSec", "alertSecs"].includes(k) ? +vals[k] : vals[k]]));
     if (changed.underlying) changed.expiryTs = ""; // the old index's expiry doesn't fit the new one
     await chrome.storage.local.set(changed);
     base = vals;
@@ -105,8 +108,7 @@ function gate(m, canCancel = false) {
   $("gForgot").textContent = "Forgot password?";
   $("gForgot").className = "ln";
   $("pw").value = $("pw2").value = $("gErr").textContent = "";
-  $("secret").type = "password";
-  $("eye").textContent = "Show";
+  for (const [f, b] of [["secret", "eye"], ["kiteSecret", "eye2"]]) { $(f).type = "password"; $(b).textContent = "Show"; }
   setPage(false);
   $("pw").focus();
 }
@@ -163,13 +165,14 @@ $("chg").onclick = async () => {
 // Forgot: erase what the password protects. Second click confirms.
 $("gForgot").onclick = async () => {
   if (!$("gForgot").classList.contains("warn")) {
-    $("gForgot").textContent = "This logs you out and erases your App ID and Secret ID. Click again to continue.";
+    $("gForgot").textContent = "This logs you out and erases your Fyers App ID and Secret ID and your Kite API key and secret. Click again to continue.";
     $("gForgot").className = "ln warn";
     return;
   }
   try {
     await chrome.runtime.sendMessage({ type: "logout" });
-    await chrome.storage.local.remove(["appId", "secret", LOCK]);
+    await chrome.runtime.sendMessage({ type: "kiteLogout" });
+    await chrome.storage.local.remove(["appId", "secret", "kiteKey", "kiteSecret", LOCK]);
     loaded = false; // no "unsaved changes" warning
     location.reload();
   } catch (err) { $("gErr").textContent = "Could not reset: " + (err.message || err); }
@@ -179,25 +182,50 @@ $("gForgot").onclick = async () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden && lock && mode) gate("ask"); });
 
 (async () => {
-  const v = await chrome.storage.local.get([LOCK, "appId", "secret"]);
+  const v = await chrome.storage.local.get([LOCK, "appId", "secret", "kiteKey", "kiteSecret"]);
   lock = v[LOCK] || null;
   if (lock) return gate("ask");
-  if (v.appId || v.secret) return void askNew(false); // saved before passwords existed: choose one now
+  if (v.appId || v.secret || v.kiteKey || v.kiteSecret) return void askNew(false); // saved before passwords existed: choose one now
   await load();
   mode = "open";
   setPage(true);
 })();
 
+// ---------- alert sound: play / stop ----------
+let playing = 0;
+function playIcon() {
+  const t = playing ? "Stop" : "Play";
+  $("play").innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${playing ? "M5 5h14v14H5z" : "M7 4l13 8-13 8z"}"/></svg>`;
+  $("play").title = t;
+  $("play").setAttribute("aria-label", t + " alert sound");
+}
+function stopSound() { clearTimeout(playing); playing = 0; PalaniSound.stop(); playIcon(); }
+$("play").onclick = () => {
+  if (playing) return stopSound();
+  const secs = PalaniSound.preview($("alertSound").value, +$("alertSecs").value);
+  playing = setTimeout(stopSound, secs * 1000 + 200);
+  playIcon();
+};
+for (const k of ["alertSound", "alertSecs"]) $(k).addEventListener("change", stopSound);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopSound(); });
+playIcon();
+
 // ---------- small helpers ----------
 $("ver").textContent = "· v" + chrome.runtime.getManifest().version;
-chrome.runtime.sendMessage({ type: "redirectUrl" }).then((r) => ($("redir").textContent = r?.url || "?"), () => ($("redir").textContent = "?"));
-$("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText($("redir").textContent); $("copy").textContent = "Copied"; }
-  catch (e) { $("copy").textContent = "Failed"; }
-  setTimeout(() => ($("copy").textContent = "Copy"), 1500);
-};
-$("eye").onclick = () => {
-  const show = $("secret").type === "password";
-  $("secret").type = show ? "text" : "password";
-  $("eye").textContent = show ? "Hide" : "Show";
-};
+chrome.runtime.sendMessage({ type: "redirectUrl" }).then(
+  (r) => { $("redir").textContent = $("redir2").textContent = r?.url || "?"; },
+  () => { $("redir").textContent = $("redir2").textContent = "?"; });
+for (const [code, btn] of [["redir", "copy"], ["redir2", "copy2"]]) {
+  $(btn).onclick = async () => {
+    try { await navigator.clipboard.writeText($(code).textContent); $(btn).textContent = "Copied"; }
+    catch (e) { $(btn).textContent = "Failed"; }
+    setTimeout(() => ($(btn).textContent = "Copy"), 1500);
+  };
+}
+for (const [field, btn] of [["secret", "eye"], ["kiteSecret", "eye2"]]) {
+  $(btn).onclick = () => {
+    const show = $(field).type === "password";
+    $(field).type = show ? "text" : "password";
+    $(btn).textContent = show ? "Hide" : "Show";
+  };
+}

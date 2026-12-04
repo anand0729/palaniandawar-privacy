@@ -1,11 +1,11 @@
-// Background service worker: Fyers login, OI and trend fetches (asked for by the open Kite tab), OI snapshot storage.
+// Background service worker: Fyers login, OI and price-level fetches (asked for by the open Kite tab), OI snapshot storage.
+// Also the Kite Connect login (your own app) and the positions / holdings / orders the AVG window asks for.
 const API = "https://api-t1.fyers.in";
+const KITE = "https://api.kite.trade";
 
 const SYMBOLS = {
   NIFTY: "NSE:NIFTY50-INDEX",
   BANKNIFTY: "NSE:NIFTYBANK-INDEX",
-  FINNIFTY: "NSE:FINNIFTY-INDEX",
-  MIDCPNIFTY: "NSE:MIDCPNIFTY-INDEX",
   SENSEX: "BSE:SENSEX-INDEX",
 };
 
@@ -13,14 +13,15 @@ const DEFAULTS = {
   enabled: true,
   appId: "",
   secret: "",
+  kiteKey: "", // Kite Connect API key and secret (for AVG)
+  kiteSecret: "",
   underlying: "NIFTY",
   autoDetect: true,
   strikeCount: 5,
   intervalSec: 30,
   expiryTs: "", // "" = nearest expiry
   opacity: 96, // %
-  deltaMode: "5", // minutes as string, or "open" / "prev"
-  trendRes: "5", // candle minutes for the Trend view
+  deltaMode: "5", // minutes as string, or "prev" (full day: vs previous close)
 };
 
 // ---------- helpers ----------
@@ -56,9 +57,10 @@ function marketOpen() {
 // Auto logout: 15:36 IST on weekdays, and at midnight for a login made after that (or at the weekend).
 const CLOSE_MINS = 15 * 60 + 36;
 async function checkSession() {
-  const { token, tokenDate, tokenAt } = await get(["token", "tokenDate", "tokenAt"]);
-  if (!token) return;
+  const { token, tokenDate, tokenAt, kiteToken, kiteDate } = await get(["token", "tokenDate", "tokenAt", "kiteToken", "kiteDate"]);
   const now = istParts();
+  if (kiteToken && kiteDate !== now.date) await kiteForget(); // Kite's token stops working the next morning
+  if (!token) return;
   const loginMins = tokenAt ? istParts(new Date(tokenAt)).mins : 0;
   const weekend = now.weekday === "Sat" || now.weekday === "Sun";
   if (tokenDate !== now.date || (!weekend && now.mins >= CLOSE_MINS && loginMins < CLOSE_MINS)) await logout();
@@ -126,6 +128,108 @@ async function logout() {
   } catch (_) { /* not critical */ }
 }
 
+// ---------- Kite Connect (your own app at developers.kite.trade): login, then read positions / holdings / orders ----------
+// Read-only: nothing here places, changes or cancels an order.
+async function kiteLogin() {
+  const s = await settings();
+  if (!s.kiteKey || !s.kiteSecret) throw new Error("Set your Kite API key and secret in Settings first (toolbar icon).");
+  const state = crypto.randomUUID();
+  const url = `https://kite.zerodha.com/connect/login?v=3&api_key=${encodeURIComponent(s.kiteKey)}` +
+    `&redirect_params=${encodeURIComponent("state=" + state)}`;
+  const result = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
+  const u = new URL(result);
+  if (u.searchParams.get("state") !== state) throw new Error("Kite login state mismatch.");
+  const rt = u.searchParams.get("request_token");
+  if (u.searchParams.get("status") !== "success" || !rt) throw new Error("Kite login failed.");
+  const r = await fetch(`${KITE}/session/token`, {
+    method: "POST",
+    headers: { "X-Kite-Version": "3", "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ api_key: s.kiteKey, request_token: rt, checksum: await sha256Hex(s.kiteKey + rt + s.kiteSecret) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (j.status !== "success" || !j.data?.access_token) throw new Error("Kite login failed: " + (j.message || `HTTP ${r.status}`));
+  await set({ kiteToken: j.data.access_token, kiteDate: istParts().date });
+}
+const kiteForget = () => chrome.storage.local.remove(["kiteToken", "kiteDate", "kiteLots"]);
+async function kiteLogout() {
+  const { kiteKey } = await settings();
+  const { kiteToken } = await get("kiteToken");
+  await kiteForget();
+  if (kiteKey && kiteToken) { // end the session at Kite too; Kite's own website login is not touched
+    const q = new URLSearchParams({ api_key: kiteKey, access_token: kiteToken });
+    await fetch(`${KITE}/session/token?${q}`, { method: "DELETE", headers: { "X-Kite-Version": "3" } }).catch(() => {});
+  }
+}
+// Kite answers errors as JSON; only a TokenException means the login is gone (a 403 can also be "not in your plan")
+async function kiteFetch(path) {
+  const { kiteKey } = await settings();
+  const { kiteToken, kiteDate } = await get(["kiteToken", "kiteDate"]);
+  const auth = () => Object.assign(new Error("Kite login needed"), { auth: true });
+  if (!kiteToken || kiteDate !== istParts().date) throw auth();
+  const r = await fetch(KITE + path, { headers: { "X-Kite-Version": "3", Authorization: `token ${kiteKey}:${kiteToken}` } });
+  if (r.ok && !/json/i.test(r.headers.get("content-type") || "")) return { text: await r.text() }; // CSV (instrument list)
+  const j = await r.json().catch(() => ({}));
+  if (j.error_type === "TokenException") { await kiteForget(); throw auth(); }
+  if (j.status !== "success") throw new Error(j.message || `HTTP ${r.status}`);
+  return { data: j.data };
+}
+const kiteGet = async (path) => (await kiteFetch(path)).data;
+
+// Lot size of an F&O instrument, from Kite's instrument list (a large file, so: fetched only for an instrument not seen
+// today, and every contract of that underlying is kept for the day, so other strikes need no new download)
+function csvRow(line) { // one CSV line → fields ("quoted, with commas" allowed)
+  const out = [];
+  let f = "", q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '"' && line[i + 1] === '"') { f += c; i++; } else if (c === '"') q = false; else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { out.push(f); f = ""; }
+    else f += c;
+  }
+  out.push(f);
+  return out;
+}
+const lotLoads = {};
+async function kiteLot({ token, exch }) {
+  const ex = /^(NFO|BFO|MCX|CDS|BCD)\b/.exec(String(exch || ""))?.[1];
+  if (!Number.isInteger(token)) throw new Error("No instrument");
+  if (!ex) return 1; // shares: lot of 1
+  const today = istParts().date;
+  const cached = async () => { const { kiteLots } = await get("kiteLots"); return kiteLots?.date === today ? kiteLots.map : {}; };
+  const have = await cached();
+  if (have[token]) return have[token];
+  lotLoads[ex] ||= kiteFetch(`/instruments/${ex}`).finally(() => delete lotLoads[ex]);
+  const { text } = await lotLoads[ex];
+  if (typeof text !== "string") throw new Error("Kite instrument list not readable");
+  const lines = text.split(/\r?\n/), head = csvRow(lines[0]);
+  const [iTok, iName, iLot] = ["instrument_token", "name", "lot_size"].map((c) => head.indexOf(c));
+  if (iTok < 0 || iName < 0 || iLot < 0) throw new Error("Kite instrument list not readable");
+  const at = text.indexOf("\n" + token + ",");
+  if (at < 0) throw new Error("Instrument not in Kite's list");
+  const end = text.indexOf("\n", at + 1);
+  const name = csvRow(text.slice(at + 1, end < 0 ? text.length : end).replace(/\r$/, ""))[iName];
+  const map = await cached(); // again: another load may have added to it meanwhile
+  for (const line of lines) {
+    if (!line.includes(name)) continue;
+    const f = csvRow(line);
+    if (f[iName] === name && +f[iLot] > 0) map[+f[iTok]] = +f[iLot];
+  }
+  await set({ kiteLots: { date: today, map } });
+  return map[token] || 1;
+}
+// Only what the AVG window needs: entries for one instrument
+async function kiteAvg(token) {
+  if (!Number.isInteger(token)) throw new Error("No instrument");
+  const [pos, hld, ord] = await Promise.allSettled([kiteGet("/portfolio/positions"), kiteGet("/portfolio/holdings"), kiteGet("/orders")]);
+  const all = [pos, hld, ord];
+  const authErr = all.find((x) => x.status === "rejected" && x.reason?.auth);
+  if (authErr) throw authErr.reason;
+  if (all.every((x) => x.status === "rejected")) throw all[0].reason;
+  const mine = (x, list) => (x.status === "fulfilled" ? (list(x.value) || []).filter((e) => e.instrument_token === token) : null);
+  return { pos: mine(pos, (d) => d.net), hld: mine(hld, (d) => d), ord: mine(ord, (d) => d) };
+}
+
 // ---------- data ----------
 
 async function fetchChain() {
@@ -160,7 +264,7 @@ async function fetchChain() {
       bid: o.bid || 0, ask: o.ask || 0, vol: o.volume || 0, delta: o.greeks?.delta ?? null,
     };
   }
-  const expiries = (d.expiryData || []).map((e) => ({ label: e.date, ts: String(e.expiry) }));
+  const expiries = (d.expiryData || []).slice(0, 3).map((e) => ({ label: e.date, ts: String(e.expiry) }));
   const expiryLabel =
     expiries.find((e) => e.ts === s.expiryTs)?.label || expiries[0]?.label || "";
 
@@ -171,8 +275,8 @@ async function fetchChain() {
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
   h.points.push(point);
-  // Keep the first point (for "since first fetch") + the last ~3 hrs (longest change window), max 400 points (3 hrs at 30 s)
-  const cutoff = point.at - 185 * 60000;
+  // Keep the first point + the last hour or so (longest timed change window), max 400 points
+  const cutoff = point.at - 65 * 60000;
   h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
   if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
   await set({ history: h });
@@ -191,86 +295,7 @@ async function fetchChain() {
   };
 }
 
-// ---------- trend (candles from Fyers history API) ----------
-const TREND_DAYS = { "1": 4, "3": 6, "5": 8, "15": 15, "30": 25, "60": 45 };
-
-function sma(a, n, i) { let s = 0; for (let k = i - n + 1; k <= i; k++) s += a[k]; return s / n; }
-function ema(a, n) {
-  const out = new Array(a.length).fill(null), k = 2 / (n + 1);
-  if (a.length < n) return out;
-  out[n - 1] = sma(a, n, n - 1);
-  for (let i = n; i < a.length; i++) out[i] = a[i] * k + out[i - 1] * (1 - k);
-  return out;
-}
-// Wilder smoothing; skips leading nulls
-function rma(a, n) {
-  const out = new Array(a.length).fill(null);
-  let start = a.findIndex((x) => x != null);
-  if (start < 0 || a.length - start < n) return out;
-  let s = 0; for (let i = start; i < start + n; i++) s += a[i];
-  out[start + n - 1] = s / n;
-  for (let i = start + n; i < a.length; i++) out[i] = (out[i - 1] * (n - 1) + a[i]) / n;
-  return out;
-}
-
-function computeTrend(candles) {
-  const H = candles.map((c) => c[2]), L = candles.map((c) => c[3]), C = candles.map((c) => c[4]);
-  const n = C.length, last = n - 1;
-  if (n < 40) throw new Error("Not enough candles for trend yet");
-
-  const tr = C.map((_, i) => i === 0 ? H[i] - L[i]
-    : Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])));
-
-  // SuperTrend (10, 3)
-  const atr10 = rma(tr, 10);
-  let fu = null, fl = null, dir = 1, st = null;
-  for (let i = 0; i < n; i++) {
-    if (atr10[i] == null) continue;
-    const mid = (H[i] + L[i]) / 2, ub = mid + 3 * atr10[i], lb = mid - 3 * atr10[i];
-    if (fu == null) { fu = ub; fl = lb; }
-    else {
-      fu = (ub < fu || C[i - 1] > fu) ? ub : fu;
-      fl = (lb > fl || C[i - 1] < fl) ? lb : fl;
-    }
-    dir = dir === 1 ? (C[i] < fl ? -1 : 1) : (C[i] > fu ? 1 : -1);
-    st = dir === 1 ? fl : fu;
-  }
-
-  // EMA 9 / 21
-  const e9 = ema(C, 9)[last], e21 = ema(C, 21)[last];
-
-  // DMI / ADX (14)
-  const pdm = [null], mdm = [null], tr1 = [null];
-  for (let i = 1; i < n; i++) {
-    const up = H[i] - H[i - 1], dn = L[i - 1] - L[i];
-    pdm.push(up > dn && up > 0 ? up : 0);
-    mdm.push(dn > up && dn > 0 ? dn : 0);
-    tr1.push(tr[i]);
-  }
-  const sTr = rma(tr1, 14), sP = rma(pdm, 14), sM = rma(mdm, 14);
-  const pdi = sP.map((v, i) => v == null || !sTr[i] ? null : (100 * v) / sTr[i]);
-  const mdi = sM.map((v, i) => v == null || !sTr[i] ? null : (100 * v) / sTr[i]);
-  const dx = pdi.map((p, i) => p == null || mdi[i] == null || p + mdi[i] === 0 ? null : (100 * Math.abs(p - mdi[i])) / (p + mdi[i]));
-  const adx = rma(dx, 14)[last];
-
-  // Day open = first candle of the last session in the data
-  const lastDay = istParts(new Date(candles[last][0] * 1000)).date;
-  const first = candles.find((c) => istParts(new Date(c[0] * 1000)).date === lastDay);
-  const dayOpen = first[1];
-
-  const r2 = (x) => Math.round(x * 100) / 100;
-  const votes = [
-    { label: "SuperTrend (10,3)", up: dir === 1, detail: `SuperTrend ${r2(st)} · price ${dir === 1 ? "above" : "below"}` },
-    { label: "EMA 9 vs 21", up: e9 > e21, detail: `EMA9 ${r2(e9)} · EMA21 ${r2(e21)}` },
-    { label: "+DI vs −DI", up: pdi[last] > mdi[last], detail: `+DI ${r2(pdi[last])} · −DI ${r2(mdi[last])}` },
-    { label: "Price vs day open", up: C[last] > dayOpen, detail: `Open ${r2(dayOpen)} · now ${r2(C[last])}` },
-  ];
-  return {
-    lastTs: candles[last][0] * 1000, close: C[last], adx: r2(adx ?? 0), votes,
-    score: votes.reduce((s, v) => s + (v.up ? 1 : -1), 0),
-  };
-}
-
+// ---------- candles (Fyers history API) ----------
 async function fetchCandles(s, res, days) {
   const { token } = await get("token");
   const from = istParts(new Date(Date.now() - days * 864e5)).date;
@@ -286,13 +311,6 @@ async function fetchCandles(s, res, days) {
   }
   if (j.s !== "ok" || !j.candles?.length) throw new Error(j.message || `No candles (HTTP ${r.status})`);
   return j.candles;
-}
-
-async function fetchTrend() {
-  const s = await settings();
-  const res = String(s.trendRes || "5");
-  const candles = await fetchCandles(s, res, TREND_DAYS[res] || 8);
-  return { underlying: s.underlying, res, at: Date.now(), ...computeTrend(candles) };
 }
 
 // ---------- price levels for the chart: previous session's high/low, and today's first 15 minutes' high/low ----------
@@ -337,44 +355,6 @@ async function updateLevels() {
   } catch (e) {
     if (e.auth) await setStatus("need_login");
   } finally { levelsBusy = false; }
-}
-
-// Fyers is called for the trend only when the Trend view asks, and at most once per candle:
-// a new call is made only after the next candle has closed (e.g. every 5 min on 5-min candles).
-const CANDLE_ANCHOR = Date.UTC(2020, 0, 1, 3, 45); // 09:15 IST; every resolution divides a day
-function nextCandleClose(t, res) {
-  const step = (+res || 5) * 60000;
-  return CANDLE_ANCHOR + Math.floor((t - CANDLE_ANCHOR) / step + 1) * step + 5000; // +5 s so the candle is final
-}
-// Last attempt is kept in storage: the service worker sleeps between ticks and would forget it.
-async function trendDue() {
-  const s = await settings();
-  const res = String(s.trendRes || "5"), key = `${s.underlying}|${res}`;
-  const { trend, trendError, trendTry } = await get(["trend", "trendError", "trendTry"]);
-  const triedAt = trendTry?.key === key ? trendTry.at : 0; // index or candle size changed → fetch now
-  if (Date.now() - triedAt < 60000) return false; // never more than once a minute
-  if (!trend || trend.underlying !== s.underlying || trend.res !== res) return true; // nothing for this index/candle size yet
-  if (trendError) return true; // last call failed → retry (the 1-minute gate above still applies)
-  if (!marketOpen()) return false; // market closed → candles don't change
-  return Date.now() >= nextCandleClose(trend.at, res);
-}
-
-let trendBusy = false;
-async function updateTrend(force = false) {
-  if (trendBusy) return;
-  trendBusy = true; // set before any await so two calls can't both go to Fyers
-  try {
-    if (!(await tokenValid())) return;
-    if (!force && !(await trendDue())) return;
-    const s = await settings();
-    await set({ trendTry: { at: Date.now(), key: `${s.underlying}|${String(s.trendRes || "5")}` } });
-    const trend = await fetchTrend();
-    if (!(await tokenValid())) return; // logged out meanwhile
-    await set({ trend, trendError: "" });
-  } catch (e) {
-    if (e.auth) await setStatus("need_login");
-    await set({ trendError: String(e.message || e) });
-  } finally { trendBusy = false; }
 }
 
 let busy = false, lastFetch = 0;
@@ -430,24 +410,41 @@ chrome.runtime.onInstalled.addListener(async (d) => {
   const old = d.reason === "update" ? String(d.previousVersion) : "";
   if (old.startsWith("2.0") && s.strikeCount === 10) s.strikeCount = 5; // 2.1: default range ±10 → ±5
   if ((old.startsWith("2.0") || old.startsWith("2.1")) && +s.intervalSec === 60) s.intervalSec = 30; // 2.2: refresh 60 s → 30 s
+  // 2.9: choices no longer offered go back to a valid one
+  if (s.underlying && !SYMBOLS[s.underlying]) s.underlying = "NIFTY";
+  if (["120", "180", "open"].includes(String(s.deltaMode))) s.deltaMode = "prev";
+  if (d.reason === "update") s.expiryTs = ""; // nearest
   await set({ ...DEFAULTS, ...s });
+  // 3.0: Trend and Depth windows removed, AVG no longer reads Kite orders: drop what they saved
+  await chrome.storage.local.remove(["trendRes", "trend", "trendError", "trendTry", "panelTR", "panelDP", "winPosTR", "winPosDP", "winSizeTR", "winSizeDP"]);
 });
 
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local") return;
   if (ch.underlying || ch.expiryTs || ch.strikeCount) refresh(true);
-  if (ch.trendRes) updateTrend();
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     try {
       await sessionReady;
+      // Kite (AVG): its own answers and errors, so the Fyers status in the panel isn't touched
+      if (["kiteLogin", "kiteLogout", "kiteAvg", "kiteLot"].includes(msg.type)) {
+        try {
+          if (msg.type === "kiteLogin") await kiteLogin();
+          else if (msg.type === "kiteLogout") await kiteLogout();
+          else if (msg.type === "kiteLot") return reply({ ok: true, lot: await kiteLot(msg.value || {}) });
+          else return reply({ ok: true, data: await kiteAvg(msg.value) });
+          return reply({ ok: true });
+        } catch (e) {
+          const m = String(e.message || e);
+          return reply({ ok: false, auth: !!e.auth, cancelled: /did not approve/i.test(m), error: m });
+        }
+      }
       if (msg.type === "login") await login();
       else if (msg.type === "logout") await logout();
       else if (msg.type === "refresh") await refresh(true);
       else if (msg.type === "tick") await refresh(false);
-      else if (msg.type === "trend") await updateTrend(msg.value === "force");
       else if (msg.type === "levels") await updateLevels();
       else if (msg.type === "setUnderlying") {
         const s = await settings();

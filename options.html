@@ -54,12 +54,15 @@
   .rng{display:flex;align-items:center;gap:12px;width:250px;flex:none}
   .rng input{flex:1;min-width:0;margin:0;accent-color:var(--acc)}
   .rng span{width:42px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .snd{display:flex;gap:8px;width:290px;flex:none}
+  .f.side .snd select{width:auto;flex:1;min-width:0}
+  .snd button{width:38px;padding:0;display:flex;align-items:center;justify-content:center}
   .bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line)}
   .bar div{max-width:720px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
   #saved{font-size:13px;color:var(--mut)}
   #saved.ok{color:var(--ok)}
   #saved.err{color:var(--err)}
-  @media (max-width:560px){.f.two{grid-template-columns:1fr}.f.side:not(.keep){flex-direction:column;align-items:stretch;gap:8px}.f.side select,.rng{width:100%}}
+  @media (max-width:560px){.f.two{grid-template-columns:1fr}.f.side:not(.keep){flex-direction:column;align-items:stretch;gap:8px}.f.side select,.rng,.snd{width:100%}}
 </style>
 </head>
 <body>
@@ -101,6 +104,24 @@
   </section>
 
   <section>
+    <h2>Kite Connect (for AVG)</h2>
+    <div class="f">
+      <span class="lb">Redirect URL</span>
+      <div class="ctl"><code id="redir2">…</code><button id="copy2" type="button">Copy</button></div>
+      <p class="hint">Paste this as the Redirect URL of your app at developers.kite.trade (the free Personal type is enough). It is the same as the Fyers one.</p>
+    </div>
+    <div class="f">
+      <label for="kiteKey">API key</label>
+      <div class="ctl"><input id="kiteKey" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div class="f">
+      <label for="kiteSecret">API secret</label>
+      <div class="ctl"><input id="kiteSecret" type="password" autocomplete="off" spellcheck="false"><button id="eye2" type="button">Show</button></div>
+      <p class="hint">Saved only in this browser. Sent to Kite only as part of a scrambled code when you log in (Kite login button in the AVG window). AVG then reads your positions, holdings and open orders; it never places orders.</p>
+    </div>
+  </section>
+
+  <section>
     <h2>Privacy</h2>
     <div class="f side keep">
       <div><span class="lb">Settings password</span><p class="hint">Asked every time Settings is opened.</p></div>
@@ -117,7 +138,7 @@
     <div class="f side">
       <div><label for="underlying">Default index</label></div>
       <select id="underlying">
-        <option>NIFTY</option><option>BANKNIFTY</option><option>FINNIFTY</option><option>MIDCPNIFTY</option><option>SENSEX</option>
+        <option>NIFTY</option><option>BANKNIFTY</option><option>SENSEX</option>
       </select>
     </div>
     <div class="f two">
@@ -132,7 +153,7 @@
           <option value="30">30 seconds</option><option value="60">1 minute</option>
           <option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
         </select>
-        <p class="hint">Mon–Fri 9:15–15:30 IST, on a visible Kite tab, while the OI view, chart bars or alerts are on.</p>
+        <p class="hint">Mon–Fri 9:15–15:30 IST, on a visible Kite tab, while logged in.</p>
       </div>
     </div>
   </section>
@@ -151,15 +172,18 @@
       <div><label for="deltaMode">OI change window</label><p class="hint">Striped or dashed part of the bars. Applies at once; also in the panel.</p></div>
       <select id="deltaMode">
         <option value="5">Last 5 mins</option><option value="10">Last 10 mins</option><option value="15">Last 15 mins</option>
-        <option value="30">Last 30 mins</option><option value="60">Last 1 hr</option><option value="120">Last 2 hrs</option>
-        <option value="180">Last 3 hrs</option>
-        <option value="open">Since first fetch today</option>
-        <option value="prev">vs previous day's close</option>
+        <option value="30">Last 30 mins</option><option value="60">Last 1 hr</option>
+        <option value="prev">Full day</option>
       </select>
+    </div>
+    <div class="f side">
+      <div><label for="alertSound">Alert sound</label><p class="hint">▶ plays the up sound, then the down sound. Press Save to keep it.</p></div>
+      <div class="snd"><select id="alertSound"></select><select id="alertSecs" aria-label="Seconds"></select><button id="play" type="button"></button></div>
     </div>
   </section>
 </main>
 <div class="bar" hidden><div><span id="saved" role="status"></span><button id="save" type="button" disabled>Save</button></div></div>
+<script src="sounds.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

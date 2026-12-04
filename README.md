@@ -1,14 +1,12 @@
 # PalaniAndawar
 
-A floating OI panel on kite.zerodha.com, plus three small windows you open from its header:
+A floating OI panel on kite.zerodha.com, plus a small averaging window you open from its header:
 
 - **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars.
-- **AVG** button: opens the averaging calculator window (your Kite position, open orders and what-if buys).
-- **Trend** button: opens the market trend window for the selected index (Fyers candles).
-- **Depth** icon (in the row with the dropdowns; hidden while logged out, with its window): opens the market depth window (Kite's live feed, no Fyers calls).
+- **AVG** button: opens the averaging calculator window (your Kite position and open orders, via your own Kite Connect app, plus rows you type).
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
-Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
+The AVG window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
 
 This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove those two from `chrome://extensions` so you don't get duplicate panels.
 
@@ -21,6 +19,7 @@ This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove t
 4. Enter the app's **App ID** and **Secret ID** in Settings → **Save**. The first Save asks you to choose a password; Settings asks for it every time it is opened, and again when you come back to its tab.
    Forgot it? **Forgot password?** logs you out and erases the App ID and Secret ID, so you can start fresh. The password hides the page only; the values are not encrypted.
    Or type them once in `my-config.json` in this folder: it fills blank settings whenever the extension is added or reloaded. It holds your Secret, so never put it in the Chrome Web Store zip or share it.
+5. For AVG (optional): create a free **Personal** app at https://developers.kite.trade, paste the same Redirect URL into it, and enter its **API key** and **API secret** under *Kite Connect* in Settings → **Save**.
    To update the extension, click the reload arrow in `chrome://extensions`; **Remove** deletes all saved settings.
 
 ## Daily use
@@ -28,7 +27,7 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 
 ## OI view
 - Green = Put OI, red = Call OI. The blue dashed line is spot; the ATM strike is in yellow.
-- Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 3 hrs, since first fetch, vs previous day).
+- Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 1 hr, or full day = vs the previous day's close).
 - Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
 - Click a strike to open that option in the selected Kite chart (split layouts too): left half of the bars = Put, right half = Call. Click the strike number to choose PE or CE.
 - The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
@@ -36,36 +35,17 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - The **i** button explains these words in a table and shows the total Put / Call OI change behind the bias.
 - PCR and India VIX show ▲/▼ vs about 5 minutes ago (VIX comes with the OI call, so no extra Fyers calls). **±3** shows only the 3 strikes above and below ATM.
 - **Prev Day** and **15 Min** buttons (blue = on): draw the previous day's high/low, and today's first 15 minutes' high/low (after 9:31), on the Kite index chart. Normally two Fyers calls a day per index.
-- **🔔** (blue = on, off by default): a sound and a message when price reaches support / resistance (highest Put / Call OI strike, within 0.03%) or the trend flips Bullish ↔ Bearish. Works in market hours, while logged in and the Kite tab is visible. With the index chart selected the price is live; otherwise it is as old as the last OI refresh.
-- Fyers is called only on a visible Kite tab, while the OI view, chart bars, Prev Day / 15 Min lines, 🔔 or Trend need it (default range ATM ±5).
+- **Sound alerts** (always on): a sound (choose it and its seconds in Settings, ▶ plays it) and a message when price reaches support / resistance (highest Put / Call OI strike, within 0.03%). Works in market hours, while logged in and the Kite tab is visible. Click once anywhere on the Kite page after loading it, as Chrome blocks sound until then. With the index chart selected the price is live; otherwise it is as old as the last OI refresh.
+- Fyers is called only on a visible Kite tab while logged in (default range ATM ±5), even with the panel minimised, because the alerts need fresh OI.
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
-- The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG or Trend. The legend shows *on chart ✓* or why it can't draw.
+- The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG. The legend shows *on chart ✓* or why it can't draw.
 - The two-arrow button refreshes, ⏻ logs out (click twice), – minimises and □ brings it back. After logout the panel shrinks to just **AVG** and the login icon; logging in opens it again.
 
 ## AVG view
-- **Hold**: your actual quantity and average for the chart you're on, from Kite positions (or holdings). Refreshed every 5 s.
-- **Ord**: your open orders for that instrument, in the same direction as the position. Each starts paused; click ▶ to count it in the average.
-- **#1, #2 …**: what-if buys. **@ LTP** adds a row at the current price. ⏸ leaves a row out of the calculation.
-- Shows the new average, the amount invested and the P&L at LTP. 📌 keeps it on one instrument while you switch charts.
-- Uses your logged-in Kite session; it doesn't need Fyers. While logged out of Fyers it is fully manual: no Hold or Ord rows, only what you type.
-
-## Depth view
-- Best 5 buy and sell prices of the chart you're on, with quantity and number of orders; the biggest on each side is bold. Kite's live feed has 5 levels.
-- The bar and totals under it compare all buy orders with all sell orders. **Gap** = best ask − best bid.
-- Kite's own depth box need not be open. While the window is open, the extension asks Kite's live feed for depth on that one instrument, and puts it back when you close the window or leave the tab.
-- Drag the title to move it; drag the bottom-right corner to change its width and height.
-- An index has no depth, so the last option, future or stock stays. After updating the extension, refresh the Kite page.
-
-## Trend view
-Built from Fyers candles for the index (1 / 3 / 5 / 15 / 30 / 60 min; 5 min by default). It calls Fyers only while the Trend view is open, and at most once per candle (every 5 min on 5-min candles). The refresh button fetches it right away.
-
-Four votes, each ▲ or ▼:
-1. **SuperTrend (10,3)**: price above or below the SuperTrend line
-2. **EMA 9 vs 21**: fast EMA above or below the slow EMA
-3. **+DI vs −DI**: DMI (14) direction
-4. **Price vs day open**: last price vs the session's first open
-
-Score +2 or more = **Bullish**, −2 or less = **Bearish**, otherwise **Sideways**.
-Strength comes from ADX (14): below 20 weak, 20–30 moderate, above 30 strong. Hover a vote to see its values.
-
-This is a rules-based summary of indicators, not trading advice.
+- **Kite login** (bottom of the window): logs in with your own Kite Connect app (Settings). Lasts until midnight; **Kite logout** ends it. Kite's own website stays logged in either way.
+- **Hold**: your actual quantity and average for the chart you're on, from Kite positions (or holdings). **Ord**: your open orders for it, in the same direction; each starts paused, click ▶ to count it.
+- Kite is asked (positions, holdings, orders: read-only, never places orders) every 5 s only while the window is open, the Kite tab is visible and you're logged in to Kite Connect.
+- **Lots** and **Qty** boxes side by side: type either one and the other fills in (Qty = Lots × lot size). The lot size comes from Kite's instrument list, once a day per index, after Kite login; until then the Lots box is off.
+- **#1, #2 …**: rows you type (qty and price). Without Kite login, only these count. ⏸ leaves a row out of the calculation.
+- Shows the qty, the amount invested and the new average (no P&L, no LTP). Everything comes from the Kite Connect API; nothing is read from the screen.
+- It follows the chart you're on and starts with empty rows for a new instrument. 📌 keeps it on one instrument while you switch charts.
