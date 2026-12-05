@@ -277,7 +277,6 @@
         <tr><td class="r">Call writing</td><td class="r">▼ bearish</td></tr>
         <tr><td class="g">Call unwinding</td><td class="g">▲ bullish</td></tr>
       </tbody></table>
-      <table><thead><tr><th>Right now</th><th>Put OI change</th><th>Call OI change</th><th>Result</th></tr></thead><tbody id="iNow"></tbody></table>
     </div></div>
   </div>
   <div class="tip" id="tip"></div>
@@ -692,7 +691,6 @@
   // Lines above the chart: support/resistance, then the biggest OI moves in the chosen window
   function summaryHtml(snap, src, sup, res) {
     const all = snap.rows;
-    $("iNow").innerHTML = `<tr><td colspan="4">Waiting for the next update…</td></tr>`;
     let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
                ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})&ensp;${scalpHtml(snap)}</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
@@ -704,7 +702,6 @@
       if (!bc || Math.abs(dc) > Math.abs(bc.d)) bc = { k: r.strike, d: dc };
     }
     const when = src.prev ? "today" : `since ${hhmm(src.since)}`;
-    if (!tot) $("iNow").innerHTML = `<tr><td colspan="4">No OI change ${when}</td></tr>`;
     if (!tot) return html + `<div>No OI change ${when}</div>`;
     const move = (b, side) => {
       if (!b || !b.d) return "";
@@ -713,7 +710,6 @@
     };
     const net = sumP - sumC;
     const bias = net > 0.15 * tot ? `<span class="g">▲ bullish</span>` : net < -0.15 * tot ? `<span class="r">▼ bearish</span>` : `◆ neutral`;
-    $("iNow").innerHTML = `<tr><td>${when}</td><td>${sgn(sumP)}</td><td>${sgn(sumC)}</td><td>${bias}</td></tr>`;
     return html + `<div>${when}: ${[move(bp, "Put"), move(bc, "Call")].filter(Boolean).join(" · ")} · ${bias}</div>`;
   }
 
