@@ -113,7 +113,8 @@ Fyers App ID and Secret ID, the daily Fyers access token and login time,
 the Kite Connect API key and API secret, the daily Kite Connect access
 token, the day's lot sizes for the index shown in the calculator, the
 latest option chain data, recent Open Interest and India VIX values, the
-day's total Call and Put Open Interest change for the Trending OI window,
+day's total Call and Put Open Interest and its change for the Trending OI
+window and the interval chosen there,
 the price lines, the times of the latest alerts, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
@@ -152,6 +153,10 @@ only while the user is logged in, and only when:
 
 -   a Kite tab is visible with the panel shown, even if the panel is
     minimised, because the alerts need current data
+-   once a minute in market hours (Monday to Friday, 9:15 to 15:30 IST),
+    in the background, to record the Trending OI for the day, even with
+    no Kite tab open; skipped when the data was already fetched in the
+    last minute
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
 
