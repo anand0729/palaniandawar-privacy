@@ -52,15 +52,18 @@ $("save").onclick = async () => {
     await chrome.storage.local.set(changed);
     base = vals;
     check();
+    await pushSync();
     if (!dirty()) { note("Saved ✓", "ok"); timer = setTimeout(() => note(""), 2500); }
   } catch (e) { note("Could not save: " + (e.message || e), "err"); }
 };
 
 // ---------- settings that apply at once ----------
+let liveSync = 0;
 for (const k of LIVE) {
   $(k).addEventListener("input", () => {
     if (k === "opacity") $("opv").textContent = $(k).value + "%";
     chrome.storage.local.set({ [k]: k === "opacity" ? +$(k).value : read(k) });
+    clearTimeout(liveSync); liveSync = setTimeout(pushSync, 2000);
   });
 }
 // Changed in the panel while this page is open: show it here too, unless it is being edited here.
@@ -142,8 +145,11 @@ document.querySelector("#gate form").onsubmit = async (e) => {
         $("gErr").textContent = "Wrong password.";
         $("pw").focus();
       } else {
+        encKey = await deriveKey(pw, lock);
+        const had = await pullSync(); // settings saved on another computer, if newer
         if (!loaded) await load();
         finish(true);
+        if (!had) await pushSync(); // nothing synced yet (first time after this update): send this computer's
       }
     } else {
       const salt = crypto.randomUUID();
@@ -151,8 +157,10 @@ document.querySelector("#gate form").onsubmit = async (e) => {
       if (mode !== m) return; // locked meanwhile
       await chrome.storage.local.set({ [LOCK]: l });
       lock = l;
+      encKey = await deriveKey(pw, l);
       if (!loaded) await load();
       finish(true);
+      await pushSync(); // scrambled again with the new password
       if (document.hidden) gate("ask");
     }
   } catch (err) { $("gErr").textContent = "Something went wrong: " + (err.message || err); }
@@ -165,14 +173,15 @@ $("chg").onclick = async () => {
 // Forgot: erase what the password protects. Second click confirms.
 $("gForgot").onclick = async () => {
   if (!$("gForgot").classList.contains("warn")) {
-    $("gForgot").textContent = "This logs you out and erases your Fyers App ID and Secret ID and your Kite API key and secret. Click again to continue.";
+    $("gForgot").textContent = "This logs you out and erases your Fyers App ID and Secret ID and your Kite API key and secret here, and removes the synced copy. Click again to continue.";
     $("gForgot").className = "ln warn";
     return;
   }
   try {
     await chrome.runtime.sendMessage({ type: "logout" });
     await chrome.runtime.sendMessage({ type: "kiteLogout" });
-    await chrome.storage.local.remove(["appId", "secret", "kiteKey", "kiteSecret", LOCK]);
+    await chrome.storage.local.remove(["appId", "secret", "kiteKey", "kiteSecret", LOCK, "syncAt"]);
+    await chrome.storage.sync.remove(SYNC_KEYS);
     loaded = false; // no "unsaved changes" warning
     location.reload();
   } catch (err) { $("gErr").textContent = "Could not reset: " + (err.message || err); }
@@ -182,14 +191,68 @@ $("gForgot").onclick = async () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden && lock && mode) gate("ask"); });
 
 (async () => {
-  const v = await chrome.storage.local.get([LOCK, "appId", "secret", "kiteKey", "kiteSecret"]);
+  const v = await chrome.storage.local.get([LOCK, "appId", "secret", "kiteKey", "kiteSecret", "syncAt"]);
   lock = v[LOCK] || null;
+  // New computer, or the password was changed on another one: use the synced password
+  const sy = await chrome.storage.sync.get([LOCK, "syncAt"]).catch(() => ({}));
+  if (sy[LOCK]?.salt && (!lock || (sy.syncAt || 0) > (v.syncAt || 0))) {
+    lock = sy[LOCK];
+    await chrome.storage.local.set({ [LOCK]: lock });
+  }
   if (lock) return gate("ask");
   if (v.appId || v.secret || v.kiteKey || v.kiteSecret) return void askNew(false); // saved before passwords existed: choose one now
   await load();
   mode = "open";
   setPage(true);
 })();
+
+// ---------- sync to your other computers (Chrome sync: same Google account, Chrome sync on) ----------
+// Plain settings sync as they are. The Fyers App ID / Secret and Kite API key / secret are encrypted with your settings
+// password (AES-GCM, key made from the password with PBKDF2), so Google only stores scrambled text. On another computer,
+// opening Settings and typing the password once fills everything in. Login tokens never sync: each computer logs in itself.
+const SECRETS = ["appId", "secret", "kiteKey", "kiteSecret"];
+const PLAIN = Object.keys(DEF).filter((k) => !SECRETS.includes(k));
+const SYNC_KEYS = [LOCK, "syncSecrets", "syncSettings", "syncAt"];
+let encKey = null; // only in this page's memory, while it is unlocked
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function deriveKey(pw, l) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(l.salt + "|sync"), iterations: l.iter },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function pushSync() {
+  if (!encKey || !lock) return;
+  try {
+    const v = await chrome.storage.local.get(Object.keys(DEF));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const secret = JSON.stringify(Object.fromEntries(SECRETS.map((k) => [k, v[k] ?? ""])));
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, encKey, new TextEncoder().encode(secret));
+    const at = Date.now();
+    await chrome.storage.sync.set({ [LOCK]: lock, syncSecrets: { iv: b64(iv), data: b64(data) },
+      syncSettings: Object.fromEntries(PLAIN.map((k) => [k, v[k] ?? DEF[k]])), syncAt: at });
+    await chrome.storage.local.set({ syncAt: at });
+  } catch (e) { note("Saved here, but not synced: " + (e.message || e), "err"); }
+}
+// true = sync holds settings (applied here if newer); false = nothing synced yet
+async function pullSync() {
+  try {
+    const s = await chrome.storage.sync.get(SYNC_KEYS);
+    const { syncAt = 0 } = await chrome.storage.local.get("syncAt");
+    if (!encKey || !s.syncSecrets) return false;
+    if (s[LOCK]?.salt !== lock?.salt || (s.syncAt || 0) <= syncAt) return true; // already up to date
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(s.syncSecrets.iv) }, encKey, unb64(s.syncSecrets.data));
+    const sec = JSON.parse(new TextDecoder().decode(plain));
+    const vals = {};
+    for (const k of PLAIN) if (s.syncSettings && k in s.syncSettings && typeof s.syncSettings[k] === typeof DEF[k]) vals[k] = s.syncSettings[k];
+    for (const k of SECRETS) if (typeof sec[k] === "string") vals[k] = sec[k];
+    await chrome.storage.local.set({ ...vals, syncAt: s.syncAt });
+    note("Settings synced from your other computer ✓", "ok");
+    timer = setTimeout(() => note(""), 3000);
+    return true;
+  } catch (e) { note("Could not read synced settings: " + (e.message || e), "err"); return true; } // don't overwrite it
+}
 
 // ---------- alert sound: play / stop ----------
 let playing = 0;

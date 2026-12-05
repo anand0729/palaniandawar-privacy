@@ -18,6 +18,7 @@ This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove t
    This is a new extension, so the URL differs from the old OI Overlay's. Update it in your Fyers app
    (https://myapi.fyers.in → your app → Redirect URL), or create a new app.
 4. Enter the app's **App ID** and **Secret ID** in Settings → **Save**. The first Save asks you to choose a password; Settings asks for it every time it is opened, and again when you come back to its tab.
+   **Sync:** with Chrome sync on (same Google account), Settings sync to your other computers. The App ID, keys and secrets are scrambled with your settings password first, so Google never sees them plain. On another computer, install the extension, open Settings and type the password once. Login tokens don't sync: log in on each computer.
    Forgot it? **Forgot password?** logs you out and erases the App ID and Secret ID, so you can start fresh. The password hides the page only; the values are not encrypted.
    Or type them once in `my-config.json` in this folder: it fills blank settings whenever the extension is added or reloaded. It holds your Secret, so never put it in the Chrome Web Store zip or share it.
 5. For AVG (optional): create a free **Personal** app at https://developers.kite.trade, paste the same Redirect URL into it, and enter its **API key** and **API secret** under *Kite Connect* in Settings → **Save**.
