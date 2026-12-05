@@ -66,7 +66,14 @@
     #wAV{width:240px} /* compact: fits the space beside Kite's watchlist */
     #wAV .abtns button{font-size:14px;padding:1px 0}
     /* Trend OI: drag the corner to change width and height; the table scrolls */
-    #wTO{width:400px;height:320px;top:430px;resize:both;min-width:300px;min-height:140px}
+    #wTO{width:600px;height:480px;top:300px;resize:both;min-width:360px;min-height:200px}
+    #wTO .bar{gap:8px;padding:5px 8px;font-size:11px;color:#aaa}
+    #wTO .bar select{height:22px;font-size:11px}
+    .ln{display:inline-block;width:12px;height:2px;vertical-align:middle;margin:0 3px 0 4px}.ln.pe{background:#46c768}.ln.ce{background:#e5534b}
+    #toChart{flex:0 0 auto;padding:4px 8px 3px;border-bottom:1px solid #333}
+    #toChart svg{display:block;width:100%;height:96px}
+    .tcap{display:flex;justify-content:space-between;font-size:9px;color:#888}
+    .dt{font-size:9px;letter-spacing:-1px}.dt.w{color:#666}
     #wTO .view{flex:1 1 auto;min-height:0}
     #toBody{flex:1 1 auto;min-height:0;overflow:auto;font-variant-numeric:tabular-nums}
     #toBody table{width:100%}
@@ -74,6 +81,8 @@
     #toBody th:first-child,#toBody td:first-child{text-align:left}
     #toBody td{padding:3px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid #2c2c32;font-size:11px}
     #toBody tr.now td{background:#26262c;font-weight:600}
+    #toBody tr.sb td{background:rgba(70,199,104,.10)}#toBody tr.sr td{background:rgba(229,83,75,.10)}
+    #toBody tr.x td{background:rgba(224,168,46,.16)}#toBody tr.x td:first-child{box-shadow:inset 3px 0 #e0a82e}
     .tonote{flex:0 0 auto;padding:5px 8px;color:#888;font-size:10px;border-top:1px solid #333}
     .cl{font-size:15px;line-height:1;padding:2px 8px;border-color:transparent;background:none;color:#a8a8b0}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
@@ -265,8 +274,13 @@
   </div>
   <div class="p win" id="wTO" hidden>
     <div class="h wh" data-win="TO" title="Drag to move"><b id="toTitle">Trending OI</b><button class="cl" data-close="TO" title="Close">×</button></div>
-    <div class="view"><div id="toBody"></div>
-      <div class="tonote">OI change vs yesterday's close, strikes in the panel's range (around ATM). Diff = Put − Call. A hint, not trading advice.</div></div>
+    <div class="view">
+      <div class="bar"><select id="toInt" title="One row per">${[3, 5, 15, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join("")}</select>
+        <span><i class="ln pe"></i>Put OI chg<i class="ln ce"></i>Call OI chg</span></div>
+      <div id="toChart"></div>
+      <div id="toBody"></div>
+      <div class="tonote">Change in OI vs yesterday's close, 15 strikes (ATM ± 7). Diff = Put − Call. Diff % = Diff ÷ the bigger side.
+        Dots: under 30% weak (sideways), 30–40% medium, 40%+ strong. ⇄ = Call and Put lines crossed. PCR = Put OI ÷ Call OI. A hint, not trading advice.</div></div>
   </div>
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
@@ -884,31 +898,61 @@
   }
 
   // =====================================================================
-  // Trend OI view: one row per 5 minutes (the last refresh in it), newest on top. Data: background.js "trendOi".
+  // Trend OI view: one row per chosen interval (3/5/15/30/60 min from 9:15, the last refresh in it), newest on top,
+  // and a line chart of Call vs Put OI change through the day. Data: background.js "trendOi".
   // =====================================================================
-  let trendOi = null;
+  let trendOi = null, trendInt = 5;
+  const istMins = (t) => { const d = new Date(t + 5.5 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+  const t24 = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+  // Diff = Put − Call change; Diff % = |Diff| ÷ the bigger side; under 30% = weak / sideways, 40%+ = strong
+  function trendRow(r, prev) {
+    const d = r.p - r.c, big = Math.max(Math.abs(r.p), Math.abs(r.c));
+    const pct = big ? (Math.abs(d) / big) * 100 : 0;
+    const side = Math.sign(d), pSide = prev ? Math.sign(prev.p - prev.c) : 0;
+    return { ...r, d, pct, side, level: pct < 30 ? 0 : pct < 40 ? 1 : 2,
+      dots: pct < 15 ? 0 : pct < 40 ? 1 : pct < 60 ? 2 : pct < 80 ? 3 : 4,
+      pcr: r.co > 0 ? r.po / r.co : null, cross: !!(side && pSide && side !== pSide) };
+  }
+  function trendChart(pts) {
+    if (pts.length < 2) return "";
+    const W = 600, H = 96, step = Math.ceil(pts.length / 300), ps = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const t0 = ps[0].at, t1 = ps[ps.length - 1].at || t0 + 1;
+    let lo = 0, hi = 0;
+    for (const p of ps) { lo = Math.min(lo, p.c, p.p); hi = Math.max(hi, p.c, p.p); }
+    if (hi === lo) hi = lo + 1;
+    const x = (t) => (((t - t0) / (t1 - t0 || 1)) * W).toFixed(1), y = (v) => (H - 2 - ((v - lo) / (hi - lo)) * (H - 4)).toFixed(1);
+    const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${ps.map((p) => `${x(p.at)},${y(p[k])}`).join(" ")}"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#555" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` +
+      line("p", "#46c768") + line("c", "#e5534b") + `</svg><div class="tcap"><span>${t24(t0)}</span><span>high ${sgn(hi)} · low ${sgn(lo)}</span><span>${t24(t1)}</span></div>`;
+  }
   function renderTrendOi() {
     if (!ui.toOpen) return;
     $("toTitle").textContent = `${lastSnap?.underlying || ""} Trending OI`.trim();
+    $("toInt").value = String(trendInt);
     const pts = (lastSnap && trendOi?.byKey?.[lastSnap.historyKey]) || [];
-    if (!pts.length) { $("toBody").innerHTML = `<div class="msg">Builds up from the first refresh in market hours (9:15–15:30), while this Kite tab is open.</div>`; return; }
-    const ist = (t) => { const d = new Date(t + 5.5 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
-    const rows = [];
-    for (const p of pts) { // last point of each 5-minute slot
-      const slot = Math.floor(ist(p.at) / 5);
-      if (rows.length && rows[rows.length - 1].slot === slot) rows[rows.length - 1] = { slot, ...p };
-      else rows.push({ slot, ...p });
+    $("toChart").innerHTML = trendChart(pts);
+    if (!pts.length) { $("toBody").innerHTML = `<div class="msg">Builds up in market hours (9:15–15:30) once a minute while you're logged in to Fyers and Chrome is running, even with no Kite tab open.</div>`; return; }
+    const slots = [];
+    for (const p of pts) { // last point of each interval, counted from 9:15
+      const slot = Math.floor((istMins(p.at) - 555) / trendInt);
+      if (slots.length && slots[slots.length - 1].slot === slot) slots[slots.length - 1] = { slot, ...p };
+      else slots.push({ slot, ...p });
     }
-    const sig = (c, p) => {
-      const d = p - c, tot = Math.abs(c) + Math.abs(p);
-      return !tot ? "◆" : d > 0.15 * tot ? `<span class="g">▲ Bullish</span>` : d < -0.15 * tot ? `<span class="r">▼ Bearish</span>` : "◆ Neutral";
-    };
+    const rows = slots.map((r, i) => trendRow(r, i ? slots[i - 1] : null));
     const col = (n) => `<span class="${n > 0 ? "g" : n < 0 ? "r" : ""}">${sgn(n)}</span>`;
-    const t24 = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-    const body = rows.reverse().map((r, i) => `<tr class="${i ? "" : "now"}"><td>${t24(r.at)}</td><td>${r.s ?? "–"}</td>` +
-      `<td>${sgn(r.c)}</td><td>${sgn(r.p)}</td><td>${col(r.p - r.c)}</td><td>${sig(r.c, r.p)}</td></tr>`).join("");
-    $("toBody").innerHTML = `<table><thead><tr><th>Time</th><th>Spot</th><th>Call OI</th><th>Put OI</th><th>Diff</th><th>Signal</th></tr></thead><tbody>${body}</tbody></table>`;
+    const tone = (r) => (r.level ? (r.side > 0 ? "g" : r.side < 0 ? "r" : "") : "");
+    const dots = (r) => `<span class="dt ${tone(r) || "w"}">${"●".repeat(r.dots)}${"○".repeat(4 - r.dots)}</span>`;
+    const sent = (r) => !r.level || !r.side ? "◆ Sideways" : `<span class="${tone(r)}">${r.side > 0 ? "▲ Bullish" : "▼ Bearish"}</span>`;
+    const body = rows.reverse().map((r, i) => {
+      const cls = [i ? "" : "now", r.level === 2 ? (r.side > 0 ? "sb" : "sr") : "", r.cross ? "x" : ""].join(" ").trim();
+      return `<tr class="${cls}"${r.cross ? ` title="Call and Put lines crossed since the previous row"` : ""}><td>${r.cross ? "⇄ " : ""}${t24(r.at)}</td><td>${r.s ?? "–"}</td>` +
+        `<td>${sgn(r.c)}</td><td>${sgn(r.p)}</td><td>${col(r.d)}</td><td>${Math.round(r.pct)}%</td><td>${dots(r)}</td>` +
+        `<td>${r.pcr == null ? "–" : r.pcr.toFixed(2)}</td><td>${sent(r)}</td></tr>`;
+    }).join("");
+    $("toBody").innerHTML = `<table><thead><tr><th>Time</th><th>Spot</th><th>Call chg</th><th>Put chg</th><th>Diff</th><th>Diff %</th><th>Strength</th><th>PCR</th><th>Signal</th></tr></thead><tbody>${body}</tbody></table>`;
   }
+  $("toInt").onchange = (e) => { trendInt = +e.target.value || 5; chrome.storage.local.set({ trendInt }); renderTrendOi(); };
+  chrome.storage.local.get("trendInt").then((v) => { if ([3, 5, 15, 30, 60].includes(+v.trendInt)) trendInt = +v.trendInt; renderTrendOi(); });
   chrome.storage.local.get("trendOi").then((v) => { trendOi = v.trendOi || null; renderTrendOi(); });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === "local" && ch.trendOi) { trendOi = ch.trendOi.newValue || null; renderTrendOi(); }

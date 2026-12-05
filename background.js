@@ -9,6 +9,8 @@ const SYMBOLS = {
   SENSEX: "BSE:SENSEX-INDEX",
 };
 
+const TREND_STRIKES = 7; // Trending OI window: 7 below + ATM + 7 above = 15 strikes
+
 const DEFAULTS = {
   enabled: true,
   appId: "",
@@ -52,6 +54,12 @@ function marketOpen() {
   const { mins, weekday } = istParts();
   if (weekday === "Sat" || weekday === "Sun") return false;
   return mins >= 9 * 60 + 10 && mins <= 15 * 60 + 35; // small buffer around 9:15–15:30
+}
+
+// Trending OI is recorded 9:15–15:30 only, not the buffer around it
+function trendHours() {
+  const { mins } = istParts();
+  return marketOpen() && mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
 }
 
 // Auto logout: 15:36 IST on weekdays, and at midnight for a login made after that (or at the weekend).
@@ -236,9 +244,10 @@ async function fetchChain() {
   const s = await settings();
   const { token } = await get("token");
   const symbol = SYMBOLS[s.underlying] || SYMBOLS.NIFTY;
+  const range = Math.min(Math.max(+s.strikeCount || 10, 1), 50); // panel: ATM ± range
   const q = new URLSearchParams({
     symbol,
-    strikecount: String(Math.min(Math.max(+s.strikeCount || 10, 1), 50)),
+    strikecount: String(Math.max(range, TREND_STRIKES)), // one call covers the panel and Trending OI (ATM ± 7)
     timestamp: s.expiryTs || "",
     greeks: "1", // delta comes with the same call
   });
@@ -264,6 +273,16 @@ async function fetchChain() {
       bid: o.bid || 0, ask: o.ask || 0, vol: o.volume || 0, delta: o.greeks?.delta ?? null,
     };
   }
+  // Strikes sorted low → high; ATM = the strike nearest the spot. The panel keeps its own range, Trending OI uses ATM ± 7.
+  const all = Object.values(rows).sort((a, b) => a.strike - b.strike);
+  let atm = 0;
+  if (spot != null) all.forEach((r, i) => { if (Math.abs(r.strike - spot) < Math.abs(all[atm].strike - spot)) atm = i; });
+  else atm = Math.floor(all.length / 2);
+  const near = (n) => all.slice(Math.max(0, atm - n), atm + n + 1);
+  const panel = new Set(near(range));
+  for (const r of all) if (!panel.has(r)) delete rows[r.strike];
+  const trendRows = near(TREND_STRIKES);
+
   const expiries = (d.expiryData || []).slice(0, 3).map((e) => ({ label: e.date, ts: String(e.expiry) }));
   const expiryLabel =
     expiries.find((e) => e.ts === s.expiryTs)?.label || expiries[0]?.label || "";
@@ -281,17 +300,17 @@ async function fetchChain() {
   if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
   await set({ history: h });
 
-  // Trending OI: total Call / Put OI change vs the previous day's close over the fetched strikes (ATM ± range),
-  // one point per fetch in market hours, kept for the whole day. Same Fyers call, nothing extra.
-  if (marketOpen()) {
+  // Trending OI: total Call / Put OI change vs the previous day's close over 15 strikes (ATM ± 7), plus total
+  // Call / Put OI for PCR; one point per fetch in market hours, kept for the whole day. Same Fyers call, nothing extra.
+  if (trendHours()) {
     // Kept per index + expiry for the day, so switching index and back doesn't lose the morning
     const { trendOi } = await get("trendOi");
     const day = istParts().date;
     const tr = trendOi?.date === day && trendOi.byKey ? trendOi : { date: day, byKey: {} };
     const pts = (tr.byKey[key] ||= []);
-    let c = 0, p = 0;
-    for (const r of Object.values(rows)) { c += r.ce?.ch || 0; p += r.pe?.ch || 0; }
-    pts.push({ at: point.at, c, p, s: spot });
+    let c = 0, p = 0, co = 0, po = 0;
+    for (const r of trendRows) { c += r.ce?.ch || 0; p += r.pe?.ch || 0; co += r.ce?.oi || 0; po += r.pe?.oi || 0; }
+    pts.push({ at: point.at, c, p, co, po, s: spot });
     if (pts.length > 1500) pts.splice(0, pts.length - 1500); // a day of 15 s fetches
     await set({ trendOi: tr });
   }
@@ -398,14 +417,23 @@ async function refresh(force = false) {
 // Runs each time the worker wakes; messages wait for it, so an old token is never used.
 const sessionReady = checkSession().catch(() => {});
 scheduleSessionCheck();
+// Trending OI keeps filling with no Kite tab open: once a minute in market hours, while logged in, the background
+// fetches the chain itself, unless a fetch already happened in the last 55 s (an open Kite tab asks every 30 s+),
+// so an open tab adds no extra calls. Only the index selected last is recorded.
+chrome.alarms.get("trend").then((a) => { if (!a) chrome.alarms.create("trend", { periodInMinutes: 1 }); });
+async function trendTick() {
+  if (!trendHours() || !(await tokenValid()) || !(await settings()).enabled) return;
+  const { snapshot } = await get("snapshot");
+  if (snapshot?.at && Date.now() - snapshot.at < 55000) return;
+  await refresh(false);
+}
 chrome.alarms.onAlarm.addListener(async (a) => {
+  if (a.name === "trend") return sessionReady.then(trendTick).catch(() => {}); // old login cleared first
   if (a.name !== "session") return;
   await checkSession();
   scheduleSessionCheck();
 });
 chrome.runtime.onStartup.addListener(() => {}); // wakes the worker when Chrome starts
-// No background timer: the open Kite tab asks for data ("tick") only while the OI view is visible,
-// so Fyers isn't called when nobody is looking.
 // Optional my-config.json in the extension folder: fills settings that are still blank, so removing and
 // adding the extension again doesn't need the App ID and Secret typed in. Never include it in a shared zip.
 async function fileConfig(s) {

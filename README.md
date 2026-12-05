@@ -38,14 +38,16 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - PCR and India VIX show ▲/▼ vs about 5 minutes ago (VIX comes with the OI call, so no extra Fyers calls). **±3** shows only the 3 strikes above and below ATM.
 - **Prev Day** and **15 Min** buttons (blue = on): draw the previous day's high/low, and today's first 15 minutes' high/low (after 9:31), on the Kite index chart. Normally two Fyers calls a day per index.
 - **Sound alerts** (always on): a sound (choose it and its seconds in Settings, ▶ plays it) and a message when price reaches support / resistance (highest Put / Call OI strike, within 0.03%). Works in market hours, while logged in and the Kite tab is visible. Click once anywhere on the Kite page after loading it, as Chrome blocks sound until then. With the index chart selected the price is live; otherwise it is as old as the last OI refresh.
-- Fyers is called only on a visible Kite tab while logged in (default range ATM ±5), even with the panel minimised, because the alerts need fresh OI.
+- Fyers is called on a visible Kite tab while logged in (default range ATM ±5), even with the panel minimised, because the alerts need fresh OI. In market hours it is also called once a minute in the background for Trending OI (skipped when a Kite tab already fetched in the last minute).
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
 - The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, darker part = OI added. They stay while you use AVG. The legend shows *on chart ✓* or why it can't draw.
 - The two-arrow button refreshes, ⏻ logs out (click twice), – minimises and □ brings it back. After logout the panel shrinks to just **AVG** and the login icon; logging in opens it again.
 
 ## Trend OI view
-- One row every 5 minutes, newest on top: time, spot, total Call OI change and Put OI change vs yesterday's close over the strikes in the panel's range (ATM ± your setting), **Diff** = Put − Call, and a signal: ▲ Bullish (Put writing leads), ▼ Bearish (Call writing leads), ◆ Neutral.
-- No extra Fyers calls: it saves one point from each normal OI refresh, in market hours, kept for the day per index and expiry. It fills only while a Kite tab is open, so gaps mean the tab was closed or hidden.
+- One row per chosen interval (3, 5, 15, 30 or 60 min, counted from 9:15), newest on top: time, spot, total Call OI change and Put OI change vs yesterday's close over 15 strikes (ATM ± 7), **Diff** = Put − Call, **Diff %** = Diff ÷ the bigger side, **Strength** dots, **PCR** (Put OI ÷ Call OI over the same strikes) and a signal: ▲ Bullish (Put writing leads), ▼ Bearish (Call writing leads), ◆ Sideways (Diff % under 30).
+- Strength: under 30% weak (grey), 30–40% medium, 40%+ strong (2+ dots, row tinted green or red). A yellow row with ⇄ means the Call and Put lines crossed since the previous row.
+- A line chart on top: Call OI change (red) and Put OI change (green) through the day, to spot crossovers.
+- It saves one point from each OI refresh in market hours, kept for the day per index and expiry. With no Kite tab open, the background fetches once a minute while you're logged in and Chrome is running, so log in once in the morning and it fills all day. It records the index selected last; gaps mean Chrome was closed or you were logged out.
 - Drag the bottom-right corner to change its width and height. A hint, not trading advice.
 
 ## AVG view
