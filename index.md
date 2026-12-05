@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 4, 2026
+**Last updated:** December 5, 2026
 
 ## 1. About this extension
 
@@ -119,8 +119,24 @@ the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
 a salted hash of it is kept, in the same local storage. The password
-hides the settings page; it does not encrypt the stored values. It is
-not sent anywhere.
+hides the settings page; it does not encrypt the values kept in local
+storage.
+
+To let the user use the same settings on their other computers, the
+settings page also saves a copy of the settings in Chrome sync (Chrome's
+own storage tied to the user's Google account, used only when the user
+has Chrome sync turned on): the plain settings (such as the index, the
+number of strikes, the refresh interval, the alert sound, the panel
+opacity and the OI change window), the salted password hash, and the
+Fyers App ID and Secret ID and the Kite Connect API key and API secret.
+These four values are encrypted inside the browser with a key made from
+the settings password (PBKDF2 and AES-GCM) before they are saved, so
+Chrome sync holds only the encrypted text; the password itself is never
+saved or synced. On another computer, the user types the settings
+password once in the settings page to fill in the synced values. Login
+tokens, market data, calculator inputs and window positions are not
+synced. Chrome sync is a Google service and is subject to Google's terms
+and privacy policy.
 Chart position information is used on the page as it changes and is not
 stored.
 
@@ -179,7 +195,9 @@ App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
 kept. If the user resets a forgotten settings password, the extension
 logs out of Fyers and Kite Connect and also erases the Fyers App ID,
-Secret ID, the Kite Connect API key and secret, and the password hash.
+Secret ID, the Kite Connect API key and secret, and the password hash
+in this browser, and removes the synced copy from Chrome sync. Other
+computers keep their own local copy until it is reset there too.
 
 Users should keep their browser, Zerodha account and Fyers account
 secure and should not share their credentials.
@@ -188,8 +206,10 @@ secure and should not share their credentials.
 
 The Fyers token, option chain and Open Interest data, and price lines are removed at each logout, as described in section 5. Other saved
 information remains in the browser's Chrome storage until it is changed
-or removed by the user, or the extension is uninstalled. The optional
-settings file remains until the developer deletes it.
+or removed by the user, or the extension is uninstalled. The synced
+copy described in section 4 remains in Chrome sync until the user resets
+the settings password or clears Chrome sync data in their Google account.
+The optional settings file remains until the developer deletes it.
 
 No internet-connected service operated by the extension developer is
 used to store this information.
