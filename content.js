@@ -119,7 +119,6 @@
     .ibody td{padding:4px 5px;border-bottom:1px solid #333;vertical-align:top}
     .ibody td:first-child{white-space:nowrap;font-weight:600}
     .ibody td.g,.ibody td.r{white-space:nowrap}
-    .inote{color:#999;font-size:11px}
     #in{display:flex;align-items:center;padding:3px 7px;background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out.min .rz{display:none}
     .inc{position:absolute;background:repeating-linear-gradient(45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 4px)}
@@ -272,22 +271,13 @@
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
     <div class="view"><div class="ibody">
-      <table><thead><tr><th>You see</th><th>What happened</th><th>Usually means</th></tr></thead><tbody>
-        <tr><td class="g">Put writing</td><td>Put OI went up. Sellers expect price to stay above this strike.</td><td class="g">▲ bullish</td></tr>
-        <tr><td class="r">Put unwinding</td><td>Put OI went down. Support at this strike is getting weaker.</td><td class="r">▼ bearish</td></tr>
-        <tr><td class="r">Call writing</td><td>Call OI went up. Sellers expect price to stay below this strike.</td><td class="r">▼ bearish</td></tr>
-        <tr><td class="g">Call unwinding</td><td>Call OI went down. The ceiling at this strike is getting weaker.</td><td class="g">▲ bullish</td></tr>
+      <table><thead><tr><th>You see</th><th>Usually means</th></tr></thead><tbody>
+        <tr><td class="g">Put writing</td><td class="g">▲ bullish</td></tr>
+        <tr><td class="r">Put unwinding</td><td class="r">▼ bearish</td></tr>
+        <tr><td class="r">Call writing</td><td class="r">▼ bearish</td></tr>
+        <tr><td class="g">Call unwinding</td><td class="g">▲ bullish</td></tr>
       </tbody></table>
       <table><thead><tr><th>Right now</th><th>Put OI change</th><th>Call OI change</th><th>Result</th></tr></thead><tbody id="iNow"></tbody></table>
-      <table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody>
-        <tr><td>OI</td><td>Open Interest: option contracts still open.</td></tr>
-        <tr><td>S / R</td><td>Support / Resistance: strike with the most Put OI / Call OI.</td></tr>
-        <tr><td>PCR</td><td>Put OI ÷ Call OI. Above 1 = more Puts open, below 1 = more Calls open.</td></tr>
-        <tr><td>Scalp</td><td>Easiest Call and Put to get in and out of: small buy-sell gap, high volume, moves well with the index. It does not say which one to buy.</td></tr>
-        <tr><td>VIX</td><td>Expected market movement. Rising = bigger moves expected, either way.</td></tr>
-        <tr><td>K / L / Cr</td><td>Thousand / Lakh / Crore.</td></tr>
-      </tbody></table>
-      <div class="inote">The line names only the biggest Put and Call change. ▲ / ▼ adds up all the strikes loaded, so it can differ from the names. ◆ neutral = Puts and Calls nearly balanced. Every option has a buyer and a seller, so this is only a hint, not trading advice.</div>
     </div></div>
   </div>
   <div class="tip" id="tip"></div>
