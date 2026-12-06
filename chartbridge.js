@@ -12,6 +12,7 @@
   // Index chart to look for, as Kite names it. In a split layout it need not be the selected chart.
   const NAMES = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
   let idx = null;                        // underlying asked for by the content script
+  let volOn = false;                     // also report where each candle is (for the volume bars)
   const known = {};                      // underlying → chart symbol, learned when the name itself isn't readable
   let urlSig = "", urlSince = 0;
 
@@ -60,6 +61,42 @@
       if (r.width * r.height > area) { area = r.width * r.height; best = c; }
     }
     return best;
+  }
+
+  // Volume bars: the chart's timeframe, its visible time range and the screen x of every visible candle.
+  // x comes from TradingView's own time scale (coordinateToTime), so it is exact however the chart is zoomed or scrolled.
+  let barCache = { sig: "", bars: null, spacing: 0 };
+  function candleGeo(chart, r, offX) {
+    const out = { res: "", vr: null };
+    try { out.res = String(chart.resolution() || ""); } catch (e) { /* not available */ }
+    try { const v = chart.getVisibleRange(); if (v && isFinite(v.from) && isFinite(v.to)) out.vr = { from: v.from, to: v.to }; } catch (e) { /* not available */ }
+    let ts = null, spacing = 0;
+    try { ts = chart.getTimeScale?.(); } catch (e) { /* older chart */ }
+    if (!ts || typeof ts.coordinateToTime !== "function") return out; // content script falls back to the visible range
+    try { spacing = +ts.barSpacing?.() || 0; } catch (e) { /* not available */ }
+    const W = Math.round(r.width), left = offX + r.left;
+    const sig = [out.res, out.vr?.from, out.vr?.to, W, spacing, Math.round(left)].join("|");
+    if (sig !== barCache.sig) {
+      const step = spacing > 8 ? Math.floor(spacing / 4) : 1;
+      const runs = [];
+      let cur = null, x0 = 0, x1 = 0;
+      for (let x = 0; x <= W; x += step) {
+        let t = null;
+        try { t = ts.coordinateToTime(x); } catch (e) { break; }
+        if (t !== cur) { if (cur != null) runs.push([cur, x0, x1]); cur = t; x0 = x; }
+        x1 = x;
+      }
+      if (cur != null) runs.push([cur, x0, x1]);
+      if (!spacing && runs.length > 2) spacing = (runs[runs.length - 2][1] - runs[1][1]) / Math.max(1, runs.length - 3);
+      const bars = runs.map(([t, a, b], i) => {
+        let c = (a + b) / 2; // middle of the pixels that belong to this candle
+        if (spacing && i === 0 && a === 0) c = b + step / 2 - spacing / 2;              // cut by the left edge
+        else if (spacing && i === runs.length - 1 && b + step > W) c = a - step / 2 + spacing / 2; // cut by the right edge
+        return [t, Math.round((left + c) * 10) / 10];
+      });
+      barCache = { sig, bars, spacing };
+    }
+    return { ...out, bars: barCache.bars, spacing: barCache.spacing };
   }
 
   const sym = (chart) => { try { return String(chart.symbol() || ""); } catch (e) { return ""; } };
@@ -121,6 +158,7 @@
             left: Math.round(hit.offX + r.left), top: Math.round(hit.offY + r.top),
             width: Math.round(r.width), height: Math.round(r.height),
           };
+          if (volOn) Object.assign(out, candleGeo(charts[i], r, hit.offX));
           break;
         }
       }
@@ -159,7 +197,7 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-cs") return;
     if (e.data.want) {
-      idx = e.data.want; last = ""; tick();
+      idx = e.data.want; volOn = !!e.data.vol; last = ""; tick();
       if (!timer) timer = setInterval(tick, 250);
     }
     if (!e.data.want && timer) { clearInterval(timer); timer = null; }

@@ -118,7 +118,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -222,6 +222,7 @@
           <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
           <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
+          <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
         </div>
       </div>
       <div class="acts">
@@ -348,6 +349,7 @@
     $("lay").classList.toggle("on", ui.chartOi);
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
+    $("lvo").classList.toggle("on", ui.chartVol);
     syncOverlay();
     setTitle();
   }
@@ -403,7 +405,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -411,6 +413,7 @@
     ui.chartOi = v.chartOi !== false; // on unless switched off
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
     ui.line15 = v.line15 ?? (v.chartLines !== false);
+    ui.chartVol = !!v.chartVol; // off unless switched on
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
@@ -515,6 +518,7 @@
     onShown("oi");
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
+  $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
   $("ref").onclick = () => {
@@ -824,30 +828,137 @@
   const ovEl = ovRoot.getElementById("ov");
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
 
+  // ---- Volume bars: the index's futures volume (background volfeed.js: Fyers history + live stream) ----
+  // Drawn on a canvas along the bottom of the index chart's price pane, one bar under each candle.
+  const volCv = document.createElement("canvas");
+  volCv.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;display:none";
+  ovRoot.appendChild(volCv);
+  const vol = { port: null, want: "", bars: new Map(), sym: "", status: "", err: "", note: "", shift: 0, shiftFor: "" };
+  const VOL_H = 0.18; // share of the pane's height
+  function volWantNow() {
+    if (!ui.chartVol || !ovWanted || !geo?.ok || !geo.res) return "";
+    return `${ovWanted}|${geo.res}`;
+  }
+  function syncVol() {
+    const w = volWantNow();
+    if (w === vol.want) return;
+    vol.want = w; vol.bars = new Map(); vol.sym = ""; vol.err = ""; vol.status = ""; vol.shiftFor = "";
+    if (!w) { if (vol.port) { try { vol.port.disconnect(); } catch (e) { /* gone */ } vol.port = null; } return; }
+    volPost();
+  }
+  function volPost() {
+    if (!alive()) return;
+    if (!vol.port) {
+      try { vol.port = X.runtime.connect({ name: "vol" }); } catch (e) { vol.port = null; return; }
+      vol.port.onMessage.addListener(volOnMsg);
+      vol.port.onDisconnect.addListener(() => { // the background restarted: ask again
+        vol.port = null;
+        if (vol.want && alive()) setTimeout(() => { if (vol.want && !vol.port) volPost(); }, 1000);
+      });
+    }
+    const [u, res] = vol.want.split("|");
+    try { vol.port.postMessage({ want: { u, res } }); } catch (e) { vol.port = null; }
+  }
+  setInterval(() => { if (vol.port) try { vol.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
+  function volOnMsg(m) {
+    const [u, res] = vol.want.split("|");
+    if (!m || m.u !== u) return;
+    if (m.t === "status") vol.status = m.status || "";
+    else if (String(m.res) !== String(volResKey(res))) return;
+    else if (m.t === "full") { vol.bars = new Map(m.bars.map((b) => [b[0], b])); vol.sym = m.sym || ""; vol.err = m.err || ""; vol.status = m.status ?? vol.status; vol.shiftFor = ""; }
+    else if (m.t === "bars") for (const b of m.bars) vol.bars.set(b[0], b);
+    vol.note = vol.err || (vol.status && vol.status !== "live" ? vol.status : "");
+    drawOverlay();
+  }
+  const volResKey = (r) => { const s = String(r).toUpperCase(); return /^\d+$/.test(s) ? +s : s === "D" || s === "1D" ? "D" : null; };
+  // Kite's candle time → the key the background uses: candle start (seconds), or the IST date for day candles
+  function volKeyOf(t, res) {
+    if (t > 1e12) t = Math.floor(t / 1000);
+    if (res === "D") return new Date((t + 19800) * 1000).toISOString().slice(0, 10);
+    const day = Math.floor((t + 19800) / 86400) * 86400 - 19800, open = day + 555 * 60, step = res * 60;
+    return t < open ? open : open + Math.floor((t - open) / step) * step;
+  }
+  // Where each visible candle is on screen. Best: the chart's own positions (from the bridge).
+  // Fallback: spread our candles evenly over the visible time range.
+  function volCandles(res) {
+    if (geo.bars?.length) {
+      const list = geo.bars.filter((b) => b[0] != null);
+      // Kite's times should be real UTC; if they were shifted to IST, the shift that matches our candles wins (checked once)
+      if (vol.shiftFor !== vol.want && vol.bars.size && res !== "D") {
+        let best = 0, hits = -1;
+        for (const sh of [0, -19800, 19800]) {
+          const n = list.reduce((a, b) => a + (vol.bars.has(volKeyOf(+b[0] + sh, res)) ? 1 : 0), 0);
+          if (n > hits) { hits = n; best = sh; }
+        }
+        vol.shift = best; vol.shiftFor = vol.want;
+      }
+      const sh = res === "D" ? 0 : vol.shift;
+      return { w: geo.spacing || 6, list: list.map(([t, x]) => [volKeyOf(+t + sh, res), x]) };
+    }
+    if (!geo.vr || res === "D") return null;
+    const from = volKeyOf(geo.vr.from, res), to = geo.vr.to > 1e12 ? geo.vr.to / 1000 : +geo.vr.to;
+    const keys = [...vol.bars.keys()].filter((k) => k >= from && k <= to).sort((a, b) => a - b);
+    if (!keys.length) return null;
+    const extra = Math.max(0, Math.floor((to - keys[keys.length - 1]) / (res * 60))); // empty space right of the last candle
+    const slot = geo.width / (keys.length + extra);
+    return { w: slot, list: keys.map((k, i) => [k, geo.left + (i + 0.5) * slot]) };
+  }
+  function drawVol() {
+    const g = geo, show = ui.chartVol && ovWanted && g?.ok && vol.want && vol.bars.size;
+    if (!show) { volCv.style.display = "none"; return; }
+    const res = volResKey(g.res);
+    const cand = res != null && volCandles(res);
+    if (!cand) { volCv.style.display = "none"; return; }
+    const H = Math.round(g.height * VOL_H), top = g.top + g.height - H, dpr = devicePixelRatio || 1;
+    const W = g.width, pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (volCv.width !== pw || volCv.height !== ph) { volCv.width = pw; volCv.height = ph; }
+    Object.assign(volCv.style, { display: "block", left: g.left + "px", top: top + "px", width: W + "px", height: H + "px" });
+    const cx = volCv.getContext("2d");
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, W, H);
+    const seen = cand.list.map(([k, x]) => [vol.bars.get(k), x - g.left]).filter(([b, x]) => b && x > -cand.w && x < W + cand.w);
+    if (!seen.length) return;
+    const max = Math.max(1, ...seen.map(([b]) => b[1]));
+    const bw = Math.max(1, Math.min(cand.w * 0.7, cand.w - 1));
+    for (const [b, x] of seen) {
+      const h = Math.max(1, (b[1] / max) * (H - 14)); // room at the top for the label
+      cx.fillStyle = b[2] ? "rgba(38,166,154,.55)" : "rgba(239,83,80,.55)";
+      cx.fillRect(x - bw / 2, H - h, bw, h);
+    }
+    const lastB = seen[seen.length - 1][0];
+    const name = vol.sym.replace(/^[A-Z]+:/, "") || "FUT";
+    cx.font = "600 10px -apple-system,Segoe UI,Roboto,sans-serif";
+    cx.fillStyle = "rgba(255,255,255,.75)";
+    cx.fillText(`Vol ${name} ${fmt(lastB[1])}${vol.status === "live" ? " · live" : ""}`, 4, 10);
+  }
+
   const linesOn = () => ui.linePd || ui.line15;
   function overlayWanted() {
     // independent of the AVG window, so the chart keeps its OI levels
     // any chart page will do: the bridge finds the index chart, even when another chart of a split layout is selected
-    return ui.loggedIn && (ui.chartOi || linesOn()) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
+    return ui.loggedIn && (ui.chartOi || linesOn() || ui.chartVol) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
   }
+  let ovVol = false;
   function syncOverlay() {
-    const w = overlayWanted();
-    if (w !== ovWanted) {
-      ovWanted = w; geo = null;
-      window.postMessage({ source: "palani-cs", want: w }, location.origin);
-      if (w && linesOn()) send("levels");
+    const w = overlayWanted(), wv = !!(w && ui.chartVol);
+    if (w !== ovWanted || wv !== ovVol) {
+      if (w !== ovWanted && w && linesOn()) send("levels");
+      ovWanted = w; ovVol = wv; geo = null;
+      window.postMessage({ source: "palani-cs", want: w, vol: wv }, location.origin);
     }
+    syncVol();
     drawOverlay();
   }
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-bridge") return;
     if (e.data.hello) { // bridge (re)loaded → tell it again what we need
-      if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted }, location.origin);
+      if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted, vol: ovVol }, location.origin);
       return;
     }
     if (e.data.opened === false) return; // answer to a strike click, handled there
     if (e.data.idx !== ovWanted) return; // late answer for another index
     geo = e.data;
+    syncVol();
     drawOverlay();
   });
 
@@ -859,11 +970,12 @@
   }
   function drawOverlay() {
     const note = $("ovl");
+    drawVol();
     if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = ""; return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
     const why = !g || ok ? "" : g.ok ? "use normal/log scale" : g.reason; // only say something when it can't draw
-    note.textContent = why ? ` · on chart: ${why}` : "";
+    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "");
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
@@ -1261,6 +1373,7 @@
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
+    if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;

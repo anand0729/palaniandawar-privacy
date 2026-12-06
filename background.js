@@ -505,3 +505,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   })();
   return true; // async reply
 });
+
+// Live futures volume for the Kite index chart (Fyers history + live stream), in its own file
+importScripts("volfeed.js");

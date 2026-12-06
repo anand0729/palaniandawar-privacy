@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PalaniAndawar",
-  "version": "3.3.0",
-  "description": "Strike-wise OI (your own Fyers API login) and an averaging calculator (your own Kite Connect login) on Zerodha Kite.",
+  "version": "3.4.0",
+  "description": "Strike-wise OI and live futures volume (your own Fyers login), plus an averaging calculator (your own Kite Connect login) on Kite.",
   "permissions": [
     "storage",
     "alarms",
