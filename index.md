@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 5, 2026
+**Last updated:** December 7, 2026
 
 ## 1. About this extension
 
@@ -8,8 +8,8 @@ PalaniAndawar is a private Chrome extension built and used only by its
 developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
-Interest panel, optional Open Interest bars and price lines drawn on the
-Kite index chart, sound alerts, and a small share-averaging calculator
+Interest panel, optional Open Interest bars, price lines and futures
+volume bars drawn on the Kite index chart, sound alerts, and a small share-averaging calculator
 window.
 
 The extension is an independent utility. It is not affiliated with,
@@ -28,6 +28,9 @@ From the open Zerodha Kite page, read inside the browser only:
 -   The visible price range and on-screen position of the Kite chart,
     read only to line up the Open Interest bars and price lines with the
     chart's price levels
+-   When the Volume button is on, the chart's timeframe, its visible time
+    range and the on-screen position of each visible candle, read only to
+    draw one volume bar under each candle
 
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
@@ -67,6 +70,12 @@ From Fyers (using the user's own Fyers API app and login):
     symbol and identification number, and the India VIX value that comes
     with it
 -   Index price candles used to work out the price lines
+-   When the Volume button is on: the name and Fyers identification number
+    of the index's current-month futures contract, its past price and
+    volume candles, and its live price and day's traded volume from the
+    Fyers live data stream (a WebSocket connection to Fyers' own data
+    server, logged in with a key contained in the daily Fyers access
+    token)
 
 This information can include financial and authentication-related
 information. Because the extension is used only by its developer, this
@@ -90,6 +99,10 @@ The extension uses the accessed information only to:
     from their buy-sell gap, volume and delta
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
+-   Draw the index's futures volume along the bottom of the Kite index
+    chart, one bar under each candle, updated live during market hours,
+    when the Volume button is switched on (it is off unless the user
+    turns it on)
 -   Play a sound and show a message when the index price reaches a support
     or resistance level. These alerts are always on in market hours, on a visible Kite
     tab while the user is logged in to Fyers in the extension. The user
@@ -115,7 +128,9 @@ token, the day's lot sizes for the index shown in the calculator, the
 latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
-the price lines, the times of the latest alerts, calculator inputs (including which open orders the user chose to count in
+the price lines, the day's futures contract name and identification
+number used for the volume bars, whether the Volume button is on, the
+times of the latest alerts, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
@@ -139,7 +154,8 @@ tokens, market data, calculator inputs and window positions are not
 synced. Chrome sync is a Google service and is subject to Google's terms
 and privacy policy.
 Chart position information is used on the page as it changes and is not
-stored.
+stored. Futures volume candles are kept only in the extension's memory
+while a Kite index chart with volume is open, and are not stored.
 
 When the developer loads the extension from a folder on their own
 computer, it can also read the Fyers App ID, Secret ID and other settings
@@ -159,6 +175,12 @@ only while the user is logged in, and only when:
     last minute
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
+-   the Volume button is on and a Kite index chart is open: one request
+    for the day's futures contract, and one for past candles when the
+    chart opens or its timeframe changes; during market hours a live data
+    stream to Fyers stays open while such a chart is open, and closes
+    about 20 seconds after it is closed, the Volume button is turned off,
+    the market closes, or the user logs out of Fyers
 
 These requests go to Zerodha's and Fyers' services, not to a server
 operated by the extension developer.
@@ -194,7 +216,8 @@ If Chrome is closed or the computer is asleep at that time, the logout
 happens when Chrome next runs.
 
 Each logout removes the saved token, option chain and Open Interest
-data and price lines, and clears Fyers login cookies and site data in the
+data and price lines, closes the live data stream, drops the futures
+volume candles, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
