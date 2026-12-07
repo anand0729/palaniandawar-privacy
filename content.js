@@ -567,10 +567,13 @@
     }
     const pts = history && history.key === snap.historyKey ? history.points : [];
     if (!pts.length) return { base: null, since: null };
-    let ref = pts[0];
+    let i = 0;
     const target = snap.at - +ui.mode * 60000;
-    for (const p of pts) { if (p.at <= target + 20000) ref = p; else break; }
-    return { base: ref.oi, since: ref.at };
+    pts.forEach((p, j) => { if (p.at <= target + 20000) i = j; });
+    // A gap (laptop asleep, browser closed): the point before the window is far older than asked, so use the first
+    // point after the gap instead; "Last 5 mins" must never turn into "since 08:22 am"
+    if (target - pts[i].at > 2 * 60000 && pts[i + 1]) i++;
+    return { base: pts[i].oi, since: pts[i].at };
   }
   function delta(src, r, side) {
     const i = side === "ce" ? 0 : 1;

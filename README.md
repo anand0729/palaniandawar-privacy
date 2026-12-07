@@ -2,7 +2,7 @@
 
 A floating OI panel on kite.zerodha.com, plus two small windows you open from its header:
 
-- **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars.
+- **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars. "Last N mins" change is counted from saved points; after the laptop sleeps it starts again from the first point after waking (never from the morning).
 - **AVG** button: opens the averaging calculator window (your Kite position and open orders, via your own Kite Connect app, plus rows you type).
 - **Trend OI** button: opens the Trending OI window (how total Call / Put OI near the price changed through the day).
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
