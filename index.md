@@ -57,7 +57,11 @@ When the user clicks a strike in the panel, the extension works out
 Kite's symbol and identification number for that option from the Fyers
 data, and asks the Kite page to open its chart, as Kite does when the user
 picks an instrument. The Kite page then loads that chart from Zerodha.
-This places no orders.
+It also adds that option to the Kite watchlist shown on the page, by typing
+its name into Kite's own search box and pressing Kite's own Add button,
+unless the watchlist already lists it. For that it reads the instrument
+names shown in that watchlist, inside the browser only. It never deletes
+anything from the watchlist. This places no orders.
 
 From Fyers (using the user's own Fyers API app and login):
 
@@ -93,8 +97,9 @@ The extension uses the accessed information only to:
     changed through the day (Trending OI), from the same option chain data
 -   Calculate share quantities and average purchase prices from the
     user's Kite position and open orders and the numbers the user types
--   Open the chart of an option in the selected Kite chart, when the user
-    clicks its strike in the panel
+-   Open the chart of an option in the selected Kite chart, and add it
+    to the Kite watchlist on the page, when the user clicks its strike in
+    the panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
 -   Draw the previous day's high/low and the first 15 minutes' high/low
