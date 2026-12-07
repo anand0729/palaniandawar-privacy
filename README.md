@@ -32,6 +32,7 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 - Striped part = OI added, dashed outline = OI removed, over the window you pick (5 min … 1 hr, or full day = vs the previous day's close).
 - Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
 - Click a strike to open that option in the selected Kite chart (split layouts too): left half of the bars = Put, right half = Call. Click the strike number to choose PE or CE.
+- The same option is also added to the Kite watchlist page on screen (top left), using Kite's own search box and Add button. Nothing is deleted from the watchlist; if it's already there, nothing changes.
 - The line above the chart names the biggest move (e.g. *Put writing 25850 +1.2L · Call unwinding 25900 −80K*) and a bias: ▲ bullish / ▼ bearish / ◆ neutral.
 - **Scalp: 25650 CE · 25700 PE** (market hours, next to S / R): the easiest Call and Put to get in and out of. Picked from options that move 0.35–0.65 per index point, with at least a quarter of the busiest strike's volume and a buy-sell gap of 2% or less; the winner needs the smallest index move to cover its gap. Hover for the numbers. It does not say which one to buy, and is as old as the last refresh. Same Fyers call as OI.
 - The **i** button explains these words in a table and shows the total Put / Call OI change behind the bias.

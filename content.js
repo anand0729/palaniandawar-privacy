@@ -636,6 +636,96 @@
     const k = kiteOption(lastSnap?.rows.find((r) => r.strike === strike)?.[side]);
     if (!k) return toast("Can't open this chart yet. Press refresh in the panel and try again.", "");
     window.postMessage({ source: "palani-open", ...k }, location.origin);
+    wlQueue = wlQueue.then(() => watchlistAdd(k)).catch(() => {});
+  }
+
+  // ---- the same strike also goes into Kite's watchlist (top left), using Kite's own buttons ----
+  //   The strike is typed into Kite's search box and added with the result's Add (+) button
+  //   Nothing is deleted (you do that yourself). Nothing happens if the watchlist isn't on screen.
+  let wlQueue = Promise.resolve();
+  const wlSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function wlWait(fn, ms = 3000) {
+    for (const end = Date.now() + ms; Date.now() < end; await wlSleep(80)) { const v = fn(); if (v) return v; }
+    return null;
+  }
+  const wlText = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
+  const MON = { 1: "JAN", 2: "FEB", 3: "MAR", 4: "APR", 5: "MAY", 6: "JUN", 7: "JUL", 8: "AUG", 9: "SEP", O: "OCT", N: "NOV", D: "DEC" };
+  // NIFTY26D0825750CE (weekly: "NIFTY 8th DEC 25750 CE") · NIFTY26DEC25750CE (monthly: "NIFTY DEC 25750 CE")
+  function wlOption(sym) {
+    let m = /^([A-Z]+)\d{2}([1-9OND])(\d{2})(\d+(?:\.\d+)?)(CE|PE)$/.exec(sym);
+    if (m) return { root: m[1], strike: m[4], type: m[5],
+      re: new RegExp(`\\b${m[1]} ${+m[3]} ?(?:st|nd|rd|th).{0,8}?\\b${MON[m[2]]} ${m[4]} ?${m[5]}\\b`, "i") };
+    m = /^([A-Z]+)\d{2}([A-Z]{3})(\d+(?:\.\d+)?)(CE|PE)$/.exec(sym);
+    if (m) return { root: m[1], strike: m[3], type: m[4], re: new RegExp(`\\b${m[1]} ${m[2]} ${m[3]} ?${m[4]}\\b`, "i") };
+    return null;
+  }
+  // A watchlist name looks like "NIFTY 8th DEC 25750 PE", "NIFTY DEC 26000 CE" or "NIFTY 27JAN 26000 CE"
+  const OPT_NAME = /^[A-Z][A-Z0-9&-]*(?: \d{1,2} ?(?:st|nd|rd|th))?.{0,6}? (?:\d{2})?[A-Z]{3} \d+(?:\.\d+)? ?(?:CE|PE)$/;
+  // Watchlist rows: found by their option names, only in the sidebar column under Kite's search box
+  function wlRows(inp) {
+    let side = inp;
+    while (side.parentElement && side.getBoundingClientRect().width < 350) side = side.parentElement;
+    const sr = side.getBoundingClientRect(), L = sr.left - 12, R = sr.right + 12;
+    const scope = document.querySelector('aside[aria-label="Marketwatch"]') || document.body; // Kite's watchlist column
+    const names = [...scope.querySelectorAll("span, div, a, p")].filter((el) => {
+      if (el.closest(".omnisearch, .omnisearch-results") || !el.offsetParent) return false;
+      const b = el.getBoundingClientRect();
+      if (b.left < L || b.right > R || b.top < sr.bottom) return false;
+      if (!OPT_NAME.test(wlText(el))) return false;
+      return ![...el.children].some((c) => wlText(c) === wlText(el)); // innermost element with the full name
+    });
+    // Each row: climb from the name while the parent holds only this one name, stays in the column
+    // and is still one row high (else the last row left would grow into the whole watchlist panel)
+    return names.map((n) => {
+      let row = n;
+      const maxH = Math.max(70, n.getBoundingClientRect().height * 3);
+      while (row.parentElement && row.parentElement !== scope && row.parentElement !== document.body) {
+        const pb = row.parentElement.getBoundingClientRect();
+        if (pb.left < L || pb.right > R || pb.height > maxH || names.some((o) => o !== n && row.parentElement.contains(o))) break;
+        row = row.parentElement;
+      }
+      return { row, name: n, text: wlText(n) };
+    });
+  }
+  function wlHover(el, upTo) {
+    const chain = [];
+    for (let e = el; e; e = e.parentElement) { chain.unshift(e); if (e === upTo) break; }
+    for (const e of chain) for (const t of ["pointerover", "mouseover", "pointerenter", "mouseenter", "mousemove"])
+      e.dispatchEvent(new MouseEvent(t, { bubbles: !t.endsWith("enter"), cancelable: true, view: window }));
+  }
+  function wlClick(el) {
+    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  }
+  // A button found by its tooltip ("Delete (del)", "Add") in any attribute, or by its icon's class
+  function wlButton(row, re, iconRe) {
+    for (const el of row.querySelectorAll("*")) {
+      if ([...el.attributes].some((a) => a.name !== "class" && re.test(a.value.trim()))) return el.closest("button") || el;
+    }
+    for (const el of row.querySelectorAll("[class]")) {
+      if (iconRe.test(el.getAttribute("class"))) return el.closest("button") || el;
+    }
+    return null;
+  }
+  async function watchlistAdd(k) {
+    const opt = wlOption(k.sym);
+    const inp = document.querySelector('input[placeholder^="Search eg"], .omnisearch input');
+    if (!opt || !inp || !inp.offsetParent) return; // not an option, or the watchlist isn't on screen
+    if (inp.value) { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.blur(); await wlSleep(200); }
+    if (wlRows(inp).some((o) => opt.re.test(o.text))) return; // already in the watchlist
+    inp.focus(); wlClick(inp);
+    inp.value = `${opt.root} ${opt.strike} ${opt.type}`;
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+    inp.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: opt.type.slice(-1) }));
+    const hit = await wlWait(() => [...document.querySelectorAll(".omnisearch-results li, .omnisearch li, .search-result-item")]
+      .find((li) => opt.re.test(wlText(li))));
+    const done = () => { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.blur(); };
+    if (!hit) { done(); return toast(`Watchlist: ${k.sym} not found in Kite's search`, ""); }
+    wlHover(hit, hit); await wlSleep(120);
+    const add = wlButton(hit, /^add\b/i, /icon-plus|icon-add/);
+    if (!add) { done(); return toast("Watchlist: couldn't find Kite's Add button", ""); }
+    wlClick(add);
+    await wlWait(() => wlRows(inp).some((o) => opt.re.test(o.text)), 2500);
+    done();
   }
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data?.source === "palani-bridge" && e.data.opened === false) toast(`Could not open the chart: ${e.data.reason}`, "");
