@@ -162,14 +162,16 @@
     table{width:100%;border-collapse:collapse}
     th{text-align:left;font-weight:500;color:#888;font-size:10px;padding-bottom:3px}
     td{padding:2px}
-    td.lbl{width:26px;color:#999;font-size:10px;white-space:nowrap}
-    td.act{width:34px;white-space:nowrap;text-align:right}
+    table.at{table-layout:fixed}
+    td.act{white-space:nowrap;text-align:right}
+    .at input{padding:4px 4px;text-align:right}
+    tr.hold input{color:#6aa6ef;font-weight:600}
     input{width:100%;min-width:0;padding:4px 5px;border:1px solid #4a4a52;border-radius:4px;font:inherit;color:#e6e6e6;background:#1f1f24}
     input:focus{outline:none;border-color:#387ed1}
     input[readonly]{background:#2a2a30;border-color:#3a3a40}
     tr.ord input{background:#3a3220;border-color:#6b5a2e}
     tr.off input{opacity:.4;text-decoration:line-through}
-    .ib{background:none;border:none;cursor:pointer;font-size:14px;line-height:1;padding:2px 3px;color:#6aa6ef}
+    .ib{background:none;border:none;cursor:pointer;font-size:12px;line-height:1;padding:2px 2px;color:#6aa6ef}
     .ib.x{color:#e5534b}
     .pin{opacity:.4}.pin.on{opacity:1}
     .abtns{display:flex;gap:4px;margin-top:6px}
@@ -263,7 +265,7 @@
       <div class="altp"><span id="aSym">—</span>
         <button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></div>
       <div class="abody">
-        <table><thead><tr><th></th><th>Lots</th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
+        <table class="at"><colgroup><col style="width:22%"><col style="width:30%"><col><col style="width:36px"></colgroup><thead><tr><th>Lots</th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
         <div class="abtns">
           <button id="aAdd" title="Add a buy row">＋</button><button id="aClr" title="Clear all rows">⟲</button>
         </div>
@@ -1109,17 +1111,17 @@
     const pb = (p) => `<button class="ib" data-act="pause" title="${p ? "Resume" : "Pause"}">${p ? "▶" : "⏸"}</button>`;
     // Hold row (locked) only when Kite shows an open position; its qty/avg are Kite's own numbers,
     // so trades already closed earlier don't count. No position → the first row is a normal typing row.
-    let html = hold.qty ? `<tr data-tip="Your open position, from Kite ${esc(hold.src)}"><td class="lbl">Hold</td>
+    let html = hold.qty ? `<tr class="hold" data-tip="Your open position, from Kite ${esc(hold.src)}">
       <td><input readonly value="${lots(hold.qty)}"></td><td><input readonly value="${hold.qty}"></td>
       <td><input readonly value="${+hold.price.toFixed(2)}"></td><td class="act"></td></tr>` : "";
     orders.forEach((o) => {
       const p = !av.playedOrders[o.id]; // a new order starts paused
-      html += `<tr class="ord ${p ? "off" : ""}" data-oid="${esc(o.id)}" data-tip="${esc(o.label)}"><td class="lbl">Ord</td>
+      html += `<tr class="ord ${p ? "off" : ""}" data-oid="${esc(o.id)}" data-tip="Open order: ${esc(o.label)}">
         <td><input readonly value="${lots(o.qty)}"></td><td><input readonly value="${o.qty}"></td><td><input readonly value="${o.price}"></td>
         <td class="act">${pb(p)}</td></tr>`;
     });
     av.manual.forEach((m, i) => {
-      html += `<tr class="${m.paused ? "off" : ""}" data-mi="${i}"><td class="lbl">#${i + 1}</td>
+      html += `<tr class="${m.paused ? "off" : ""}" data-mi="${i}">
         <td><input data-k="lots" inputmode="decimal" placeholder="${lot ? "Lots" : "—"}" value="${lots(anum(m.qty))}" ${lot ? "" : 'disabled title="Lot size not known yet (needs Kite login)"'}></td>
         <td><input data-k="qty" inputmode="numeric" placeholder="Qty" value="${esc(m.qty)}"></td>
         <td><input data-k="price" inputmode="decimal" placeholder="Price" value="${esc(m.price)}"></td>
@@ -1222,11 +1224,15 @@
       av.manual = [{ qty: "", price: "", paused: false }]; av.playedOrders = {};
       avgSave();
     }
+    // Pinned to another instrument than the chart: say so, else the chart's position/orders seem "missing"
+    const pinOther = av.pinned && ins && active && active.exch !== "INDICES" && active.token !== ins.token
+      ? `📌 Pinned to ${ins.sym} — click 📌 to follow ${active.sym}` : "";
     if (!kiteOn || !ins) { // only typed rows
       noKite();
       if (!av.manual.length) av.manual.push({ qty: "", price: "", paused: false });
       avgRefresh(); avgHead();
       if (kiteOn && !ins) $("aSt").textContent = "Open an option or stock chart";
+      else if (pinOther) $("aSt").textContent = pinOther;
       return;
     }
     if (syncing) return;
@@ -1265,7 +1271,7 @@
       Object.keys(av.playedOrders).forEach((id) => { if (!orders.some((o) => o.id === id)) delete av.playedOrders[id]; });
       avgRefresh(); avgHead();
       const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      $("aSt").textContent = ""; // all good → no status text
+      $("aSt").textContent = pinOther; // all good → no status text (unless pinned to another instrument)
       $("aSt").title = `${q ? `Hold from ${src}` : `No position in ${ins.sym}`} · ${orders.length} open order(s) · ${t}`;
     } finally { syncing = false; }
   }

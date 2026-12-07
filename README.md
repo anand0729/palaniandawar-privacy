@@ -53,9 +53,9 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon only ope
 
 ## AVG view
 - **Kite login** (bottom of the window): logs in with your own Kite Connect app (Settings). Lasts until midnight; **Kite logout** ends it. Kite's own website stays logged in either way.
-- **Hold**: your actual quantity and average for the chart you're on, from Kite positions (or holdings). **Ord**: your open orders for it, in the same direction; each starts paused, click ▶ to count it.
+- **Hold** (blue row): your actual quantity and average for the chart you're on, from Kite positions (or holdings). **Ord** (amber rows): your open orders for it, in the same direction; each starts paused, click ▶ to count it.
 - Kite is asked (positions, holdings, orders: read-only, never places orders) every 5 s only while the window is open, the Kite tab is visible and you're logged in to Kite Connect.
 - **Lots** and **Qty** boxes side by side: type either one and the other fills in (Qty = Lots × lot size). The lot size comes from Kite's instrument list, once a day per index, after Kite login; until then the Lots box is off.
-- **#1, #2 …**: rows you type (qty and price). Without Kite login, only these count. ⏸ leaves a row out of the calculation.
+- White rows: rows you type (qty and price). Without Kite login, only these count. ⏸ leaves a row out of the calculation.
 - Shows the qty, the amount invested and the new average (no P&L, no LTP). Everything comes from the Kite Connect API; nothing is read from the screen.
-- It follows the chart you're on and starts with empty rows for a new instrument. 📌 keeps it on one instrument while you switch charts.
+- It follows the chart you're on and starts with empty rows for a new instrument. 📌 keeps it on one instrument while you switch charts (bright 📌 = on); while pinned to another instrument, the bottom line says so — click 📌 again to follow the chart.
