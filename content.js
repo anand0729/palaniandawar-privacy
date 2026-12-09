@@ -225,7 +225,7 @@
           <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
-          <button id="lem" class="tab" title="Sound alert when a candle's body crosses EMA 9 on the selected Kite chart (read from the chart, no extra API call)">EMA 9</button>
+          <button id="lem" class="tab" title="Sound alert when a candle's body crosses EMA 9 in the direction the OI bias agrees with on the selected Kite chart (read from the chart, no extra API call)">EMA 9</button>
         </div>
       </div>
       <div class="acts">
@@ -319,6 +319,7 @@
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
   let emaSent = null, emaSeen = {}; // EMA 9 cross alert (see Alerts)
+  let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
 
   // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel
   ["keydown", "keyup", "keypress"].forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
@@ -812,6 +813,7 @@
   function summaryHtml(snap, src, sup, res) {
     const all = snap.rows;
     $("iNow").innerHTML = `<tr><td colspan="4">Waiting for the next update…</td></tr>`;
+    oiBias = null;
     let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
                ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})&ensp;${scalpHtml(snap)}</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
@@ -824,13 +826,14 @@
     }
     const when = src.prev ? "today" : `since ${hhmm(src.since)}`;
     if (!tot) $("iNow").innerHTML = `<tr><td colspan="4">No OI change ${when}</td></tr>`;
-    if (!tot) return html + `<div>No OI change ${when}</div>`;
+    if (!tot) { oiBias = { u: snap.underlying, dir: 0, at: snap.at }; return html + `<div>No OI change ${when}</div>`; }
     const move = (b, side) => {
       if (!b || !b.d) return "";
       const add = b.d > 0, bull = side === "Put" ? add : !add; // Put writing / Call unwinding = bullish
       return `<span class="${bull ? "g" : "r"}">${side} ${add ? "writing" : "unwinding"}</span> <b>${b.k}</b> ${sgn(b.d)}`;
     };
     const net = sumP - sumC;
+    oiBias = { u: snap.underlying, dir: net > 0.15 * tot ? 1 : net < -0.15 * tot ? -1 : 0, at: snap.at };
     const bias = net > 0.15 * tot ? `<span class="g">▲ bullish</span>` : net < -0.15 * tot ? `<span class="r">▼ bearish</span>` : `◆ neutral`;
     $("iNow").innerHTML = `<tr><td>${when}</td><td>${sgn(sumP)}</td><td>${sgn(sumC)}</td><td>${bias}</td></tr>`;
     return html + `<div>${when}: ${[move(bp, "Put"), move(bc, "Call")].filter(Boolean).join(" · ")} · ${bias}</div>`;
@@ -1474,6 +1477,16 @@
   // EMA 9 cross: the bridge sends the selected chart's candles each time one closes (read from the chart: no API call).
   // Cross = the closed candle's body cuts EMA 9: it opens on one side and closes on the other (any size).
   // A wick through the line, or a candle that only touches it, doesn't count.
+  // OI must agree: on the index (or its futures / CE) an up cross needs ▲ bullish and a down cross ▼ bearish;
+  // on a PE chart it's the other way round. ◆ neutral or no OI yet → no alert. Other charts have no OI: no check.
+  function emaOiOk(sym, up) {
+    const name = String(sym).toUpperCase().replace(/^[A-Z]+:/, "");
+    const u = IDX.find(([re]) => re.test(name))?.[1];
+    if (!u) return { ok: true, note: "" }; // not NIFTY / BANKNIFTY / SENSEX: no OI here
+    if (!oiBias || oiBias.u !== u || Date.now() - oiBias.at > 6 * 60000) return { ok: false };
+    const want = (up ? 1 : -1) * (/\dPE$/.test(name) ? -1 : 1);
+    return { ok: oiBias.dir === want, note: ` · OI ${oiBias.dir > 0 ? "▲ bullish" : "▼ bearish"}` };
+  }
   function syncEma() {
     const on = !!ui.emaAlert && ui.loggedIn && host.style.display !== "none";
     if (on === emaSent) return;
@@ -1493,8 +1506,10 @@
     const [, o, , , c] = closed[n - 1], eNow = ema[n - 1];
     const up = o < eNow && c > eNow, dn = o > eNow && c < eNow;
     if (!up && !dn) return;
+    const oi = emaOiOk(sym, up);
+    if (!oi.ok) return;
     const name = String(sym).replace(/^[A-Z]+:/, "");
-    fire(`ema|${k}|${t}`, `${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9 (${eNow.toFixed(2)}) · ${res} min candle`, up);
+    fire(`ema|${k}|${t}`, `${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9 (${eNow.toFixed(2)}) · ${res} min candle${oi.note}`, up);
   }
   // =====================================================================
   // storage + timers
