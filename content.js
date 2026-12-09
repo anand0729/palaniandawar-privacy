@@ -118,7 +118,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lem,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -225,6 +225,7 @@
           <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
+          <button id="lem" class="tab" title="Sound alert when a candle's body crosses EMA 9 on the selected Kite chart (read from the chart, no extra API call)">EMA 9</button>
         </div>
       </div>
       <div class="acts">
@@ -317,6 +318,7 @@
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
+  let emaSent = null, emaSeen = {}; // EMA 9 cross alert (see Alerts)
 
   // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel
   ["keydown", "keyup", "keypress"].forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
@@ -352,6 +354,8 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
+    $("lem").classList.toggle("on", ui.emaAlert);
+    syncEma();
     syncOverlay();
     setTitle();
   }
@@ -407,7 +411,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -416,6 +420,7 @@
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
     ui.line15 = v.line15 ?? (v.chartLines !== false);
     ui.chartVol = !!v.chartVol; // off unless switched on
+    ui.emaAlert = v.emaAlert !== false; // on unless switched off
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
@@ -520,6 +525,7 @@
     onShown("oi");
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
+  $("lem").onclick = () => { ui.emaAlert = !ui.emaAlert; chrome.storage.local.set({ emaAlert: ui.emaAlert }); applyLook(); };
   $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
@@ -1046,7 +1052,9 @@
   }
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-bridge") return;
+    if (e.data.ema) { emaCheck(e.data.ema); return; }
     if (e.data.hello) { // bridge (re)loaded → tell it again what we need
+      emaSent = null; syncEma();
       if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted, vol: ovVol }, location.origin);
       return;
     }
@@ -1463,6 +1471,31 @@
     }
     touch = next;
   }
+  // EMA 9 cross: the bridge sends the selected chart's candles each time one closes (read from the chart: no API call).
+  // Cross = the closed candle's body cuts EMA 9: it opens on one side and closes on the other (any size).
+  // A wick through the line, or a candle that only touches it, doesn't count.
+  function syncEma() {
+    const on = !!ui.emaAlert && ui.loggedIn && host.style.display !== "none";
+    if (on === emaSent) return;
+    emaSent = on;
+    window.postMessage({ source: "palani-ema", on }, location.origin);
+  }
+  function emaCheck({ sym, res, rows }) {
+    if (!ui.emaAlert || !alertsLive() || !sessionOpen() || !Array.isArray(rows) || !(res > 0)) return;
+    const closed = rows.slice(0, -1), n = closed.length; // the last row is the candle still forming
+    if (n < 30) return;
+    const k = `${sym}|${res}`, t = closed[n - 1][0], was = emaSeen[k];
+    emaSeen[k] = t;
+    if (was == null || t <= was || Date.now() / 1000 - t > res * 120 + 60) return; // first look, or not a fresh close
+    const a = 2 / 10, ema = [];
+    let e = closed.slice(0, 9).reduce((x, r) => x + r[4], 0) / 9;
+    closed.forEach((r, i) => { if (i >= 9) e = r[4] * a + e * (1 - a); ema[i] = e; });
+    const [, o, , , c] = closed[n - 1], eNow = ema[n - 1];
+    const up = o < eNow && c > eNow, dn = o > eNow && c < eNow;
+    if (!up && !dn) return;
+    const name = String(sym).replace(/^[A-Z]+:/, "");
+    fire(`ema|${k}|${t}`, `${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9 (${eNow.toFixed(2)}) · ${res} min candle`, up);
+  }
   // =====================================================================
   // storage + timers
   // =====================================================================
@@ -1473,6 +1506,7 @@
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
+    if (ch.emaAlert) { ui.emaAlert = ch.emaAlert.newValue !== false; applyLook(); }
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;

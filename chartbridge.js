@@ -202,5 +202,47 @@
     }
     if (!e.data.want && timer) { clearInterval(timer); timer = null; }
   });
+  // EMA 9 cross alert: the candles of the selected chart, read from the chart itself (no Fyers or Kite call).
+  // Sent only when a candle closes (or the chart / timeframe changes); the content script works out EMA 9.
+  let emaOn = false, emaTimer = null, emaLast = "", emaBusy = false;
+  function emaCols(schema) { // column of time, open, high, low, close in exportData's rows
+    const c = { t: 0, o: 1, h: 2, l: 3, c: 4 };
+    (schema || []).forEach((f, i) => {
+      const n = String(f?.plotTitle || f?.type || "").toLowerCase();
+      if (n === "time") c.t = i;
+      else if (f?.sourceType === "series" && ["open", "high", "low", "close"].includes(n)) c[n[0]] = i;
+    });
+    return c;
+  }
+  async function emaTick() {
+    if (emaBusy || document.hidden) return;
+    emaBusy = true;
+    try {
+      if (!hit || Date.now() - hitAt > 3000) { hit = findApi(window, 0, 0, 0); hitAt = Date.now(); }
+      const chart = hit?.api.activeChart();
+      const res = String(chart?.resolution?.() || "");
+      if (!chart || !/^\d+$/.test(res) || +res > 240 || typeof chart.exportData !== "function") return; // minute charts only
+      const from = Math.floor(Date.now() / 1000) - 400 * +res * 60; // enough candles to settle EMA 9
+      const out = await chart.exportData({ includeTime: true, includeSeries: true, includedStudies: [], from });
+      const c = emaCols(out?.schema), rows = [];
+      for (const r of out?.data || []) {
+        let t = +r[c.t];
+        if (t > 1e12) t = Math.round(t / 1000);
+        const row = [t, +r[c.o], +r[c.h], +r[c.l], +r[c.c]];
+        if (row.every(isFinite)) rows.push(row);
+      }
+      const symbol = sym(chart), sig = [symbol, res, rows.length > 1 ? rows[rows.length - 2][0] : 0].join("|");
+      if (sig === emaLast || rows.length < 30) return;
+      emaLast = sig;
+      post({ ema: { sym: symbol, res: +res, rows: rows.slice(-200) } });
+    } catch (e) { hit = null; }
+    finally { emaBusy = false; }
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.data?.source !== "palani-ema") return;
+    emaOn = !!e.data.on; emaLast = "";
+    if (emaOn && !emaTimer) { emaTimer = setInterval(emaTick, 3000); emaTick(); }
+    if (!emaOn && emaTimer) { clearInterval(emaTimer); emaTimer = null; }
+  });
   post({ hello: true });
 })();
