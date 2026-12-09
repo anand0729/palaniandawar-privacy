@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 7, 2026
+**Last updated:** December 9, 2026
 
 ## 1. About this extension
 
@@ -31,6 +31,11 @@ From the open Zerodha Kite page, read inside the browser only:
 -   When the Volume button is on, the chart's timeframe, its visible time
     range and the on-screen position of each visible candle, read only to
     draw one volume bar under each candle
+-   When the EMA 9 button is on, the selected chart's name, timeframe and
+    recent candles (time, open, high, low, close), read from the chart
+    already shown on the page, only to work out the 9-candle average
+    (EMA 9) for the cross alert. No extra request is made to Zerodha or
+    Fyers for this
 
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
@@ -114,6 +119,11 @@ The extension uses the accessed information only to:
     chooses the sound and how long it plays, and can try it, in Settings.
     The sounds are made inside the browser; nothing is downloaded, and the
     microphone is not used
+-   Play the same sound and show a message when a closed candle of the
+    selected Kite chart crosses EMA 9 (opens on one side and closes on the
+    other), in market hours on a visible Kite tab while the user is logged
+    in to Fyers in the extension. It is on unless the user switches the
+    EMA 9 button off. The candles are not stored or sent anywhere
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -134,7 +144,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button is on, the
+number used for the volume bars, whether the Volume and EMA 9 buttons are on, the
 times of the latest alerts, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
