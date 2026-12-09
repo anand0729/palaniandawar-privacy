@@ -121,7 +121,8 @@ The extension uses the accessed information only to:
     microphone is not used
 -   Play the same sound and show a message when a closed candle of the
     selected Kite chart crosses EMA 9 (opens on one side and closes on the
-    other), in market hours on a visible Kite tab while the user is logged
+    other) in the same direction as the Open Interest bias already shown
+    in the panel, in market hours on a visible Kite tab while the user is logged
     in to Fyers in the extension. It is on unless the user switches the
     EMA 9 button off. The candles are not stored or sent anywhere
 -   Display those results in its panel on the Kite website
