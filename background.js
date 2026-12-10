@@ -10,6 +10,7 @@ const SYMBOLS = {
 };
 
 const TREND_STRIKES = 7; // Trending OI window: 7 below + ATM + 7 above = 15 strikes
+const PAIN_STRIKES = 20; // max pain: ATM ± 20, from the same call
 
 const DEFAULTS = {
   enabled: true,
@@ -23,7 +24,7 @@ const DEFAULTS = {
   intervalSec: 30,
   expiryTs: "", // "" = nearest expiry
   opacity: 96, // %
-  deltaMode: "5", // minutes as string, or "prev" (full day: vs previous close)
+  deltaMode: "3", // minutes as string, or "prev" (full day: vs previous close)
 };
 
 // ---------- helpers ----------
@@ -104,7 +105,8 @@ async function login() {
     `${API}/api/v3/generate-authcode?client_id=${encodeURIComponent(s.appId)}` +
     `&redirect_uri=${encodeURIComponent(redirect)}&response_type=code&state=${state}`;
 
-  const result = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
+  const result = await chrome.identity.launchWebAuthFlow(interactive ? { url, interactive: true }
+    : { url, interactive: false, abortOnLoadForNonInteractive: false, timeoutMsForNonInteractive: 10000 });
   const u = new URL(result);
   if (u.searchParams.get("state") !== state) throw new Error("Login state mismatch.");
   const code = u.searchParams.get("auth_code");
@@ -138,13 +140,33 @@ async function logout() {
 
 // ---------- Kite Connect (your own app at developers.kite.trade): login, then read positions / holdings / orders ----------
 // Read-only: nothing here places, changes or cancels an order.
-async function kiteLogin() {
+// silent: tried by itself when AVG opens; works only if Kite lets it through without asking (e.g. you're already
+// logged in on Kite's website), else it quietly gives up and the Kite login button stays
+let kiteSilentAt = 0, kiteBusy = null;
+async function kiteSilentLogin() {
+  const s = await settings();
+  if (!s.kiteKey || !s.kiteSecret) return false;
+  const { kiteToken, kiteDate, kiteOutDate } = await get(["kiteToken", "kiteDate", "kiteOutDate"]);
+  const today = istParts().date;
+  if (kiteToken && kiteDate === today) return true;
+  if (kiteOutDate === today || kiteBusy || Date.now() - kiteSilentAt < 10 * 60e3) return false; // you logged out today / tried just now
+  kiteSilentAt = Date.now();
+  kiteBusy = kiteLogin(false).finally(() => { kiteBusy = null; });
+  try { await kiteBusy; return true; } catch (e) { return false; }
+}
+async function kiteLogin(interactive = true) {
+  if (interactive && kiteBusy) { // a silent try is running: wait for it; if it worked, no window needed
+    await kiteBusy.catch(() => {});
+    const { kiteToken, kiteDate } = await get(["kiteToken", "kiteDate"]);
+    if (kiteToken && kiteDate === istParts().date) return;
+  }
   const s = await settings();
   if (!s.kiteKey || !s.kiteSecret) throw new Error("Set your Kite API key and secret in Settings first (toolbar icon).");
   const state = crypto.randomUUID();
   const url = `https://kite.zerodha.com/connect/login?v=3&api_key=${encodeURIComponent(s.kiteKey)}` +
     `&redirect_params=${encodeURIComponent("state=" + state)}`;
-  const result = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
+  const result = await chrome.identity.launchWebAuthFlow(interactive ? { url, interactive: true }
+    : { url, interactive: false, abortOnLoadForNonInteractive: false, timeoutMsForNonInteractive: 10000 });
   const u = new URL(result);
   if (u.searchParams.get("state") !== state) throw new Error("Kite login state mismatch.");
   const rt = u.searchParams.get("request_token");
@@ -157,12 +179,14 @@ async function kiteLogin() {
   const j = await r.json().catch(() => ({}));
   if (j.status !== "success" || !j.data?.access_token) throw new Error("Kite login failed: " + (j.message || `HTTP ${r.status}`));
   await set({ kiteToken: j.data.access_token, kiteDate: istParts().date });
+  await chrome.storage.local.remove("kiteOutDate");
 }
 const kiteForget = () => chrome.storage.local.remove(["kiteToken", "kiteDate", "kiteLots"]);
 async function kiteLogout() {
   const { kiteKey } = await settings();
   const { kiteToken } = await get("kiteToken");
   await kiteForget();
+  await set({ kiteOutDate: istParts().date }); // no silent login again today after you log out
   if (kiteKey && kiteToken) { // end the session at Kite too; Kite's own website login is not touched
     const q = new URLSearchParams({ api_key: kiteKey, access_token: kiteToken });
     await fetch(`${KITE}/session/token?${q}`, { method: "DELETE", headers: { "X-Kite-Version": "3" } }).catch(() => {});
@@ -247,7 +271,7 @@ async function fetchChain() {
   const range = Math.min(Math.max(+s.strikeCount || 10, 1), 50); // panel: ATM ± range
   const q = new URLSearchParams({
     symbol,
-    strikecount: String(Math.max(range, TREND_STRIKES)), // one call covers the panel and Trending OI (ATM ± 7)
+    strikecount: String(Math.max(range, TREND_STRIKES, PAIN_STRIKES)), // one call covers the panel, Trending OI and max pain
     timestamp: s.expiryTs || "",
     greeks: "1", // delta comes with the same call
   });
@@ -279,6 +303,13 @@ async function fetchChain() {
   if (spot != null) all.forEach((r, i) => { if (Math.abs(r.strike - spot) < Math.abs(all[atm].strike - spot)) atm = i; });
   else atm = Math.floor(all.length / 2);
   const near = (n) => all.slice(Math.max(0, atm - n), atm + n + 1);
+  // Max pain: the strike where option buyers together would lose the most (writers pay the least) if expiry closed there
+  let maxPain = null, least = Infinity;
+  for (const k of all) {
+    let pay = 0;
+    for (const r of all) pay += (r.ce?.oi || 0) * Math.max(0, k.strike - r.strike) + (r.pe?.oi || 0) * Math.max(0, r.strike - k.strike);
+    if (pay < least) { least = pay; maxPain = k.strike; }
+  }
   const panel = new Set(near(range));
   for (const r of all) if (!panel.has(r)) delete rows[r.strike];
   const trendRows = near(TREND_STRIKES);
@@ -323,6 +354,7 @@ async function fetchChain() {
     callOi: d.callOi,
     putOi: d.putOi,
     vix: d.indiavixData?.ltp ?? null,
+    maxPain,
     rows: Object.values(rows).sort((a, b) => b.strike - a.strike),
     historyKey: key,
     at: point.at,
@@ -456,6 +488,8 @@ chrome.runtime.onInstalled.addListener(async (d) => {
   // 2.9: choices no longer offered go back to a valid one
   if (s.underlying && !SYMBOLS[s.underlying]) s.underlying = "NIFTY";
   if (["120", "180", "open"].includes(String(s.deltaMode))) s.deltaMode = "prev";
+  const [ma, mi] = old.split(".").map(Number);
+  if (old && (ma < 3 || (ma === 3 && mi < 10)) && String(s.deltaMode) === "5") s.deltaMode = "3"; // 3.10: default 5 → 3 min
   if (d.reason === "update") s.expiryTs = ""; // nearest
   await set({ ...DEFAULTS, ...s });
   // 3.0: Trend and Depth windows removed, AVG no longer reads Kite orders: drop what they saved
@@ -472,8 +506,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     try {
       await sessionReady;
       // Kite (AVG): its own answers and errors, so the Fyers status in the panel isn't touched
-      if (["kiteLogin", "kiteLogout", "kiteAvg", "kiteLot"].includes(msg.type)) {
+      if (["kiteLogin", "kiteSilent", "kiteLogout", "kiteAvg", "kiteLot"].includes(msg.type)) {
         try {
+          if (msg.type === "kiteSilent") return reply({ ok: await kiteSilentLogin() });
           if (msg.type === "kiteLogin") await kiteLogin();
           else if (msg.type === "kiteLogout") await kiteLogout();
           else if (msg.type === "kiteLot") return reply({ ok: true, lot: await kiteLot(msg.value || {}) });

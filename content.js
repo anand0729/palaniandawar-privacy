@@ -46,7 +46,7 @@
   const root = host.attachShadow({ mode: "open" });
 
   const WINDOWS = [
-    ["5", "Last 5 mins"], ["10", "Last 10 mins"], ["15", "Last 15 mins"], ["30", "Last 30 mins"],
+    ["3", "Last 3 mins"], ["5", "Last 5 mins"], ["10", "Last 10 mins"], ["15", "Last 15 mins"], ["30", "Last 30 mins"],
     ["60", "Last 1 hr"], ["prev", "Full day"],
   ];
 
@@ -118,7 +118,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lem,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -145,7 +145,7 @@
     .vlabels{display:flex;gap:4px;padding:2px 10px 3px}
     .vlabels span{flex:1;min-width:14px;text-align:center;font-size:10px;color:#bbb;writing-mode:vertical-rl;transform:rotate(180deg);height:32px}
     .vlabels span.atm{color:#ffd54f;font-weight:600}
-    .vlabels span.lsup{color:#46c768;font-weight:700}.vlabels span.lres{color:#e5534b;font-weight:700}
+    .vlabels span.lsup{color:#46c768;font-weight:700}.vlabels span.lmp{color:#b58cff;font-weight:700}.mp{color:#b58cff;font-weight:700}.vlabels span.lres{color:#e5534b;font-weight:700}
     .vspot{position:absolute;top:0;bottom:0;border-left:1px dashed #4fc3f7;pointer-events:none}
     .vspot i{position:absolute;top:0;left:3px;color:#4fc3f7;font-size:10px;font-style:normal;white-space:nowrap}
 
@@ -241,7 +241,6 @@
           <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
-          <button id="lem" class="tab" title="Sound alert when a candle's body crosses EMA 9 in the direction the OI bias agrees with on the selected Kite chart (read from the chart, no extra API call)">EMA 9</button>
         </div>
       </div>
       <div class="acts">
@@ -337,7 +336,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "5", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, oiTitle = "OI";
@@ -378,7 +377,6 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
-    $("lem").classList.toggle("on", ui.emaAlert);
     syncEma();
     syncOverlay();
     setTitle();
@@ -427,7 +425,7 @@
   }
   $("inf").onclick = () => toggleInfo($("wIN").hidden);
   $("infX").onclick = () => toggleInfo(false);
-  $("tAV").onclick = () => toggleWin("AV");
+  $("tAV").onclick = () => { toggleWin("AV"); if (ui.avgOpen) kiteSilent(); };
   $("tTO").onclick = () => toggleWin("TO");
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
@@ -435,7 +433,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -445,6 +443,7 @@
     ui.line15 = v.line15 ?? (v.chartLines !== false);
     ui.chartVol = !!v.chartVol; // off unless switched on
     ui.emaAlert = v.emaAlert !== false; // on unless switched off
+    ui.srAlert = v.srAlert !== false;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
@@ -549,7 +548,6 @@
     onShown("oi");
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
-  $("lem").onclick = () => { ui.emaAlert = !ui.emaAlert; chrome.storage.local.set({ emaAlert: ui.emaAlert }); applyLook(); };
   $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
@@ -628,7 +626,7 @@
       const bar = (cls, oi, d) =>
         `<div class="vb ${cls}" style="height:${(oi / max) * 92}%">${changeMarks(oi, d)}</div>`;
       cols += `<div class="col" data-k="${r.strike}">${bar("pe", r.pe?.oi || 0, dp)}${bar("ce", r.ce?.oi || 0, dc)}</div>`;
-      const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : atm ? "atm" : "";
+      const lc = sr.S === r.strike ? "lsup" : sr.R === r.strike ? "lres" : sr.MP === r.strike ? "lmp" : atm ? "atm" : "";
       labels += `<span class="${lc}" data-k="${r.strike}">${r.strike}</span>`; // S/R named in the line above; here only coloured
     }
     let spotHtml = "";
@@ -838,7 +836,9 @@
     $("iNow").innerHTML = `<tr><td colspan="4">Waiting for the next update…</td></tr>`;
     oiBias = null;
     let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
-               ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})&ensp;${scalpHtml(snap)}</div>`;
+               ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})` +
+               (snap.maxPain != null ? ` · <span class="mp" data-tip="Max pain: where option buyers together would lose the most if expiry closed there (ATM ± 20 strikes). A hint, not a rule.">MP</span> <b>${snap.maxPain}</b>` : "") +
+               `&ensp;${scalpHtml(snap)}</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
     let bp = null, bc = null, sumP = 0, sumC = 0, tot = 0;
     for (const r of all) {
@@ -906,7 +906,7 @@
     const step = all.length > 1 ? Math.abs(all[0].strike - all[1].strike) : 50;
     // Support / resistance = strikes with the highest Put / Call OI in the fetched range
     const { sup, res } = topOi(snap);
-    const sr = { S: sup?.strike, R: res?.strike };
+    const sr = { S: sup?.strike, R: res?.strike, MP: snap.maxPain };
     $("sum").innerHTML = summaryHtml(snap, src, sup, res);
 
     // ±3 mode: only the 3 strikes above and below ATM
@@ -951,6 +951,7 @@
     .ln{position:absolute;height:0;border-top:1px dashed #e0a82e}.ln.or{border-top-color:#4fa3ff}
     .ln b{position:absolute;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
+    .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{left:250px;background:#7c4dcc}
   </style><div id="ov"></div>`;
   const ovEl = ovRoot.getElementById("ov");
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
@@ -1123,6 +1124,8 @@
       if (y < top || y > top + height) continue; // outside the visible price range
       html += `<div class="ln ${cls}" style="left:${left}px;top:${y.toFixed(1)}px;width:${width}px"><b>${name} ${price}</b></div>`;
     }
+    const mp = ui.chartOi ? lastSnap.maxPain : null, ymp = mp != null ? yOf(mp) : NaN;
+    if (ymp >= top && ymp <= top + height) html += `<div class="ln mp" style="left:${left}px;top:${ymp.toFixed(1)}px;width:${width}px"><b>Max pain ${mp}</b></div>`;
     for (const r of ui.chartOi ? rows : []) {
       const y = yOf(r.strike);
       if (y - bh < top || y + bh > top + height) continue; // outside the visible price range
@@ -1333,10 +1336,18 @@
   });
 
   const OPEN_STATUSES = ["OPEN", "TRIGGER PENDING", "AMO REQ RECEIVED", "OPEN PENDING", "VALIDATION PENDING", "PUT ORDER REQ RECEIVED", "MODIFY PENDING"];
-  let avgReady = false, syncing = false; // avgReady: saved rows loaded; until then nothing is reset or saved
+  let avgReady = false, syncing = false, silentTried = false;
+  // Only when you click AVG to open it (not on page load): once per page, log in to Kite Connect by itself if Kite
+  // allows it without asking
+  function kiteSilent() {
+    if (kiteOn || silentTried || !avgReady) return;
+    silentTried = true;
+    $("aSt").textContent = "Kite: trying to log in by itself…";
+    send("kiteSilent").then(() => { if (!kiteOn && /by itself/.test($("aSt").textContent)) $("aSt").textContent = ""; });
+  } // avgReady: saved rows loaded; until then nothing is reset or saved
   function noKite() { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; apiLtp = NaN; }
   async function avgSync() {
-    if (!avgVisible() || !avgReady) return;
+    if (!avgVisible() || !avgReady || document.hidden) return; // Kite is asked only while the AVG window is open
     kiteButton();
     const active = currentInstrument();
     // Follow the active chart, except index charts (no positions possible) and when pinned
@@ -1435,7 +1446,7 @@
   setInterval(() => { if (avgVisible() && !document.hidden && kiteOn) avgSync(); }, 5000);
 
   // =====================================================================
-  // Alerts (always on while logged in and the Kite tab is visible): sound + message
+  // Alerts (each has a switch in Settings; while logged in and the Kite tab is visible): sound + message
   //   price reaches support / resistance (highest Put / Call OI strike)
   // =====================================================================
   // Chrome allows sound only after a click or key press on the page: get ready on the first one
@@ -1483,7 +1494,7 @@
   }
   let touch = {}; // "index|strike" → { armed, side }
   function priceAlert() {
-    if (!alertsLive() || !lastSnap || !sessionOpen()) return;
+    if (!ui.srAlert || !alertsLive() || !lastSnap || !sessionOpen()) return;
     const p = indexPrice();
     if (!(p > 0)) return;
     const { sup, res } = topOi(lastSnap), next = {};
@@ -1732,6 +1743,7 @@
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
     if (ch.emaAlert) { ui.emaAlert = ch.emaAlert.newValue !== false; applyLook(); }
+    if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;

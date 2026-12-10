@@ -1,9 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, alertSound: "beep", alertSecs: 5, // need Save
-  enabled: true, opacity: 96, deltaMode: "5", // apply at once
+  enabled: true, opacity: 96, deltaMode: "3", emaAlert: true, srAlert: true, // apply at once
 };
-const LIVE = ["enabled", "opacity", "deltaMode"];
+const LIVE = ["enabled", "opacity", "deltaMode", "emaAlert", "srAlert"];
 const SAVED = Object.keys(DEF).filter((k) => !LIVE.includes(k));
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));

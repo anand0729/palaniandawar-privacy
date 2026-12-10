@@ -171,10 +171,18 @@
     <div class="f side">
       <div><label for="deltaMode">OI change window</label><p class="hint">Striped or dashed part of the bars. Applies at once; also in the panel.</p></div>
       <select id="deltaMode">
-        <option value="5">Last 5 mins</option><option value="10">Last 10 mins</option><option value="15">Last 15 mins</option>
+        <option value="3">Last 3 mins</option><option value="5">Last 5 mins</option><option value="10">Last 10 mins</option><option value="15">Last 15 mins</option>
         <option value="30">Last 30 mins</option><option value="60">Last 1 hr</option>
         <option value="prev">Full day</option>
       </select>
+    </div>
+    <div class="f side keep">
+      <div><label for="srAlert">Support / resistance alert</label><p class="hint">Sound + message when the index price reaches the highest Put OI strike (support) or the highest Call OI strike (resistance). Market hours, while logged in. Applies at once, without Save.</p></div>
+      <input id="srAlert" type="checkbox" role="switch" class="sw">
+    </div>
+    <div class="f side keep">
+      <div><label for="emaAlert">EMA 9 cross alert</label><p class="hint">Sound + message when a closed candle's body crosses EMA 9 and the OI bias agrees (index chart: up cross needs bullish, down cross bearish; PE chart the other way). Minute charts, market hours, while logged in. Applies at once, without Save.</p></div>
+      <input id="emaAlert" type="checkbox" role="switch" class="sw">
     </div>
     <div class="f side">
       <div><label for="alertSound">Alert sound</label><p class="hint">▶ plays the up sound, then the down sound. Press Save to keep it.</p></div>
