@@ -128,7 +128,8 @@ The extension uses the accessed information only to:
 -   Each alert message also says, in one short line, why it rang (for
     example, the strike with the highest Put or Call Open Interest, or the
     candle's open and close against EMA 9)
--   Offer a paper trade box on Kite chart pages: the user types a number of
+-   Offer a paper trade box on Kite chart pages, shown only when the user
+    switches it on in the extension's toolbar menu: the user types a number of
     lots and clicks Buy or Exit. This is practice only: no order is placed
     with Kite, Fyers or anyone else. The price is read from the Kite tab's
     title, and the result (quantity, average price, profit or loss) is
@@ -156,7 +157,7 @@ the price lines, the day's futures contract name and identification
 number used for the volume bars, whether the Volume and EMA 9 buttons are on, the
 times of the latest alerts, the day's paper trades (instrument name,
 quantity, average price and booked profit or loss) and the paper trade box's
-position, calculator inputs (including which open orders the user chose to count in
+position and whether it is switched on, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
