@@ -112,6 +112,11 @@ The extension uses the accessed information only to:
     from their buy-sell gap, volume and delta
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
+-   Play a sound and show a message when the index price goes above the
+    first 15 minutes' high (or below its low) and the Open Interest bias
+    agrees, once per side a day (15-min breakout alert, a switch in the
+    settings page). It uses the same first-15-minutes high/low, fetched
+    from Fyers even when the line is not drawn
 -   Draw the index's futures volume along the bottom of the Kite index
     chart, one bar under each candle, updated live during market hours,
     when the Volume button is switched on (it is off unless the user
@@ -162,7 +167,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button, the support / resistance alert and the EMA 9 cross alert are on, the
+number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and EMA 9 cross alerts are on, which 15-min breakout alerts already rang today, the
 times of the latest alerts, the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -180,7 +185,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the alert sound, the panel
-opacity, the OI change window and the support / resistance and EMA 9 cross alert switches), the salted password hash, and the
+opacity, the OI change window and the support / resistance, 15-min breakout and EMA 9 cross alert switches), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
