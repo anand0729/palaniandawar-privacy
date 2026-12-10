@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 10, 2026
+**Last updated:** December 11, 2026
 
 ## 1. About this extension
 
@@ -31,7 +31,7 @@ From the open Zerodha Kite page, read inside the browser only:
 -   When the Volume button is on, the chart's timeframe, its visible time
     range and the on-screen position of each visible candle, read only to
     draw one volume bar under each candle
--   When the EMA 9 button is on, the selected chart's name, timeframe and
+-   When the EMA 9 cross alert is on (a switch in the settings page), the selected chart's name, timeframe and
     recent candles (time, open, high, low, close), read from the chart
     already shown on the page, only to work out the 9-candle average
     (EMA 9) for the cross alert. No extra request is made to Zerodha or
@@ -100,6 +100,9 @@ The extension uses the accessed information only to:
     minutes
 -   Show how the total Call and Put Open Interest near the index price
     changed through the day (Trending OI), from the same option chain data
+-   Work out the max pain strike (where option buyers together would
+    lose the most if expiry closed there) from the same option chain data,
+    and show it in the panel and on the Kite index chart
 -   Calculate share quantities and average purchase prices from the
     user's Kite position and open orders and the numbers the user types
 -   Open the chart of an option in the selected Kite chart, and add it
@@ -124,7 +127,7 @@ The extension uses the accessed information only to:
     other) in the same direction as the Open Interest bias already shown
     in the panel, in market hours on a visible Kite tab while the user is logged
     in to Fyers in the extension. It is on unless the user switches the
-    EMA 9 button off. The candles are not stored or sent anywhere
+    EMA 9 cross alert off in the settings page. The candles are not stored or sent anywhere
 -   Each alert message also says, in one short line, why it rang (for
     example, the strike with the highest Put or Call Open Interest, or the
     candle's open and close against EMA 9)
@@ -159,7 +162,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume and EMA 9 buttons are on, the
+number used for the volume bars, whether the Volume button, the support / resistance alert and the EMA 9 cross alert are on, the
 times of the latest alerts, the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -177,7 +180,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the alert sound, the panel
-opacity and the OI change window), the salted password hash, and the
+opacity, the OI change window and the support / resistance and EMA 9 cross alert switches), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
@@ -229,8 +232,13 @@ sold or shared with anyone.
 The extension does not use the Zerodha Kite website's login session.
 For the averaging calculator, the user logs in to their own Kite Connect
 app on the official Kite login page, opened through Chrome's built-in
-sign-in window. The extension never sees the user's Kite password. The
-returned access token is stored only in the browser, is removed at
+sign-in window. When the user clicks AVG to open the averaging window,
+the extension first tries this same official login once in a hidden
+window; it only works if
+Kite lets it through without asking (for example, when the user is
+already logged in on the Kite website), and it is not tried again that
+day after the user clicks Kite logout. The extension never sees the
+user's Kite password. The returned access token is stored only in the browser, is removed at
 midnight India time, and can be removed earlier with the Kite logout
 button.
 
