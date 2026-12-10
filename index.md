@@ -133,7 +133,12 @@ The extension uses the accessed information only to:
     lots and clicks Buy or Exit. This is practice only: no order is placed
     with Kite, Fyers or anyone else. The price is read from the Kite tab's
     title, and the result (quantity, average price, profit or loss) is
-    worked out in the browser
+    worked out in the browser. At each Buy and Exit click it also notes the
+    time and the index level shown on the Kite page, for a trade report
+    page inside the extension. The report can be saved as a PDF file, which
+    is made in the browser and goes only to the user's own downloads.
+    Deleting the report needs the user's settings password, which is checked
+    against the stored salted hash and never stored itself
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -156,7 +161,9 @@ window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars, whether the Volume and EMA 9 buttons are on, the
 times of the latest alerts, the day's paper trades (instrument name,
-quantity, average price and booked profit or loss) and the paper trade box's
+quantity, average price and booked profit or loss), the paper trade log
+(instrument, lots, quantity, entry and exit times, index levels and prices, and
+profit or loss, kept until the user deletes it) and the paper trade box's
 position and whether it is switched on, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
