@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 9, 2026
+**Last updated:** December 10, 2026
 
 ## 1. About this extension
 
@@ -125,6 +125,14 @@ The extension uses the accessed information only to:
     in the panel, in market hours on a visible Kite tab while the user is logged
     in to Fyers in the extension. It is on unless the user switches the
     EMA 9 button off. The candles are not stored or sent anywhere
+-   Each alert message also says, in one short line, why it rang (for
+    example, the strike with the highest Put or Call Open Interest, or the
+    candle's open and close against EMA 9)
+-   Offer a paper trade box on Kite chart pages: the user types a number of
+    lots and clicks Buy or Exit. This is practice only: no order is placed
+    with Kite, Fyers or anyone else. The price is read from the Kite tab's
+    title, and the result (quantity, average price, profit or loss) is
+    worked out in the browser
 -   Display those results in its panel on the Kite website
 
 The extension also allows the user to enter quantities and prices
@@ -146,7 +154,9 @@ day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars, whether the Volume and EMA 9 buttons are on, the
-times of the latest alerts, calculator inputs (including which open orders the user chose to count in
+times of the latest alerts, the day's paper trades (instrument name,
+quantity, average price and booked profit or loss) and the paper trade box's
+position, calculator inputs (including which open orders the user chose to count in
 the average), and panel and window positions and sizes are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
