@@ -433,7 +433,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "orbAlert", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -444,6 +444,8 @@
     ui.chartVol = !!v.chartVol; // off unless switched on
     ui.emaAlert = v.emaAlert !== false; // on unless switched off
     ui.srAlert = v.srAlert !== false;
+    ui.orbAlert = v.orbAlert !== false;
+    if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
@@ -1516,6 +1518,30 @@
     }
     touch = next;
   }
+  // 15-min breakout: index price goes above the first 15 minutes' high with OI ▲ bullish (look for CE), or below its
+  // low with OI ▼ bearish (look for PE). Once per side per day. Uses the 15 Min levels (fetched even with that line off).
+  let orbDone = {}, orbAskAt = 0; // orbDone = { date, keys }: which sides already rang today
+  function orbAlert() {
+    if (!ui.orbAlert || !alertsLive() || !lastSnap || !sessionOpen()) return;
+    const u = lastSnap.underlying, today = istDate();
+    if (!levels || levels.underlying !== u || levels.date !== today || levels.orh == null || levels.orl == null) {
+      if (Date.now() - orbAskAt > 60000) { orbAskAt = Date.now(); send("levels"); } // background asks Fyers at most once a minute
+      return;
+    }
+    const p = indexPrice();
+    if (!(p > 0) || !oiBias || oiBias.u !== u || Date.now() - oiBias.at > 6 * 60000) return;
+    const up = p > levels.orh, dn = p < levels.orl;
+    if ((!up && !dn) || oiBias.dir !== (up ? 1 : -1)) return; // inside the range, or OI doesn't agree
+    const key = `orb|${u}|${up ? "up" : "dn"}`;
+    const keys = orbDone.date === today ? { ...orbDone.keys } : {}; // a new day starts empty, even on a page left open
+    if (keys[key]) return;
+    keys[key] = true;
+    orbDone = { date: today, keys };
+    chrome.storage.local.set({ orbFired: orbDone });
+    const lv = up ? levels.orh : levels.orl;
+    fire(`${key}|${today}`, `${up ? "▲" : "▼"} ${u} ${p.toFixed(2)} broke the 15-min ${up ? "high" : "low"} ${lv} · look for ${up ? "CE" : "PE"}`, up,
+      `Why: price went ${up ? "above" : "below"} the first 15 minutes' ${up ? "high" : "low"} (${lv}) and OI ${up ? "▲ bullish" : "▼ bearish"} agrees`);
+  }
   // EMA 9 cross: the bridge sends the selected chart's candles each time one closes (read from the chart: no API call).
   // Cross = the closed candle's body cuts EMA 9: it opens on one side and closes on the other (any size).
   // A wick through the line, or a candle that only touches it, doesn't count.
@@ -1744,6 +1770,8 @@
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
     if (ch.emaAlert) { ui.emaAlert = ch.emaAlert.newValue !== false; applyLook(); }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
+    if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
+    if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;
@@ -1765,6 +1793,7 @@
   setInterval(() => {
     paintClock();
     priceAlert();
+    orbAlert();
     if (Date.now() >= nextAt) {
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {

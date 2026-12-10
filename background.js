@@ -105,8 +105,7 @@ async function login() {
     `${API}/api/v3/generate-authcode?client_id=${encodeURIComponent(s.appId)}` +
     `&redirect_uri=${encodeURIComponent(redirect)}&response_type=code&state=${state}`;
 
-  const result = await chrome.identity.launchWebAuthFlow(interactive ? { url, interactive: true }
-    : { url, interactive: false, abortOnLoadForNonInteractive: false, timeoutMsForNonInteractive: 10000 });
+  const result = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
   const u = new URL(result);
   if (u.searchParams.get("state") !== state) throw new Error("Login state mismatch.");
   const code = u.searchParams.get("auth_code");
