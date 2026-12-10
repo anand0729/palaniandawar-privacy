@@ -1546,10 +1546,11 @@
   // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy.
   // Buy takes the selected chart's last price from Kite's tab title; more buys average. Exit books the P&L.
   // Kept per instrument for the day in chrome.storage.local ("paperTrades"); other Kite tabs follow.
+  // Shown only when "Paper trade" is switched on in the toolbar popup (storage "paperOn", off by default).
   // Lot size: Kite's instrument list for F&O (after Kite login), else NIFTY 65 / BANKNIFTY 30 / SENSEX 20, shares 1.
   // =====================================================================
   const PAPER_LOT = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 };
-  let paper = {}, paperLot = { token: null, n: 0 };
+  let paper = {}, paperLot = { token: null, n: 0 }, paperOn = false; // on / off from the toolbar popup
   const normSym = (s) => String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "");
   function paperPrice(ins) { // only when the tab title is about this chart (split layouts: the selected one)
     const t = titleLtp();
@@ -1568,7 +1569,7 @@
   const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
   function paperPaint() {
     const ins = currentInstrument(), box = $("pp");
-    box.hidden = !ins || gone;
+    box.hidden = !paperOn || !ins || gone;
     if (box.hidden) return;
     const lotN = paperLotSize(ins), p = paperPrice(ins), t = paper[ins.token];
     const today = t && t.date === istDate() ? t : null;
@@ -1626,14 +1627,16 @@
       w.style.bottom = "auto";
     }, () => chrome.storage.local.set({ paperPos: { top: w.style.top, left: w.style.left } }));
   });
-  chrome.storage.local.get(["paperTrades", "paperPos"]).then((v) => {
+  chrome.storage.local.get(["paperTrades", "paperPos", "paperOn"]).then((v) => {
     paper = v.paperTrades || {};
+    paperOn = v.paperOn === true;
     if (v.paperPos?.top) Object.assign($("pp").style, { top: v.paperPos.top, left: v.paperPos.left, bottom: "auto" });
     paperPaint();
   });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
     if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperPaint(); }
+    if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); }
     if (ch.kiteDate) paperLot.token = null; // Kite login: ask Kite for the real lot size again
   });
   addEventListener("resize", () => { // a moved box stays on screen when the window gets smaller
@@ -1643,7 +1646,7 @@
       w.style.top = Math.max(0, Math.min(innerHeight - 30, parseFloat(w.style.top) || 0)) + "px";
     }
   });
-  setInterval(() => { if (!document.hidden) paperPaint(); }, 1000);
+  setInterval(() => { if (!document.hidden && paperOn) paperPaint(); }, 1000);
 
   // =====================================================================
   // storage + timers

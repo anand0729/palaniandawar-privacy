@@ -9,10 +9,18 @@
   button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
   button:hover{background:var(--hover)}
   button:focus-visible{outline:2px solid #387ed1;outline-offset:2px}
+  .tg{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;color:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;user-select:none}
+  .tg:hover{background:var(--hover)}
+  .tg input{position:absolute;opacity:0;width:0;height:0}
+  .sw{position:relative;flex:0 0 auto;width:32px;height:18px;border-radius:9px;background:#8a8f99;transition:background .15s}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+  .tg input:checked+.sw{background:#387ed1}.tg input:checked+.sw::after{left:16px}
+  .tg input:focus-visible+.sw{outline:2px solid #387ed1;outline-offset:2px}
 </style>
 </head>
 <body>
   <button id="settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Settings</button>
+  <label class="tg" title="Show the paper trade box (Lots + Buy / Exit, practice only) on Kite charts">Paper trade<input type="checkbox" id="paper"><span class="sw"></span></label>
   <script src="popup.js"></script>
 </body>
 </html>
