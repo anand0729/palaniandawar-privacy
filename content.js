@@ -225,6 +225,7 @@
     #ppLot:focus{border-color:#387ed1}
     #ppBuy{height:24px;padding:0 12px;font-weight:700;background:#387ed1;border-color:#387ed1;color:#fff}#ppBuy:hover{background:#4a8fe0}
     #ppExit{height:24px;padding:0 8px}
+    .ppls{font-size:10px;color:#888;min-width:22px;white-space:nowrap}
     .ppres{font-size:11px;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
     .ppres b{font-size:12px}.ppres .g{color:#46c768}.ppres .r{color:#e5534b}
   </style>
@@ -318,7 +319,7 @@
   <div id="toasts"></div>
   <div class="pp" id="pp" hidden>
     <div class="pprow"><span class="ppg" id="ppDrag" title="Paper trade: practice only, no real order is placed. Drag to move.">⋮⋮</span>
-      <input id="ppLot" inputmode="numeric" value="1" title="Lots" aria-label="Lots">
+      <input id="ppLot" inputmode="numeric" value="1" title="Lots (whole lots)" aria-label="Lots"><span class="ppls" id="ppLs"></span>
       <button id="ppBuy" title="Paper buy at the chart's last price (no real order)">Buy</button>
       <button id="ppExit" title="Exit the paper position at the chart's last price" disabled>Exit</button></div>
     <div class="ppres" id="ppRes"></div>
@@ -1543,142 +1544,182 @@
       `Why: ${res} min candle opened ${o.toFixed(2)} and closed ${c.toFixed(2)}, ${up ? "above" : "below"} EMA 9 ${eNow.toFixed(2)} · ${oi.note || "no OI check for this chart"}`);
   }
   // =====================================================================
-  // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy.
-  // Buy takes the selected chart's last price from Kite's tab title; more buys average. Exit books the P&L.
-  // Kept per instrument for the day in chrome.storage.local ("paperTrades"); other Kite tabs follow.
+  // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy / Exit.
   // Shown only when "Paper trade" is switched on in the toolbar popup (storage "paperOn", off by default).
-  // Lot size: Kite's instrument list for F&O (after Kite login), else NIFTY 65 / BANKNIFTY 30 / SENSEX 20, shares 1.
+  // Buy takes the selected chart's last price from Kite's tab title; more buys average. Exit books the P&L.
+  // Storage (chrome.storage.local): "paperTrades" = today's position per instrument; "paperLog:YYYY-MM-DD" = that day's
+  // trade log for the Report page, listed in "paperDays". Every write goes through paperWrite (one lock for all Kite tabs).
+  // Lot size: Kite's instrument list (after Kite login, asked on the first Buy of an instrument, not while just viewing);
+  // without it only NIFTY / BANKNIFTY / SENSEX options and futures use 65 / 30 / 20. Index charts: same; shares: 1.
+  // Nothing runs while the box is off; while on, the 1 s repaint touches the page only when the text changes.
   // =====================================================================
   const PAPER_LOT = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 };
-  let paper = {}, paperLot = { token: null, n: 0 }, paperOn = false; // on / off from the toolbar popup
+  const INDEX_LOT = { NIFTY50: 65, NIFTYBANK: 30, SENSEX: 20 };
+  const IDX_FNO = /^(BANKNIFTY|NIFTY|SENSEX)2\d(?:[1-9OND]\d{2}|[A-Z]{3})(?:\d+(?:CE|PE)|FUT)$/; // not NIFTYNXT50, SENSEX50, …
+  const MAX_LOTS = 1000;
+  let paper = {}, paperOn = false, paperBusy = false, paperHtml = null;
+  const lotCache = {}; // token → lot size from Kite, for this page's life
   const normSym = (s) => String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "");
+  const istDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
   function paperPrice(ins) { // only when the tab title is about this chart (split layouts: the selected one)
     const t = titleLtp();
     return t.symbol && isFinite(t.ltp) && normSym(t.symbol) === normSym(ins.sym) ? t.ltp : NaN;
   }
-  function paperLotSize(ins) {
-    if (paperLot.token !== ins.token) {
-      const f = /^(NFO|BFO|MCX|CDS|BCD)/.test(ins.exch), u = pathUnderlying();
-      paperLot = { token: ins.token, n: f || ins.exch === "INDICES" ? PAPER_LOT[u] || 1 : 1 };
-      if (f) send("kiteLot", { token: ins.token, exch: ins.exch }).then((r) => {
-        if (paperLot.token === ins.token && r?.ok && r.lot > 0) { paperLot.n = r.lot; paperPaint(); }
-      });
-    }
-    return paperLot.n;
+  // Lot size without asking anyone: a number, 0 = must ask Kite, -1 = not offered here
+  function lotKnown(ins) {
+    if (lotCache[ins.token]) return lotCache[ins.token];
+    if (ins.exch === "INDICES") return INDEX_LOT[normSym(ins.sym)] || 1;
+    if (/^(MCX|CDS|BCD)/.test(ins.exch)) return -1; // commodity / currency lots have multipliers: not offered
+    if (!/^(NFO|BFO)/.test(ins.exch)) return 1; // shares
+    return 0;
   }
-  const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
-  // Index spot at the moment of a click (read only then, so no load while scalping):
-  // Kite's own index prices at the top of the page, else the index chart's price, else the last OI refresh.
+  async function paperLotFor(ins) {
+    const k = lotKnown(ins);
+    if (k) return k;
+    const r = await Promise.race([send("kiteLot", { token: ins.token, exch: ins.exch }), new Promise((ok) => setTimeout(ok, 15000))]);
+    if (r?.ok && r.lot > 0) return (lotCache[ins.token] = r.lot);
+    const m = IDX_FNO.exec(normSym(ins.sym));
+    return m ? (lotCache[ins.token] = PAPER_LOT[m[1]]) : 0; // kept until the next Kite login, so later Buys don't ask again
+  }
+  // Index spot at the moment of a click (read only then): Kite's index prices at the top of the page,
+  // else the index chart's own price, else the last OI refresh (up to one refresh old).
   const SPOT_NAME = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
-  function spotNow(u) {
-    const name = SPOT_NAME[u];
-    if (!name) return NaN;
+  function spotNow(ins, price) {
+    if (ins.exch === "INDICES") return price;
+    const u = IDX_FNO.exec(normSym(ins.sym))?.[1], name = SPOT_NAME[u]; // NIFTY / BANKNIFTY / SENSEX options and futures only
+    if (!name) return null;
     const hd = document.querySelector(".header, header");
     const m = (hd?.innerText || hd?.textContent || "").match(new RegExp(name.replace(" ", "\\s+") + "\\s+([\\d,]+\\.\\d+)"));
     if (m) return anum(m[1]);
-    const t = titleLtp();
-    if (t.symbol && normSym(t.symbol) === normSym(name) && isFinite(t.ltp)) return t.ltp;
-    return lastSnap && lastSnap.underlying === u && Date.now() - lastSnap.at < 6 * 60000 ? lastSnap.spot : NaN;
+    return lastSnap && lastSnap.underlying === u && Date.now() - lastSnap.at < 6 * 60000 ? lastSnap.spot : null;
   }
-  // Trade log for the Report page (toolbar menu → Report): one row per Buy; Exit fills the exit side of every open row
-  // of that instrument. Kept in chrome.storage.local "paperLog" (newest 2000 rows) until cleared on the Report page.
-  async function paperLogAdd(fn) {
-    await navigator.locks.request("palani-paper-log", async () => {
-      const { paperLog = [] } = await chrome.storage.local.get("paperLog");
-      fn(paperLog);
-      await chrome.storage.local.set({ paperLog: paperLog.slice(-2000) });
-    }).catch(() => {});
+  // One read-change-write of today's position and log, locked across Kite tabs. fn returns false = nothing to save.
+  // "paperClearedAt" (set by Report → Clear): anything from before it is dropped, so a click racing a Clear can't bring it back.
+  async function paperWrite(fn) {
+    let out;
+    await navigator.locks.request("palani-paper", async () => {
+      const day = istDate(), key = "paperLog:" + day;
+      const v = await chrome.storage.local.get(["paperTrades", "paperDays", "paperClearedAt", key]);
+      const cut = v.paperClearedAt || 0;
+      const trades = Object.fromEntries(Object.entries(v.paperTrades || {}).filter(([, t]) => t.date === day && (!cut || (t.at || 0) > cut)));
+      for (const [tok, t] of Object.entries(trades)) t.lots ??= +(t.qty / (lotCache[tok] || 1)).toFixed(2); // saved by 3.9.0
+      const log = (v[key] || []).filter((r) => r.inAt > cut);
+      out = fn(trades, log, day);
+      if (out === false) return;
+      const days = v.paperDays || [];
+      await chrome.storage.local.set({ paperTrades: trades, [key]: log.slice(-1000), paperDays: days.includes(day) ? days : [...days, day] });
+      paper = trades; paperHtml = null;
+    });
+    return out;
   }
-  let paperHtml = null;
   function paperPaint() {
     const ins = currentInstrument(), box = $("pp");
     box.hidden = !paperOn || !ins || gone;
     if (box.hidden) return;
-    const lotN = paperLotSize(ins), p = paperPrice(ins), t = paper[ins.token];
+    const p = paperPrice(ins), t = paper[ins.token], lk = lotKnown(ins);
     const today = t && t.date === istDate() ? t : null;
-    $("ppLot").title = `Lots (1 lot = ${lotN} qty)`;
-    $("ppBuy").title = `Paper buy ${ins.sym} at ${isFinite(p) ? p.toFixed(2) : "the last price"} (no real order)`;
-    $("ppExit").disabled = !today?.qty;
+    const ls = lk > 0 ? `×${lk}` : lk < 0 ? "n/a" : "×?";
+    if ($("ppLs").textContent !== ls) {
+      $("ppLs").textContent = ls;
+      $("ppLs").title = lk > 0 ? `1 lot = ${lk} qty` : lk < 0 ? "Paper trade is not offered for commodity / currency" : "Lot size is asked from Kite on the first Buy (needs Kite login in Settings for stock options)";
+    }
+    $("ppBuy").disabled = paperBusy || lk < 0;
+    $("ppExit").disabled = paperBusy || !today?.qty;
     let h = "";
     if (today?.qty) {
-      const pl = isFinite(p) ? (p - today.avg) * today.qty : NaN, cls = pl >= 0 ? "g" : "r";
-      h = `${+(today.qty / lotN).toFixed(2)} lot · Avg <b>${afmt(today.avg)}</b>` +
-        (isFinite(pl) ? ` · <b class="${cls}">${money(pl)}</b> <span class="${cls}">(${p - today.avg >= 0 ? "+" : "−"}${afmt(Math.abs(p - today.avg))})</span>` : " · price not seen");
+      const d = p - today.avg, pl = d * today.qty, cls = pl >= 0 ? "g" : "r";
+      h = `${today.lots ?? today.qty + " qty"}${today.lots != null ? " lot" : ""} · Avg <b>${afmt(today.avg)}</b>` +
+        (isFinite(pl) ? ` · <b class="${cls}">${money(pl)}</b> <span class="${cls}">(${d >= 0 ? "+" : "−"}${afmt(Math.abs(d))})</span>` : " · price not seen");
     }
     if (today?.booked) h += `${h ? "<br>" : ""}Booked today <b class="${today.booked >= 0 ? "g" : "r"}">${money(today.booked)}</b>`;
     if (h !== paperHtml) { paperHtml = h; $("ppRes").innerHTML = h; $("ppRes").hidden = !h; } // touch the page only on change
   }
-  function paperSave() {
-    const d = istDate();
-    paper = Object.fromEntries(Object.entries(paper).filter(([, t]) => t.date === d)); // only today's
-    chrome.storage.local.set({ paperTrades: paper });
-    paperPaint();
+  async function paperAct(fn) { // one click at a time; any failure shows a message instead of being lost
+    if (paperBusy || !paperOn) return;
+    paperBusy = true; paperPaint();
+    try { await fn(); } catch (e) { toast("Paper trade: not saved", "dn", String(e?.message || e)); }
+    finally { paperBusy = false; paperPaint(); }
   }
-  $("ppBuy").onclick = () => {
+  $("ppBuy").onclick = () => paperAct(async () => {
     const ins = currentInstrument();
     if (!ins) return;
-    if (!paperOn) return; // only while Paper trade is switched on
-    const p = paperPrice(ins), n = Math.round(anum($("ppLot").value));
-    if (!(n > 0)) { $("ppLot").focus(); return; }
+    const p = paperPrice(ins), spot = spotNow(ins, p), n = anum($("ppLot").value);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LOTS) { toast("Paper buy: check lots", "dn", `Type whole lots, 1 to ${MAX_LOTS}.`); $("ppLot").focus(); return; }
     if (!isFinite(p)) { toast("Paper buy: price not seen", "dn", "Click this chart once so the tab title shows its price, then Buy again."); return; }
-    let t = paper[ins.token];
-    if (!t || t.date !== istDate()) t = { sym: ins.sym, qty: 0, avg: 0, booked: 0, date: istDate() };
-    const lotN = paperLotSize(ins), q = n * lotN, u = pathUnderlying();
-    t.avg = (t.qty * t.avg + q * p) / (t.qty + q);
-    t.qty += q;
-    paper[ins.token] = t;
-    paperSave();
-    const spot = ins.exch === "INDICES" ? p : spotNow(u);
-    paperLogAdd((log) => log.push({ token: ins.token, sym: ins.sym,
-      lots: n, qty: q, inAt: Date.now(), inSpot: isFinite(spot) ? spot : null, inPrice: p }));
-  };
-  $("ppExit").onclick = () => {
-    const ins = currentInstrument(), t = ins && paper[ins.token];
-    if (!t?.qty) return;
-    if (!paperOn) return; // only while Paper trade is switched on
-    const p = paperPrice(ins);
+    const lot = await paperLotFor(ins);
+    if (!(lot > 0)) {
+      toast("Paper buy: lot size not known", "dn", lot < 0 ? "Not offered for commodity / currency." : "Log in to Kite Connect (Settings) so the lot size can be read, then Buy again.");
+      return;
+    }
+    const q = n * lot;
+    await paperWrite((trades, log, day) => {
+      const at = Date.now(); // stamped at saving (the lot lookup may have taken a moment), so a Clear just before can't drop it
+      const t = trades[ins.token] || { sym: ins.sym, qty: 0, lots: 0, avg: 0, booked: 0, date: day };
+      t.avg = (t.qty * t.avg + q * p) / (t.qty + q);
+      t.qty += q; t.lots += n; t.at = at;
+      trades[ins.token] = t;
+      log.push({ token: ins.token, sym: ins.sym, lots: n, qty: q, inAt: at, inSpot: isFinite(spot) ? spot : null, inPrice: p });
+    });
+  });
+  $("ppExit").onclick = () => paperAct(async () => {
+    const ins = currentInstrument();
+    if (!ins) return;
+    const p = paperPrice(ins), spot = spotNow(ins, p), at = Date.now();
     if (!isFinite(p)) { toast("Paper exit: price not seen", "dn", "Click this chart once so the tab title shows its price, then Exit again."); return; }
-    const pl = (p - t.avg) * t.qty;
-    t.booked = (t.booked || 0) + pl;
-    toast(`Paper exit ${t.sym} ${money(pl)}`, pl >= 0 ? "up" : "dn", `Sold ${t.qty} qty at ${p.toFixed(2)}, avg was ${t.avg.toFixed(2)}`);
-    t.qty = 0; t.avg = 0;
-    paperSave();
-    const spot = ins.exch === "INDICES" ? p : spotNow(pathUnderlying()), at = Date.now(), day = istDate();
-    const dayOf = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-    paperLogAdd((log) => log.forEach((r) => { // today's open rows only: the box forgets earlier days' positions too
-      if (r.token === ins.token && r.outAt == null && dayOf(r.inAt) === day) Object.assign(r, { outAt: at, outSpot: isFinite(spot) ? spot : null, outPrice: p, pl: (p - r.inPrice) * r.qty });
-    }));
-  };
+    const done = await paperWrite((trades, log) => {
+      const t = trades[ins.token];
+      if (!t?.qty) return false;
+      const pl = (p - t.avg) * t.qty, res = { sym: t.sym, qty: t.qty, avg: t.avg, pl };
+      t.booked = (t.booked || 0) + pl; t.qty = 0; t.lots = 0; t.avg = 0; t.at = at;
+      log.forEach((r) => { // every open row of this instrument today
+        if (r.token === ins.token && r.outAt == null) Object.assign(r, { outAt: at, outSpot: isFinite(spot) ? spot : null, outPrice: p, pl: (p - r.inPrice) * r.qty });
+      });
+      return res;
+    });
+    if (done) toast(`Paper exit ${done.sym} ${money(done.pl)}`, done.pl >= 0 ? "up" : "dn", `Sold ${done.qty} qty at ${p.toFixed(2)}, avg was ${done.avg.toFixed(2)}`);
+  });
   $("ppLot").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ppBuy").click(); });
+  function paperClamp() { // keep the whole box on screen
+    const w = $("pp");
+    if (w.hidden || !w.style.top || w.style.top === "auto") return;
+    w.style.left = Math.max(0, Math.min(innerWidth - (w.offsetWidth || 170), parseFloat(w.style.left) || 0)) + "px";
+    w.style.top = Math.max(0, Math.min(innerHeight - (w.offsetHeight || 60), parseFloat(w.style.top) || 0)) + "px";
+  }
   $("ppDrag").addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const w = $("pp"), r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     track(e, (ev) => {
-      w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + "px";
-      w.style.top = Math.max(0, Math.min(innerHeight - 30, ev.clientY - dy)) + "px";
-      w.style.bottom = "auto";
-    }, () => chrome.storage.local.set({ paperPos: { top: w.style.top, left: w.style.left } }));
+      Object.assign(w.style, { left: ev.clientX - dx + "px", top: ev.clientY - dy + "px", bottom: "auto" });
+      paperClamp();
+    }, () => chrome.storage.local.set({ paperPos: { top: w.style.top, left: w.style.left } }).catch(() => {}));
   });
+  addEventListener("resize", paperClamp);
+  // 3.9.0 kept one "paperLog" list: move it into the per-day lists once
+  navigator.locks.request("palani-paper", async () => {
+    const { paperLog: old, paperDays = [] } = await chrome.storage.local.get(["paperLog", "paperDays"]);
+    if (!Array.isArray(old)) return;
+    const by = {};
+    old.forEach((r) => (by[istDay(r.inAt)] ||= []).push(r));
+    const keys = Object.keys(by).map((d) => "paperLog:" + d), have = await chrome.storage.local.get(keys);
+    const put = Object.fromEntries(Object.entries(by).map(([d, rows]) => ["paperLog:" + d, [...(have["paperLog:" + d] || []), ...rows]]));
+    await chrome.storage.local.set({ ...put, paperDays: [...new Set([...paperDays, ...Object.keys(by)])].sort() });
+    await chrome.storage.local.remove("paperLog");
+  }).catch(() => {});
   chrome.storage.local.get(["paperTrades", "paperPos", "paperOn"]).then((v) => {
     paper = v.paperTrades || {};
     paperOn = v.paperOn === true;
     if (v.paperPos?.top) Object.assign($("pp").style, { top: v.paperPos.top, left: v.paperPos.left, bottom: "auto" });
     paperPaint();
+    paperClamp();
   });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
     if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperHtml = null; paperPaint(); }
-    if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); }
-    if (ch.kiteDate) paperLot.token = null; // Kite login: ask Kite for the real lot size again
+    if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); paperClamp(); }
+    if (ch.kiteDate) for (const k in lotCache) delete lotCache[k]; // new Kite login: read lot sizes again
   });
-  addEventListener("resize", () => { // a moved box stays on screen when the window gets smaller
-    const w = $("pp");
-    if (w.style.top && w.style.top !== "auto") {
-      w.style.left = Math.max(0, Math.min(innerWidth - 80, parseFloat(w.style.left) || 0)) + "px";
-      w.style.top = Math.max(0, Math.min(innerHeight - 30, parseFloat(w.style.top) || 0)) + "px";
-    }
-  });
-  setInterval(() => { if (!document.hidden && paperOn) paperPaint(); }, 1000);
+  setInterval(() => { if (paperOn && !document.hidden) paperPaint(); }, 1000);
 
   // =====================================================================
   // storage + timers

@@ -1,4 +1,5 @@
-// Paper trade report: the log the Kite page writes on each paper Buy / Exit (chrome.storage.local "paperLog").
+// Paper trade report: the log the Kite page writes on each paper Buy / Exit (chrome.storage.local "paperLog:YYYY-MM-DD",
+// one list per day, the days listed in "paperDays").
 // Shown only while Paper trade is switched on. Download PDF builds the file here in the page (no library, nothing sent).
 const $ = (id) => document.getElementById(id);
 const TZ = "Asia/Kolkata";
@@ -30,7 +31,8 @@ function render() {
   const rows = shown(), t = totals(rows);
   $("rows").innerHTML = rows.map((r, i) => {
     const open = r.outAt == null, pts = open ? null : r.outPrice - r.inPrice, c = open ? "" : r.pl >= 0 ? "g" : "r";
-    const cell = (v) => (open ? `<td class="o">open</td>` : `<td>${v}</td>`);
+    const word = dayOf(r.inAt) === dayOf(Date.now()) ? "open" : "not exited"; // an earlier day's open trade can't be exited any more
+    const cell = (v) => (open ? `<td class="o">${word}</td>` : `<td>${v}</td>`);
     return `<tr><td>${i + 1}</td><td>${dayOf(r.inAt)}</td><td>${esc(r.sym)}</td><td>${r.lots}</td><td>${r.qty}</td>
       <td>${timeOf(r.inAt)}</td><td>${num(r.inSpot)}</td><td>${num(r.inPrice)}</td>
       ${cell(timeOf(r.outAt))}${cell(num(r.outSpot))}${cell(num(r.outPrice))}
@@ -45,12 +47,20 @@ function render() {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 async function load() {
-  const v = await chrome.storage.local.get(["paperLog", "paperOn"]);
-  log = Array.isArray(v.paperLog) ? v.paperLog : [];
-  on = v.paperOn === true;
+  try {
+    const v = await chrome.storage.local.get(["paperDays", "paperOn", "paperLog"]);
+    const days = Array.isArray(v.paperDays) ? v.paperDays : [];
+    const lists = days.length ? await chrome.storage.local.get(days.map((d) => "paperLog:" + d)) : {};
+    log = [...Object.values(lists).flat(), ...(Array.isArray(v.paperLog) ? v.paperLog : [])]; // + a 3.9.0 list not yet moved
+    on = v.paperOn === true;
+  } catch (e) { log = []; }
   fillDays(); render();
 }
-chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && (ch.paperLog || ch.paperOn)) load(); });
+let loadTimer = null;
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local" || !Object.keys(ch).some((k) => k === "paperOn" || k === "paperDays" || k === "paperLog" || k.startsWith("paperLog:"))) return;
+  clearTimeout(loadTimer); loadTimer = setTimeout(load, 150); // one reload for a burst of changes
+});
 $("day").onchange = render;
 
 // Clear needs the Settings password (same salted hash Settings checks; the password itself is never stored)
@@ -61,8 +71,14 @@ async function hash(pw, salt, iter) {
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: iter }, key, 256));
 }
 const pwClose = () => { $("pwBox").hidden = true; $("pw").value = ""; $("pwErr").textContent = ""; };
+// The password hash Settings keeps; on a computer where Settings wasn't opened yet it is only in Chrome sync.
+async function getLock() {
+  const { settingsLock: l } = await chrome.storage.local.get("settingsLock");
+  if (l?.hash) return l;
+  try { return (await chrome.storage.sync.get("settingsLock")).settingsLock || null; } catch (e) { return null; }
+}
 $("clear").onclick = async () => {
-  const { settingsLock: lock } = await chrome.storage.local.get("settingsLock");
+  const lock = await getLock();
   $("pwBox").hidden = false; $("pwErr").textContent = "";
   $("pw").disabled = $("pwGo").disabled = !lock?.hash;
   if (!lock?.hash) return void ($("pwErr").textContent = "No Settings password yet: set one in Settings first.");
@@ -71,15 +87,40 @@ $("clear").onclick = async () => {
 $("pwNo").onclick = pwClose;
 $("pwBox").onsubmit = async (e) => {
   e.preventDefault();
-  const { settingsLock: lock } = await chrome.storage.local.get("settingsLock");
+  const lock = await getLock();
   if (!lock?.hash) return;
   $("pwGo").disabled = true; $("pwErr").textContent = "Checking…";
-  const ok = (await hash($("pw").value, lock.salt, lock.iter)) === lock.hash;
-  $("pwGo").disabled = false;
-  if (!ok) { $("pw").value = ""; $("pwErr").textContent = "Wrong password."; $("pw").focus(); return; }
-  await chrome.storage.local.remove(["paperLog", "paperTrades"]); // the log and any open paper position on Kite
-  pwClose();
+  try {
+    if ((await hash($("pw").value, lock.salt, lock.iter)) !== lock.hash) { $("pw").value = ""; $("pwErr").textContent = "Wrong password."; $("pw").focus(); return; }
+    await clearAll();
+    pwClose();
+  } catch (e) {
+    $("pwErr").textContent = "Could not clear: " + (e?.message || e);
+  } finally { $("pwGo").disabled = false; }
 };
+// Delete every paper trade: all day lists and any open paper position on Kite. "paperClearedAt" makes a Kite tab
+// that was saving a click at that very moment drop the old trades instead of writing them back; a second pass a
+// moment later removes anything that still slipped through.
+async function clearAll() {
+  const cut = Date.now();
+  const wipe = async () => {
+    const { paperDays = [] } = await chrome.storage.local.get("paperDays");
+    const keys = ["paperLog", "paperDays", ...paperDays.map((d) => "paperLog:" + d)];
+    const v = await chrome.storage.local.get([...keys, "paperTrades"]);
+    const keepTrades = Object.fromEntries(Object.entries(v.paperTrades || {}).filter(([, t]) => (t.at || 0) > cut));
+    const keep = {}, days = [];
+    for (const d of paperDays) {
+      const rows = (v["paperLog:" + d] || []).filter((r) => r.inAt > cut);
+      if (rows.length) { keep["paperLog:" + d] = rows; days.push(d); }
+    }
+    await chrome.storage.local.remove(keys.filter((k) => !(k in keep)));
+    await chrome.storage.local.set({ ...keep, paperDays: days, paperTrades: keepTrades });
+  };
+  await chrome.storage.local.set({ paperClearedAt: cut });
+  await wipe();
+  await new Promise((ok) => setTimeout(ok, 1500));
+  await wipe();
+}
 
 // ---- PDF: A4 landscape, built by hand (built-in Helvetica, so plain ASCII text) ----
 const ascii = (s) => String(s).replace(/₹/g, "Rs ").replace(/−/g, "-").replace(/[^\x20-\x7e]/g, "");
@@ -98,7 +139,7 @@ function buildPdf(rows, title, sub) {
   const data = rows.map((r, i) => {
     const open = r.outAt == null, pts = open ? null : r.outPrice - r.inPrice;
     return { pl: open ? null : r.pl, cells: [i + 1, dayOf(r.inAt), r.sym, r.lots, r.qty, timeOf(r.inAt), num(r.inSpot), num(r.inPrice),
-      open ? "open" : timeOf(r.outAt), open ? "" : num(r.outSpot), open ? "" : num(r.outPrice), signed(pts), signed(r.pl)].map(String) };
+      open ? (dayOf(r.inAt) === dayOf(Date.now()) ? "open" : "not exited") : timeOf(r.outAt), open ? "" : num(r.outSpot), open ? "" : num(r.outPrice), signed(pts), signed(r.pl)].map(String) };
   });
   const pages = [];
   let i = 0;
