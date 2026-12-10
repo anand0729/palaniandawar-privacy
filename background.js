@@ -139,7 +139,7 @@ async function logout() {
 
 // ---------- Kite Connect (your own app at developers.kite.trade): login, then read positions / holdings / orders ----------
 // Read-only: nothing here places, changes or cancels an order.
-// silent: tried by itself when AVG opens; works only if Kite lets it through without asking (e.g. you're already
+// silent: tried by itself when you click AVG to open it; works only if Kite lets it through without asking (e.g. you're already
 // logged in on Kite's website), else it quietly gives up and the Kite login button stays
 let kiteSilentAt = 0, kiteBusy = null;
 async function kiteSilentLogin() {

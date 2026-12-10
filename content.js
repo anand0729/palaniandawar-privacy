@@ -1338,7 +1338,7 @@
   });
 
   const OPEN_STATUSES = ["OPEN", "TRIGGER PENDING", "AMO REQ RECEIVED", "OPEN PENDING", "VALIDATION PENDING", "PUT ORDER REQ RECEIVED", "MODIFY PENDING"];
-  let avgReady = false, syncing = false, silentTried = false;
+  let avgReady = false, syncing = false, silentTried = false; // avgReady: saved rows loaded; until then nothing is reset or saved
   // Only when you click AVG to open it (not on page load): once per page, log in to Kite Connect by itself if Kite
   // allows it without asking
   function kiteSilent() {
@@ -1346,7 +1346,7 @@
     silentTried = true;
     $("aSt").textContent = "Kite: trying to log in by itself…";
     send("kiteSilent").then(() => { if (!kiteOn && /by itself/.test($("aSt").textContent)) $("aSt").textContent = ""; });
-  } // avgReady: saved rows loaded; until then nothing is reset or saved
+  }
   function noKite() { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; apiLtp = NaN; }
   async function avgSync() {
     if (!avgVisible() || !avgReady || document.hidden) return; // Kite is asked only while the AVG window is open
