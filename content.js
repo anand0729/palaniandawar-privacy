@@ -1567,6 +1567,29 @@
     return paperLot.n;
   }
   const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
+  // Index spot at the moment of a click (read only then, so no load while scalping):
+  // Kite's own index prices at the top of the page, else the index chart's price, else the last OI refresh.
+  const SPOT_NAME = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
+  function spotNow(u) {
+    const name = SPOT_NAME[u];
+    if (!name) return NaN;
+    const hd = document.querySelector(".header, header");
+    const m = (hd?.innerText || hd?.textContent || "").match(new RegExp(name.replace(" ", "\\s+") + "\\s+([\\d,]+\\.\\d+)"));
+    if (m) return anum(m[1]);
+    const t = titleLtp();
+    if (t.symbol && normSym(t.symbol) === normSym(name) && isFinite(t.ltp)) return t.ltp;
+    return lastSnap && lastSnap.underlying === u && Date.now() - lastSnap.at < 6 * 60000 ? lastSnap.spot : NaN;
+  }
+  // Trade log for the Report page (toolbar menu → Report): one row per Buy; Exit fills the exit side of every open row
+  // of that instrument. Kept in chrome.storage.local "paperLog" (newest 2000 rows) until cleared on the Report page.
+  async function paperLogAdd(fn) {
+    await navigator.locks.request("palani-paper-log", async () => {
+      const { paperLog = [] } = await chrome.storage.local.get("paperLog");
+      fn(paperLog);
+      await chrome.storage.local.set({ paperLog: paperLog.slice(-2000) });
+    }).catch(() => {});
+  }
+  let paperHtml = null;
   function paperPaint() {
     const ins = currentInstrument(), box = $("pp");
     box.hidden = !paperOn || !ins || gone;
@@ -1583,8 +1606,7 @@
         (isFinite(pl) ? ` · <b class="${cls}">${money(pl)}</b> <span class="${cls}">(${p - today.avg >= 0 ? "+" : "−"}${afmt(Math.abs(p - today.avg))})</span>` : " · price not seen");
     }
     if (today?.booked) h += `${h ? "<br>" : ""}Booked today <b class="${today.booked >= 0 ? "g" : "r"}">${money(today.booked)}</b>`;
-    $("ppRes").innerHTML = h;
-    $("ppRes").hidden = !h;
+    if (h !== paperHtml) { paperHtml = h; $("ppRes").innerHTML = h; $("ppRes").hidden = !h; } // touch the page only on change
   }
   function paperSave() {
     const d = istDate();
@@ -1595,20 +1617,25 @@
   $("ppBuy").onclick = () => {
     const ins = currentInstrument();
     if (!ins) return;
+    if (!paperOn) return; // only while Paper trade is switched on
     const p = paperPrice(ins), n = Math.round(anum($("ppLot").value));
     if (!(n > 0)) { $("ppLot").focus(); return; }
     if (!isFinite(p)) { toast("Paper buy: price not seen", "dn", "Click this chart once so the tab title shows its price, then Buy again."); return; }
     let t = paper[ins.token];
     if (!t || t.date !== istDate()) t = { sym: ins.sym, qty: 0, avg: 0, booked: 0, date: istDate() };
-    const q = n * paperLotSize(ins);
+    const lotN = paperLotSize(ins), q = n * lotN, u = pathUnderlying();
     t.avg = (t.qty * t.avg + q * p) / (t.qty + q);
     t.qty += q;
     paper[ins.token] = t;
     paperSave();
+    const spot = ins.exch === "INDICES" ? p : spotNow(u);
+    paperLogAdd((log) => log.push({ token: ins.token, sym: ins.sym,
+      lots: n, qty: q, inAt: Date.now(), inSpot: isFinite(spot) ? spot : null, inPrice: p }));
   };
   $("ppExit").onclick = () => {
     const ins = currentInstrument(), t = ins && paper[ins.token];
     if (!t?.qty) return;
+    if (!paperOn) return; // only while Paper trade is switched on
     const p = paperPrice(ins);
     if (!isFinite(p)) { toast("Paper exit: price not seen", "dn", "Click this chart once so the tab title shows its price, then Exit again."); return; }
     const pl = (p - t.avg) * t.qty;
@@ -1616,6 +1643,11 @@
     toast(`Paper exit ${t.sym} ${money(pl)}`, pl >= 0 ? "up" : "dn", `Sold ${t.qty} qty at ${p.toFixed(2)}, avg was ${t.avg.toFixed(2)}`);
     t.qty = 0; t.avg = 0;
     paperSave();
+    const spot = ins.exch === "INDICES" ? p : spotNow(pathUnderlying()), at = Date.now(), day = istDate();
+    const dayOf = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    paperLogAdd((log) => log.forEach((r) => { // today's open rows only: the box forgets earlier days' positions too
+      if (r.token === ins.token && r.outAt == null && dayOf(r.inAt) === day) Object.assign(r, { outAt: at, outSpot: isFinite(spot) ? spot : null, outPrice: p, pl: (p - r.inPrice) * r.qty });
+    }));
   };
   $("ppLot").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ppBuy").click(); });
   $("ppDrag").addEventListener("pointerdown", (e) => {
@@ -1635,7 +1667,7 @@
   });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
-    if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperPaint(); }
+    if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperHtml = null; paperPaint(); }
     if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); }
     if (ch.kiteDate) paperLot.token = null; // Kite login: ask Kite for the real lot size again
   });

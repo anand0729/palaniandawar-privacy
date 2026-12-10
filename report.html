@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PalaniAndawar – Paper trade report</title>
+<link rel="icon" href="icon32.png">
+<style>
+  :root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--fg:#1d2330;--mut:#626b7a;--line:#e3e7ee;--field:#fff;--fline:#c6cdd8;--soft:#f7f9fb;--acc:#2f72c4;--ok:#1a7f4b;--err:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#15171b;--card:#1f2126;--fg:#e8eaee;--mut:#9aa2b0;--line:#30343c;--field:#17191d;--fline:#444a55;--soft:#23262c;--ok:#4cc38a;--err:#ff7b6b}}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:32px 20px 24px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+  header img{width:44px;height:44px;border-radius:10px}
+  h1{font-size:21px;line-height:1.2;margin:0}
+  header p{margin:3px 0 0;color:var(--mut);font-size:13px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 20px;margin-bottom:16px}
+  .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .top .sp{flex:1}
+  select{height:38px;padding:0 10px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:inherit}
+  button{height:38px;padding:0 14px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button:disabled{opacity:.45;cursor:default}
+  #pdf{background:var(--acc);border-color:var(--acc);color:#fff}
+  .pw{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+  .pw input{width:220px;height:38px;padding:0 10px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:inherit}
+  .pw .del{background:var(--err);border-color:var(--err);color:#fff}
+  .pw .err{color:var(--err);font-size:12.5px}
+  :is(select,button):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .sum{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+  .sum b{display:block;font-size:17px;color:var(--fg);font-variant-numeric:tabular-nums}
+  .wrap{overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{position:sticky;top:0;background:var(--card);font-size:11.5px;color:var(--mut);font-weight:600}
+  th.grp{text-align:center;border-bottom:0;padding-bottom:0;color:var(--fg)}
+  th:nth-child(-n+3),td:nth-child(-n+3){text-align:left}
+  tbody tr:nth-child(even) td{background:var(--soft)}
+  .g{color:var(--ok);font-weight:600}.r{color:var(--err);font-weight:600}.o{color:var(--mut);font-style:italic}
+  .empty{padding:30px 0;text-align:center;color:var(--mut)}
+  .note{color:var(--mut);font-size:12px;margin:4px 2px 0}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icon128.png" alt=""><div><h1>Paper trade report</h1><p>Practice trades only — no real orders were placed.</p></div></header>
+  <section id="off" hidden><div class="empty">Paper trade is switched off. Switch it on from the PalaniAndawar toolbar menu to see the report.</div></section>
+  <div id="on" hidden>
+    <section>
+      <div class="top">
+        <select id="day" aria-label="Day"></select>
+        <span class="sp"></span>
+        <button id="pdf">Download PDF</button>
+        <button id="clear" title="Delete every paper trade: the log and any open paper position (needs your Settings password)">Clear</button>
+      </div>
+      <form class="pw" id="pwBox" hidden autocomplete="off">
+        <span>Settings password to delete all paper trades:</span>
+        <input type="password" id="pw" autocomplete="current-password" aria-label="Settings password">
+        <button id="pwGo" class="del">Delete all</button><button type="button" id="pwNo">Cancel</button>
+        <span class="err" id="pwErr"></span>
+      </form>
+      <div class="sum" id="sum"></div>
+    </section>
+    <section class="wrap">
+      <table>
+        <thead>
+          <tr><th colspan="5"></th><th class="grp" colspan="3">Entry</th><th class="grp" colspan="3">Exit</th><th colspan="2"></th></tr>
+          <tr><th>#</th><th>Date</th><th>Instrument</th><th>Lots</th><th>Qty</th>
+            <th>Time</th><th>Spot</th><th>Price</th><th>Time</th><th>Spot</th><th>Price</th><th>Points</th><th>P&amp;L (₹)</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="none" hidden>No paper trades yet.</div>
+    </section>
+    <p class="note">Spot = the index (NIFTY 50 / NIFTY BANK / SENSEX) at the click, read from Kite's page. Price = the chart's last price. Each Buy is one row; Exit closes all open rows of that instrument.</p>
+  </div>
+</main>
+<script src="report.js"></script>
+</body>
+</html>
