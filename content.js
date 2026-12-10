@@ -209,9 +209,24 @@
 
     /* Alerts */
     #toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:2147483647;pointer-events:none}
-    .toast{font:600 14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#1b1b20;border:1px solid #4a4a52;border-left:5px solid #e0a82e;
-       border-radius:8px;padding:9px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+    .toast{position:relative;max-width:min(460px,92vw);font:600 13px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#1b1b20;border:1px solid #4a4a52;border-left:5px solid #e0a82e;
+       border-radius:8px;padding:7px 26px 7px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:auto;animation:tin .18s ease-out}
     .toast.up{border-left-color:#22b45e}.toast.dn{border-left-color:#e5534b}
+    .toast .why{display:block;margin-top:2px;font-weight:400;font-size:11.5px;color:#b8b8c0}
+    .toast .tx{position:absolute;top:4px;right:6px;cursor:pointer;color:#888;font-size:14px;line-height:1}.toast .tx:hover{color:#fff}
+    @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+
+    /* Paper trade (practice only, no real order) */
+    .pp{position:fixed;left:12px;bottom:64px;display:flex;flex-direction:column;gap:3px;padding:5px 6px;font:12px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;
+        background:rgba(24,24,27,.95);border:1px solid #3a3a40;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+    .pprow{display:flex;gap:4px;align-items:center}
+    .ppg{cursor:move;color:#777;padding:0 2px;user-select:none;touch-action:none;font-size:11px;letter-spacing:-2px}
+    #ppLot{width:40px;height:24px;padding:0 4px;text-align:center;font:inherit;color:#fff;background:#1c1c20;border:1px solid #4a4a52;border-radius:5px;outline:none}
+    #ppLot:focus{border-color:#387ed1}
+    #ppBuy{height:24px;padding:0 12px;font-weight:700;background:#387ed1;border-color:#387ed1;color:#fff}#ppBuy:hover{background:#4a8fe0}
+    #ppExit{height:24px;padding:0 8px}
+    .ppres{font-size:11px;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .ppres b{font-size:12px}.ppres .g{color:#46c768}.ppres .r{color:#e5534b}
   </style>
   <div class="p" id="p">
     <div class="h" id="drag"><b id="title">OI</b><span id="m1"></span>
@@ -300,7 +315,14 @@
   </div>
   <div class="tip" id="tip"></div>
   <div id="pick" hidden></div>
-  <div id="toasts"></div>`;
+  <div id="toasts"></div>
+  <div class="pp" id="pp" hidden>
+    <div class="pprow"><span class="ppg" id="ppDrag" title="Paper trade: practice only, no real order is placed. Drag to move.">⋮⋮</span>
+      <input id="ppLot" inputmode="numeric" value="1" title="Lots" aria-label="Lots">
+      <button id="ppBuy" title="Paper buy at the chart's last price (no real order)">Buy</button>
+      <button id="ppExit" title="Exit the paper position at the chart's last price" disabled>Exit</button></div>
+    <div class="ppres" id="ppRes"></div>
+  </div>`;
 
   const $ = (id) => root.getElementById(id);
   const fmt = (n) => {
@@ -1423,15 +1445,20 @@
   function beep(up) {
     try { PalaniSound.play(ui.alertSound, up, ui.alertSecs); } catch (e) { /* no sound: the message still shows */ }
   }
-  function toast(text, cls) {
+  // Small card at the top centre: what happened (bold) and why it rang (grey line). × or 10 s closes it.
+  function toast(text, cls, why) {
     const el = document.createElement("div");
     el.className = "toast " + cls; el.textContent = text;
+    if (why) { const w = document.createElement("span"); w.className = "why"; w.textContent = why; el.append(w); }
+    const x = document.createElement("span"); x.className = "tx"; x.textContent = "×"; x.title = "Close"; x.onclick = () => el.remove();
+    el.append(x);
     $("toasts").append(el);
-    setTimeout(() => el.remove(), 8000);
+    while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
+    setTimeout(() => el.remove(), 10000);
   }
   const alertsLive = () => ui.loggedIn && !document.hidden && host.style.display !== "none";
   // Two Kite windows may both see the same event: only the first one within a minute speaks
-  function fire(key, text, up) {
+  function fire(key, text, up, why) {
     navigator.locks.request("palani-alert", async () => {
       const { lastAlerts = {} } = await chrome.storage.local.get("lastAlerts");
       const now = Date.now();
@@ -1439,7 +1466,7 @@
       const keep = Object.fromEntries(Object.entries(lastAlerts).filter(([, t]) => now - t < 60000));
       await chrome.storage.local.set({ lastAlerts: { ...keep, [key]: now } });
       if (gone) return;
-      beep(up); toast(text, up ? "up" : "dn");
+      beep(up); toast(text, up ? "up" : "dn", why);
     }).catch(() => {});
   }
   function sessionOpen(at = Date.now()) {
@@ -1462,12 +1489,15 @@
     const S = sup?.strike, R = res?.strike;
     const list = S != null && S === R ? [[S, "support + resistance"]] : [[S, "support"], [R, "resistance"]].filter((x) => x[0] != null);
     const tol = p * 0.0003; // "reached" = within 0.03% (about 7 points on NIFTY)
+    const why = (name) => [name.includes("support") && `highest Put OI (${fmt(sup.pe.oi)}) = support`,
+      name.includes("resistance") && `highest Call OI (${fmt(res.ce.oi)}) = resistance`].filter(Boolean).join(" and ");
     for (const [k, name] of list) {
       const key = `${lastSnap.underlying}|${k}`, dist = p - k, near = Math.abs(dist) <= tol, side = Math.sign(dist);
       const st = touch[key] || { armed: !near, side }; // new level with price already there → no alert
       if (st.armed && (near || (side && st.side && side !== st.side))) {
         st.armed = false;
-        fire(key, `${lastSnap.underlying} ${p.toFixed(2)} at ${name} ${k}`, st.side < 0); // came from below → rising sound
+        fire(key, `${st.side < 0 ? "▲" : "▼"} ${lastSnap.underlying} ${p.toFixed(2)} at ${name} ${k}`, st.side < 0, // came from below → rising sound
+          `Why: price ${st.side < 0 ? "came up" : "came down"} to ${k}, the strike with the ${why(name)}`);
       } else if (Math.abs(dist) > tol * 3) st.armed = true; // price moved away → ready again
       if (side) st.side = side;
       next[key] = st;
@@ -1485,7 +1515,7 @@
     if (!u) return { ok: true, note: "" }; // not NIFTY / BANKNIFTY / SENSEX: no OI here
     if (!oiBias || oiBias.u !== u || Date.now() - oiBias.at > 6 * 60000) return { ok: false };
     const want = (up ? 1 : -1) * (/\dPE$/.test(name) ? -1 : 1);
-    return { ok: oiBias.dir === want, note: ` · OI ${oiBias.dir > 0 ? "▲ bullish" : "▼ bearish"}` };
+    return { ok: oiBias.dir === want, note: `OI ${oiBias.dir > 0 ? "▲ bullish" : "▼ bearish"} agrees` };
   }
   function syncEma() {
     const on = !!ui.emaAlert && ui.loggedIn && host.style.display !== "none";
@@ -1509,8 +1539,112 @@
     const oi = emaOiOk(sym, up);
     if (!oi.ok) return;
     const name = String(sym).replace(/^[A-Z]+:/, "");
-    fire(`ema|${k}|${t}`, `${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9 (${eNow.toFixed(2)}) · ${res} min candle${oi.note}`, up);
+    fire(`ema|${k}|${t}`, `${up ? "▲" : "▼"} ${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9`, up,
+      `Why: ${res} min candle opened ${o.toFixed(2)} and closed ${c.toFixed(2)}, ${up ? "above" : "below"} EMA 9 ${eNow.toFixed(2)} · ${oi.note || "no OI check for this chart"}`);
   }
+  // =====================================================================
+  // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy.
+  // Buy takes the selected chart's last price from Kite's tab title; more buys average. Exit books the P&L.
+  // Kept per instrument for the day in chrome.storage.local ("paperTrades"); other Kite tabs follow.
+  // Lot size: Kite's instrument list for F&O (after Kite login), else NIFTY 65 / BANKNIFTY 30 / SENSEX 20, shares 1.
+  // =====================================================================
+  const PAPER_LOT = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 };
+  let paper = {}, paperLot = { token: null, n: 0 };
+  const normSym = (s) => String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "");
+  function paperPrice(ins) { // only when the tab title is about this chart (split layouts: the selected one)
+    const t = titleLtp();
+    return t.symbol && isFinite(t.ltp) && normSym(t.symbol) === normSym(ins.sym) ? t.ltp : NaN;
+  }
+  function paperLotSize(ins) {
+    if (paperLot.token !== ins.token) {
+      const f = /^(NFO|BFO|MCX|CDS|BCD)/.test(ins.exch), u = pathUnderlying();
+      paperLot = { token: ins.token, n: f || ins.exch === "INDICES" ? PAPER_LOT[u] || 1 : 1 };
+      if (f) send("kiteLot", { token: ins.token, exch: ins.exch }).then((r) => {
+        if (paperLot.token === ins.token && r?.ok && r.lot > 0) { paperLot.n = r.lot; paperPaint(); }
+      });
+    }
+    return paperLot.n;
+  }
+  const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
+  function paperPaint() {
+    const ins = currentInstrument(), box = $("pp");
+    box.hidden = !ins || gone;
+    if (box.hidden) return;
+    const lotN = paperLotSize(ins), p = paperPrice(ins), t = paper[ins.token];
+    const today = t && t.date === istDate() ? t : null;
+    $("ppLot").title = `Lots (1 lot = ${lotN} qty)`;
+    $("ppBuy").title = `Paper buy ${ins.sym} at ${isFinite(p) ? p.toFixed(2) : "the last price"} (no real order)`;
+    $("ppExit").disabled = !today?.qty;
+    let h = "";
+    if (today?.qty) {
+      const pl = isFinite(p) ? (p - today.avg) * today.qty : NaN, cls = pl >= 0 ? "g" : "r";
+      h = `${+(today.qty / lotN).toFixed(2)} lot · Avg <b>${afmt(today.avg)}</b>` +
+        (isFinite(pl) ? ` · <b class="${cls}">${money(pl)}</b> <span class="${cls}">(${p - today.avg >= 0 ? "+" : "−"}${afmt(Math.abs(p - today.avg))})</span>` : " · price not seen");
+    }
+    if (today?.booked) h += `${h ? "<br>" : ""}Booked today <b class="${today.booked >= 0 ? "g" : "r"}">${money(today.booked)}</b>`;
+    $("ppRes").innerHTML = h;
+    $("ppRes").hidden = !h;
+  }
+  function paperSave() {
+    const d = istDate();
+    paper = Object.fromEntries(Object.entries(paper).filter(([, t]) => t.date === d)); // only today's
+    chrome.storage.local.set({ paperTrades: paper });
+    paperPaint();
+  }
+  $("ppBuy").onclick = () => {
+    const ins = currentInstrument();
+    if (!ins) return;
+    const p = paperPrice(ins), n = Math.round(anum($("ppLot").value));
+    if (!(n > 0)) { $("ppLot").focus(); return; }
+    if (!isFinite(p)) { toast("Paper buy: price not seen", "dn", "Click this chart once so the tab title shows its price, then Buy again."); return; }
+    let t = paper[ins.token];
+    if (!t || t.date !== istDate()) t = { sym: ins.sym, qty: 0, avg: 0, booked: 0, date: istDate() };
+    const q = n * paperLotSize(ins);
+    t.avg = (t.qty * t.avg + q * p) / (t.qty + q);
+    t.qty += q;
+    paper[ins.token] = t;
+    paperSave();
+  };
+  $("ppExit").onclick = () => {
+    const ins = currentInstrument(), t = ins && paper[ins.token];
+    if (!t?.qty) return;
+    const p = paperPrice(ins);
+    if (!isFinite(p)) { toast("Paper exit: price not seen", "dn", "Click this chart once so the tab title shows its price, then Exit again."); return; }
+    const pl = (p - t.avg) * t.qty;
+    t.booked = (t.booked || 0) + pl;
+    toast(`Paper exit ${t.sym} ${money(pl)}`, pl >= 0 ? "up" : "dn", `Sold ${t.qty} qty at ${p.toFixed(2)}, avg was ${t.avg.toFixed(2)}`);
+    t.qty = 0; t.avg = 0;
+    paperSave();
+  };
+  $("ppLot").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ppBuy").click(); });
+  $("ppDrag").addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const w = $("pp"), r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    track(e, (ev) => {
+      w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + "px";
+      w.style.top = Math.max(0, Math.min(innerHeight - 30, ev.clientY - dy)) + "px";
+      w.style.bottom = "auto";
+    }, () => chrome.storage.local.set({ paperPos: { top: w.style.top, left: w.style.left } }));
+  });
+  chrome.storage.local.get(["paperTrades", "paperPos"]).then((v) => {
+    paper = v.paperTrades || {};
+    if (v.paperPos?.top) Object.assign($("pp").style, { top: v.paperPos.top, left: v.paperPos.left, bottom: "auto" });
+    paperPaint();
+  });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local") return;
+    if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperPaint(); }
+    if (ch.kiteDate) paperLot.token = null; // Kite login: ask Kite for the real lot size again
+  });
+  addEventListener("resize", () => { // a moved box stays on screen when the window gets smaller
+    const w = $("pp");
+    if (w.style.top && w.style.top !== "auto") {
+      w.style.left = Math.max(0, Math.min(innerWidth - 80, parseFloat(w.style.left) || 0)) + "px";
+      w.style.top = Math.max(0, Math.min(innerHeight - 30, parseFloat(w.style.top) || 0)) + "px";
+    }
+  });
+  setInterval(() => { if (!document.hidden) paperPaint(); }, 1000);
+
   // =====================================================================
   // storage + timers
   // =====================================================================
