@@ -1,31 +1,41 @@
-# Privacy Policy -- My IPv4
+# Privacy Policy -- My IP – IPv4 & IPv6
 
-**Last updated:** December 2, 2026
+**Last updated:** December 11, 2026
 
 ## 1. About this extension
 
-My IPv4 is a small Chrome extension. When you click its toolbar icon, it
-shows your public IPv4 address and a button to copy it.
+My IP – IPv4 & IPv6 is a small Chrome extension. When you click its toolbar icon, it
+shows your public IPv4 and IPv6 addresses, with a button to copy each
+one. It also tells you when your public IPv4 address has changed.
 
 ## 2. Information the extension accesses
 
-Each time you open the popup, the extension asks the free ipify service
-(https://api.ipify.org) for your public IPv4 address. Like any website
-you visit, ipify can see the IP address the request comes from. That
-address is the only information involved.
+To find your public IP addresses, the extension asks these free services:
+
+- ipify (https://api.ipify.org and https://api6.ipify.org)
+- icanhazip (https://ipv4.icanhazip.com and https://ipv6.icanhazip.com),
+  used only if ipify does not answer
+
+It asks when you open the popup or press Refresh, and about every 30
+minutes in the background to check whether your IPv4 address changed.
+Like any website, these services can see the IP address a request comes
+from. That address is the only information involved.
 
 The extension does not read your browsing history, web pages, tabs,
 passwords, or any other personal information.
 
 ## 3. How information is used
 
-The IP address is used only to show it in the popup and, when you click
-Copy, to place it on your clipboard.
+Your IP addresses are used only to show them in the popup, to copy them
+to your clipboard when you click a copy icon, and to tell you when your
+IPv4 address changes.
 
 ## 4. Storage and sharing
 
-The extension does not save your IP address or anything else. Nothing
-is kept after the popup closes.
+The extension saves, on your own computer only (Chrome local storage):
+your latest IPv4 address, your previous IPv4 address, and the times it
+was last checked and last changed. This is needed to notice a change.
+Your IPv6 address is not saved. Removing the extension deletes this data.
 
 The extension has no server, database, analytics, or ads of its own.
 The developer never receives your IP address. No information is sold or
@@ -33,8 +43,9 @@ shared with anyone.
 
 ## 5. Third-party services
 
-The IP address is fetched from ipify (https://www.ipify.org). Its use is
-covered by ipify's own terms and privacy practices.
+IP addresses are fetched from ipify (https://www.ipify.org) and, as a
+backup, icanhazip (https://icanhazip.com). Their use is covered by each
+service's own terms and privacy practices.
 
 ## 6. Changes to this policy
 
