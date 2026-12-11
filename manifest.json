@@ -1,12 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "My IPv4",
-  "version": "1.0.0",
-  "description": "Click the icon to see your public IPv4 address and copy it.",
-  "host_permissions": ["https://api.ipify.org/*"],
+  "name": "My IP – IPv4 & IPv6",
+  "version": "1.1.0",
+  "description": "See your public IPv4 and IPv6 addresses, copy them in one click, and get a heads-up when your IP changes.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "https://api.ipify.org/*",
+    "https://api6.ipify.org/*",
+    "https://ipv4.icanhazip.com/*",
+    "https://ipv6.icanhazip.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "My IPv4",
+    "default_title": "My IP – IPv4 & IPv6",
     "default_icon": {
       "16": "icon16.png",
       "32": "icon32.png",

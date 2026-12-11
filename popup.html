@@ -3,17 +3,112 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 14px; width: 220px; }
-    .label { font-size: 12px; color: #666; }
-    #ip { font-size: 20px; font-weight: 600; margin: 6px 0 10px; font-family: ui-monospace, monospace; }
-    button { width: 100%; padding: 8px; border: 0; border-radius: 6px; background: #1a73e8; color: #fff; font-size: 14px; cursor: pointer; }
-    button:disabled { background: #9bbcf0; cursor: default; }
+    :root {
+      --bg: #ffffff; --card: #f6f8fb; --border: #e3e7ee; --text: #1f2430;
+      --muted: #6b7380; --accent: #1a73e8; --accent-soft: #e8f0fe;
+      --ok: #188038; --warn: #b3500a; --warn-soft: #fef3e8; --warn-border: #f8d3ad;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1f22; --card: #2a2b2f; --border: #3a3c42; --text: #e8eaed;
+        --muted: #9aa0a6; --accent: #8ab4f8; --accent-soft: #2d3a50;
+        --ok: #81c995; --warn: #fbb062; --warn-soft: #3a2c1e; --warn-border: #5c4024;
+      }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; width: 300px; background: var(--bg); color: var(--text);
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    main { padding: 12px 14px; display: grid; gap: 10px; }
+
+    .icon-btn {
+      display: inline-grid; place-items: center; flex: none;
+      width: 30px; height: 30px; padding: 0; border: 1px solid transparent;
+      border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .icon-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+    .icon-btn.done { color: var(--ok); }
+    .icon-btn svg { width: 16px; height: 16px; }
+    .spin svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .alert {
+      display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+      border-radius: 10px; background: var(--warn-soft); border: 1px solid var(--warn-border); color: var(--warn);
+    }
+    .alert svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+    .alert strong { display: block; font-size: 13px; }
+    .alert span { font-size: 12px; color: var(--text); opacity: .8; }
+    .alert code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px 10px 12px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; padding-right: 4px; }
+    .tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .note { font-size: 11px; color: var(--muted); }
+    .note.warn { color: var(--warn); }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .ip {
+      flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 600; word-break: break-all;
+    }
+    #v4 { font-size: 20px; }
+    #v6 { font-size: 13px; }
+    .ip.empty { font-family: inherit; font-weight: 400; font-size: 13px !important; color: var(--muted); }
+    .skeleton {
+      height: 18px; border-radius: 4px; margin: 4px 0;
+      background: linear-gradient(90deg, var(--border) 25%, var(--card) 50%, var(--border) 75%);
+      background-size: 200% 100%; animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    footer {
+      display: flex; justify-content: space-between; gap: 8px; padding: 8px 14px 12px;
+      font-size: 11px; color: var(--muted);
+    }
   </style>
 </head>
 <body>
-  <div class="label">Your IPv4</div>
-  <div id="ip">Loading…</div>
-  <button id="copy" disabled>Copy</button>
+  <header>
+    <div class="brand"><img src="icon32.png" width="20" height="20" alt="">My IP</div>
+    <button id="refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <div id="alert" class="alert" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div><strong>Your IP address changed</strong><span id="alertText"></span></div>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><span class="tag">IPv4</span><span id="v4note" class="note"></span></div>
+      <div class="row">
+        <div id="v4" class="ip"><div class="skeleton"></div></div>
+        <button class="icon-btn copy" data-target="v4" title="Copy IPv4" aria-label="Copy IPv4" disabled></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="tag">IPv6</span><span id="v6note" class="note"></span></div>
+      <div class="row">
+        <div id="v6" class="ip"><div class="skeleton"></div></div>
+        <button class="icon-btn copy" data-target="v6" title="Copy IPv6" aria-label="Copy IPv6" disabled></button>
+      </div>
+    </section>
+  </main>
+
+  <footer><span id="updated"></span><span id="history"></span></footer>
+
+  <script src="ip.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
