@@ -5,6 +5,7 @@ A floating OI panel on kite.zerodha.com, plus two small windows you open from it
 - **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars. "Last N mins" change is counted from saved points; after the laptop sleeps it starts again from the first point after waking (never from the morning).
 - **AVG** button: opens the averaging calculator window (your Kite position and open orders, via your own Kite Connect app, plus rows you type).
 - **Trend OI** button: opens the Trending OI window (how total Call / Put OI near the price changed through the day).
+- **Signal** button: opens the Signal window (a likely direction and a strike to trade, from all the data above).
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
 Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
@@ -56,6 +57,12 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon opens a 
 - A line chart on top: Call OI change (red) and Put OI change (green) through the day, to spot crossovers.
 - It saves one point from each OI refresh in market hours, kept for the day per index and expiry. With no Kite tab open, the background fetches once a minute while you're logged in and Chrome is running, so log in once in the morning and it fills all day. It records the index selected last; gaps mean Chrome was closed or you were logged out.
 - Drag the bottom-right corner to change its width and height. A hint, not trading advice.
+
+## Signal view
+- Adds up six readings the panel already has (no extra Fyers call): **OI now** (the ▲/◆/▼ bias over the window you pick), **Trend OI** (whole day; strong counts 2), **PCR** (1.2+ ▲, 0.8 or less ▼; very high 1.6+ or very low under 0.5 counts 0, as it often turns), **15 Min** and **Prev Day** (price above the high ▲, below the low ▼), **Max pain** (counts only on expiry day, toward the max pain strike).
+- Total +3 or more = ▲ Bullish, −3 or less = ▼ Bearish, else ◆ Sideways (wait). The bar shows where the score sits between −7 and +7.
+- On ▲ / ▼ it names a strike: the Scalp pick of that side (CE for ▲, PE for ▼), else ATM, with its last price, a target (highest Call OI for CE, highest Put OI for PE) and an exit level (nearest of support / resistance and the 15-min low / high).
+- Hover a row for why it counts. A yellow line warns when VIX is rising fast. Updates with each OI refresh. A hint, not trading advice: always use a stop loss.
 
 ## AVG view
 - **Kite login** (bottom of the window): logs in with your own Kite Connect app (Settings). Lasts until midnight; **Kite logout** ends it. When you click **AVG** to open it, it first tries this login by itself in a hidden window (works only if Kite lets it through without asking, e.g. you're already logged in on Kite's website); not tried again that day after **Kite logout**. Kite's own website stays logged in either way.

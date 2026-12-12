@@ -84,6 +84,17 @@
     #toBody tr.sb td{background:rgba(70,199,104,.10)}#toBody tr.sr td{background:rgba(229,83,75,.10)}
     #toBody tr.x td{background:rgba(224,168,46,.16)}#toBody tr.x td:first-child{box-shadow:inset 3px 0 #e0a82e}
     .tonote{flex:0 0 auto;padding:5px 8px;color:#888;font-size:10px;border-top:1px solid #333}
+    /* Signal: all the data in one small score */
+    #wSG{width:270px;top:200px}
+    .sgv{padding:8px 9px 6px;text-align:center;border-bottom:1px solid #333}
+    .sgv .big{font-size:17px;font-weight:700}.sgv .sub{font-size:11px;color:#aaa;margin-top:2px}
+    .sgmeter{position:relative;height:6px;margin:6px 4px 2px;border-radius:3px;background:linear-gradient(90deg,#e5534b,#3a3a42 40%,#3a3a42 60%,#46c768)}
+    .sgmeter i{position:absolute;top:-3px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:#fff}
+    .sgpick{padding:7px 9px;border-bottom:1px solid #333;line-height:1.5}
+    .sgpick b.k{font-size:14px}
+    .sgt{width:100%;border-collapse:collapse;font-size:11px}
+    .sgt td{padding:3px 9px;border-bottom:1px solid #2c2c32;white-space:nowrap}
+    .sgt td:nth-child(2){color:#aaa;white-space:normal}.sgt td:last-child{text-align:right}
     .cl{font-size:15px;line-height:1;padding:2px 8px;border-color:transparent;background:none;color:#a8a8b0}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -118,7 +129,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -235,6 +246,7 @@
         <div class="grp">
           <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
           <button id="tTO" class="tab" title="Open / close the Trending OI window">Trend OI</button>
+          <button id="tSG" class="tab" title="Open / close the Signal window (likely direction and a strike, from all the data here)">Signal</button>
         </div>
         <div class="grp" id="gCh">
           <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
@@ -301,6 +313,11 @@
       <div class="tonote">Change in OI vs yesterday's close, 15 strikes (ATM ± 7). Diff = Put − Call. Diff % = Diff ÷ the bigger side.
         Dots: under 30% weak (sideways), 30–40% medium, 40%+ strong. ⇄ = Call and Put lines crossed. PCR = Put OI ÷ Call OI. A hint, not trading advice.</div></div>
   </div>
+  <div class="p win" id="wSG" hidden>
+    <div class="h wh" data-win="SG" title="Drag to move"><b id="sgTitle">Signal</b><button class="cl" data-close="SG" title="Close">×</button></div>
+    <div class="view"><div id="sgBody"></div>
+      <div class="tonote">Adds up the OI, Trend OI, PCR, 15 Min, Prev Day and max pain readings. Hover a row for why. A hint, not trading advice: always use a stop loss.</div></div>
+  </div>
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
     <div class="view"><div class="ibody">
@@ -336,10 +353,10 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
-  let lastSnap = null, oiTitle = "OI";
+  let lastSnap = null, lastHistory = null, oiTitle = "OI";
   let emaSent = null, emaSeen = {}; // EMA 9 cross alert (see Alerts)
   let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
 
@@ -372,6 +389,8 @@
     $("tAV").classList.toggle("on", ui.avgOpen);
     $("wTO").hidden = !ui.toOpen || !ui.loggedIn;
     $("tTO").classList.toggle("on", ui.toOpen);
+    $("wSG").hidden = !ui.sgOpen || !ui.loggedIn;
+    $("tSG").classList.toggle("on", ui.sgOpen);
     $("cmp").classList.toggle("on", ui.compact);
     $("lay").classList.toggle("on", ui.chartOi);
     $("lpd").classList.toggle("on", ui.linePd);
@@ -383,7 +402,7 @@
   }
   // AVG and Trend OI open in their own small windows (their buttons toggle, × closes)
   function toggleWin(k, open) {
-    const key = { AV: "avgOpen", TO: "toOpen" }[k];
+    const key = { AV: "avgOpen", TO: "toOpen", SG: "sgOpen" }[k];
     if (!key) return;
     ui[key] = open ?? !ui[key];
     chrome.storage.local.set({ ["panel" + k]: ui[key] });
@@ -394,6 +413,7 @@
     if (k === "oi" && !isMin()) send("tick"); // fresh OI (background skips it if fetched < 20 s ago)
     if (k === "AV" && ui.avgOpen) avgSync();
     if (k === "TO" && ui.toOpen) renderTrendOi();
+    if (k === "SG" && ui.sgOpen) renderSignal();
   }
   function setLoggedIn(on) {
     if (on === ui.loggedIn) return;
@@ -427,13 +447,14 @@
   $("infX").onclick = () => toggleInfo(false);
   $("tAV").onclick = () => { toggleWin("AV"); if (ui.avgOpen) kiteSilent(); };
   $("tTO").onclick = () => toggleWin("TO");
+  $("tSG").onclick = () => toggleWin("SG");
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "orbAlert", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "orbAlert", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -449,8 +470,8 @@
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
-    ui.avgOpen = !!v.panelAV; ui.toOpen = !!v.panelTO;
-    for (const k of ["AV", "TO"]) {
+    ui.avgOpen = !!v.panelAV; ui.toOpen = !!v.panelTO; ui.sgOpen = !!v.panelSG;
+    for (const k of ["AV", "TO", "SG"]) {
       const pos = v["winPos" + k], sz = v["winSize" + k], w = $("w" + k);
       if (pos) Object.assign(w.style, { top: pos.top, left: pos.left, right: "auto" });
       if (sz?.w) w.style.width = sz.w + "px";
@@ -462,7 +483,7 @@
     ui.compact = !!v.panelCompact;
     applyLook();
     keepOnScreen();
-    onShown("oi"); onShown("AV"); onShown("TO");
+    onShown("oi"); onShown("AV"); onShown("TO"); onShown("SG");
   });
   // Move: drag the header. Resize: drag the right edge, bottom edge or corner (pointer events → mouse, pen, touch).
   function keepOnScreen() {
@@ -507,7 +528,7 @@
     });
   });
   // Remember a window's size once the user has resized it (the browser sets its inline width / height)
-  for (const k of ["AV", "TO"]) {
+  for (const k of ["AV", "TO", "SG"]) {
     const w = $("w" + k);
     let t = null;
     new ResizeObserver(() => {
@@ -874,6 +895,7 @@
     lastSnap = snap;
     applyLook();
     renderTrendOi();
+    renderSignal();
     const body = $("body");
     const sv = ui.loggingIn ? `<div class="msg">Finish the login in the Fyers window…</div>` : statusView(status, enabled);
 
@@ -910,6 +932,8 @@
     const { sup, res } = topOi(snap);
     const sr = { S: sup?.strike, R: res?.strike, MP: snap.maxPain };
     $("sum").innerHTML = summaryHtml(snap, src, sup, res);
+    lastHistory = history;
+    renderSignal();
 
     // ±3 mode: only the 3 strikes above and below ATM
     let rows = all;
@@ -1197,11 +1221,103 @@
     }).join("");
     $("toBody").innerHTML = `<table><thead><tr><th>Time</th><th>Spot</th><th>Call chg</th><th>Put chg</th><th>Diff</th><th>Diff %</th><th>Strength</th><th>PCR</th><th>Signal</th></tr></thead><tbody>${body}</tbody></table>`;
   }
+  // =====================================================================
+  // Signal window: adds up the readings the panel already has (no extra Fyers call) into one likely direction,
+  // and names a strike for it (the Scalp pick of that side: moves 0.35–0.65 per index point, busy, small buy-sell gap).
+  // Each reading gives +1 / −1 (Trend OI up to ±2). Total ≥ +3 = ▲ bullish → CE, ≤ −3 = ▼ bearish → PE, else wait.
+  // =====================================================================
+  const SG_MAX = 7;
+  function signalRows(snap) {
+    const rows = [], add = (n, txt, sc, tip) => rows.push({ n, txt, sc, tip });
+    const p = indexPrice() ?? snap.spot, u = snap.underlying;
+    // 1. OI change over the window chosen in the panel (the ▲ / ◆ / ▼ bias in the line above the bars)
+    const b = oiBias && oiBias.u === u && Date.now() - oiBias.at < 6 * 60000 ? oiBias.dir : null;
+    const win = WINDOWS.find((w) => w[0] === ui.mode)?.[1] || "";
+    add("OI now", b == null ? "waiting…" : b > 0 ? "Put writing leads" : b < 0 ? "Call writing leads" : "balanced", b || 0,
+      `Change in Put and Call OI (${win}). Put writing = sellers think price won't fall (bullish). Call writing = sellers think it won't rise (bearish).`);
+    // 2. Trend OI: the whole day so far (ATM ± 7, vs yesterday's close); strong counts double
+    const pts = trendOi?.byKey?.[snap.historyKey] || [];
+    if (pts.length) {
+      const r = trendRow(pts[pts.length - 1], null), sc = r.side * r.level;
+      add("Trend OI", `${r.side > 0 ? "Put" : r.side < 0 ? "Call" : "none"} side ${Math.round(r.pct)}% ${["weak", "medium", "strong"][r.level]}`, sc,
+        "Whole day so far: Put OI change vs Call OI change near the price. Strong (40%+) counts 2, medium 1, weak 0.");
+    } else add("Trend OI", "no data yet", 0, "Fills in market hours while you're logged in.");
+    // 3. PCR of the whole chain
+    if (snap.callOi > 0) {
+      const pcr = snap.putOi / snap.callOi, sc = pcr > 1.6 || pcr < 0.5 ? 0 : pcr >= 1.2 ? 1 : pcr <= 0.8 ? -1 : 0;
+      add("PCR", pcr.toFixed(2) + (pcr > 1.6 ? " very high" : pcr < 0.5 ? " very low" : ""), sc,
+        "Put OI ÷ Call OI. 1.2+ bullish, 0.8 or less bearish. Very high (1.6+) or very low (under 0.5) often turns, so it counts 0.");
+    }
+    const lv = levels && levels.underlying === u && levels.date === istDate() ? levels : null;
+    // 4. First 15 minutes' range
+    if (lv?.orh != null && p > 0) {
+      const sc = p > lv.orh ? 1 : p < lv.orl ? -1 : 0;
+      add("15 Min", sc > 0 ? `above high ${lv.orh}` : sc < 0 ? `below low ${lv.orl}` : `inside ${lv.orl}–${lv.orh}`, sc,
+        "Price above the first 15 minutes' high = buyers in control; below its low = sellers. Inside = no side yet.");
+    } else add("15 Min", "after 9:31", 0, "The first 15 minutes' high / low is known after 9:31.");
+    // 5. Previous day's range
+    if (lv?.pdh != null && p > 0) {
+      const sc = p > lv.pdh ? 1 : p < lv.pdl ? -1 : 0;
+      add("Prev Day", sc > 0 ? `above high ${lv.pdh}` : sc < 0 ? `below low ${lv.pdl}` : `inside ${lv.pdl}–${lv.pdh}`, sc,
+        "Price outside yesterday's high / low often keeps going that way.");
+    }
+    // 6. Max pain: counts only on expiry day, when price tends to drift toward it
+    if (snap.maxPain != null && p > 0) {
+      const ts = +(snap.expiries.find((e) => e.label === snap.expiryLabel)?.ts || 0);
+      const expDay = ts > 0 && new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === istDate();
+      const gap = snap.maxPain - p, step = snap.rows.length > 1 ? Math.abs(snap.rows[0].strike - snap.rows[1].strike) : 50;
+      const sc = expDay && Math.abs(gap) > step ? Math.sign(gap) : 0;
+      add("Max pain", `${snap.maxPain} (${Math.abs(Math.round(gap))} pts ${gap > 0 ? "above" : "below"})${expDay ? " · expiry today" : ""}`, sc,
+        "Strike where option buyers together lose the most at expiry. On expiry day price often drifts toward it, so it counts only then.");
+    }
+    return { rows, p };
+  }
+  function renderSignal() {
+    if (!ui.sgOpen) return;
+    const snap = lastSnap, box = $("sgBody");
+    if (!snap || !snap.rows?.length) { $("sgTitle").textContent = "Signal"; box.innerHTML = `<div class="msg">Waiting for OI data…</div>`; return; }
+    $("sgTitle").textContent = `${snap.underlying} Signal`;
+    const { rows, p } = signalRows(snap);
+    const score = rows.reduce((t, r) => t + r.sc, 0), dir = score >= 3 ? 1 : score <= -3 ? -1 : 0;
+    const word = dir > 0 ? `<span class="g">▲ Bullish</span>` : dir < 0 ? `<span class="r">▼ Bearish</span>` : `◆ Sideways`;
+    const sure = Math.round((Math.abs(score) / SG_MAX) * 100);
+    const old = Date.now() - snap.at > 6 * 60000 ? ` · data from ${hhmm(snap.at)}` : "";
+    let html = `<div class="sgv"><div class="big">${word}</div>` +
+      `<div class="sgmeter"><i style="left:${50 + (Math.max(-SG_MAX, Math.min(SG_MAX, score)) / SG_MAX) * 50}%"></i></div>` +
+      `<div class="sub">Score ${score > 0 ? "+" : ""}${score} of ±${SG_MAX} · ${dir ? `${sure}% of signals agree` : "no clear side"}${old}</div></div>`;
+    // Strike for the direction: the Scalp pick of that side, else the ATM option
+    if (dir && !(p > 0)) html += `<div class="sgpick" style="color:#aaa">Index price not known yet, so no strike.</div>`;
+    else if (dir) {
+      const side = dir > 0 ? "ce" : "pe", { sup, res } = topOi(snap);
+      let x = scalpPick(snap, side), why = "";
+      if (x) why = `moves ${x.d ? x.d.toFixed(2) : "~0.5"} per index point · gap ${x.gap.toFixed(2)} · volume ${fmt(x.vol)}`;
+      else {
+        const atm = snap.rows.reduce((a, r) => (Math.abs(r.strike - p) < Math.abs(a.strike - p) ? r : a));
+        x = { k: atm.strike }; why = "ATM (no strike passed the volume / gap check)";
+      }
+      const ltp = snap.rows.find((r) => r.strike === x.k)?.[side]?.ltp;
+      const lv = levels && levels.underlying === snap.underlying && levels.date === istDate() ? levels : null;
+      const tgt = dir > 0 ? (res?.strike > p ? res.strike : null) : (sup?.strike < p ? sup.strike : null);
+      const stops = dir > 0 ? [sup?.strike, lv?.orl].filter((v) => v != null && v < p) : [res?.strike, lv?.orh].filter((v) => v != null && v > p);
+      const stop = stops.length ? (dir > 0 ? Math.max(...stops) : Math.min(...stops)) : null;
+      html += `<div class="sgpick">Strike: <b class="k ${dir > 0 ? "g" : "r"}">${x.k} ${side.toUpperCase()}</b>${ltp ? ` @ ${ltp}` : ""}` +
+        `<br><span style="color:#aaa;font-size:11px">${esc(why)}</span>` +
+        (tgt != null ? `<br>Target: index near <b>${tgt}</b> (${dir > 0 ? "highest Call OI" : "highest Put OI"})` : "") +
+        (stop != null ? `<br>Exit if index goes ${dir > 0 ? "below" : "above"} <b>${stop}</b>` : "") + `</div>`;
+    } else html += `<div class="sgpick" style="color:#aaa">Signals don't agree. Better to wait than to guess.</div>`;
+    const mark = (sc) => (sc > 0 ? `<span class="g">▲${sc > 1 ? "▲" : ""}</span>` : sc < 0 ? `<span class="r">▼${sc < -1 ? "▼" : ""}</span>` : `<span style="color:#777">◆</span>`);
+    html += `<table class="sgt">${rows.map((r) => `<tr data-tip="${esc(r.tip)}"><td>${r.n}</td><td>${esc(r.txt)}</td><td>${mark(r.sc)}</td></tr>`).join("")}</table>`;
+    if (snap.vix && lastHistory) {
+      const v5 = fiveMinAgo(snap, lastHistory)?.v;
+      if (v5 && snap.vix > v5 * 1.02) html += `<div class="tonote" style="color:#e0a82e;border:0">VIX rising fast: bigger swings, keep the stop loss tight.</div>`;
+    }
+    box.innerHTML = html;
+  }
   $("toInt").onchange = (e) => { trendInt = +e.target.value || 5; chrome.storage.local.set({ trendInt }); renderTrendOi(); };
   chrome.storage.local.get("trendInt").then((v) => { if ([3, 5, 15, 30, 60].includes(+v.trendInt)) trendInt = +v.trendInt; renderTrendOi(); });
   chrome.storage.local.get("trendOi").then((v) => { trendOi = v.trendOi || null; renderTrendOi(); });
   chrome.storage.onChanged.addListener((ch, area) => {
-    if (area === "local" && ch.trendOi) { trendOi = ch.trendOi.newValue || null; renderTrendOi(); }
+    if (area === "local" && ch.trendOi) { trendOi = ch.trendOi.newValue || null; renderTrendOi(); renderSignal(); }
   });
 
   // =====================================================================
@@ -1772,7 +1888,7 @@
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
-    if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); }
+    if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); renderSignal(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;
     if (ch.alertSecs) ui.alertSecs = +ch.alertSecs.newValue;
