@@ -1,6 +1,6 @@
 # Privacy Policy -- My IP – IPv4 & IPv6
 
-**Last updated:** December 11, 2026
+**Last updated:** December 12, 2026 (version 1.1.1)
 
 ## 1. About this extension
 
