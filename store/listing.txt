@@ -2,29 +2,31 @@ SUMMARY (short description)
 See your public IPv4 and IPv6 addresses, copy them in one click, and get a heads-up when your IP changes.
 
 DESCRIPTION
-My IP – IPv4 & IPv6 shows your public IP address in one click.
+What's my IP? Find out in one click.
 
-Click the toolbar icon to see your IPv4 and IPv6 addresses. Click the copy icon next to either one to put it on your clipboard.
+My IP – IPv4 & IPv6 shows your public IP address right from the Chrome toolbar. No website to open, no ads to scroll past.
 
-Features:
-- IPv4 and IPv6 shown together, each with its own copy icon
-- Tells you when your IP changes: a "!" mark appears on the icon and the popup shows your old IP
-- Backup service: if one IP service is down, another is used
-- Shows your last known IP when you are offline
-- Light and dark mode
+★ What it does
+• Shows your IPv4 and IPv6 address side by side
+• One-click copy button next to each address
+• Alerts you when your IP changes: a "!" appears on the icon and the popup shows your old IP
+• Checks quietly in the background about every 30 minutes
+• Still shows your last known IP when you are offline
+• Uses a backup service if the main one is down
+• Works in light and dark mode
 
-Handy when you need to:
-- Add your IP to a server, firewall, or cloud allow-list
-- Share your IP with support or a teammate
-- Check if your VPN is on
+★ Great for
+• Adding your IP to a server, firewall, database, or cloud allow-list (AWS, Azure, Google Cloud, and more)
+• Checking that your VPN or proxy is really on
+• Sharing your IP with IT support or a teammate
+• Spotting when your internet provider gives you a new IP
 
-Simple and private:
-- No account, no settings
-- Your IP is saved only on your own computer, to notice changes
-- No tracking, no ads
-- Reads no web pages or browsing data
+★ Private by design
+• No sign-up, no settings, no ads, no tracking
+• Does not read your web pages or browsing history
+• Your IP is saved only on your own computer, just to notice changes
 
-IPs are fetched from the free ipify service, with icanhazip as a backup.
+Your IP is looked up using the free ipify service, with icanhazip as a backup.
 
 Privacy policy: https://anand0729.github.io/palaniandawar-privacy/my-ipv4
 
