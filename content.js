@@ -315,8 +315,7 @@
   </div>
   <div class="p win" id="wSG" hidden>
     <div class="h wh" data-win="SG" title="Drag to move"><b id="sgTitle">Signal</b><button class="cl" data-close="SG" title="Close">×</button></div>
-    <div class="view"><div id="sgBody"></div>
-      <div class="tonote">Adds up the OI, Trend OI, PCR, 15 Min, Prev Day and max pain readings. Hover a row for why. A hint, not trading advice: always use a stop loss.</div></div>
+    <div class="view"><div id="sgBody"></div></div>
   </div>
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
@@ -1057,6 +1056,17 @@
     const slot = geo.width / (keys.length + extra);
     return { w: slot, list: keys.map((k, i) => [k, geo.left + (i + 0.5) * slot]) };
   }
+  const VOL_MA = 20;
+  function volMa() { // candle key → average volume of it and the 19 candles before it (needs 20 candles)
+    const out = new Map(), list = [...vol.bars.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    let sum = 0;
+    list.forEach((b, i) => {
+      sum += b[1];
+      if (i >= VOL_MA) sum -= list[i - VOL_MA][1];
+      if (i >= VOL_MA - 1) out.set(b[0], sum / VOL_MA);
+    });
+    return out;
+  }
   function drawVol() {
     const g = geo, show = ui.chartVol && ovWanted && g?.ok && vol.want && vol.bars.size;
     if (!show) { volCv.style.display = "none"; return; }
@@ -1072,18 +1082,34 @@
     cx.clearRect(0, 0, W, H);
     const seen = cand.list.map(([k, x]) => [vol.bars.get(k), x - g.left]).filter(([b, x]) => b && x > -cand.w && x < W + cand.w);
     if (!seen.length) return;
-    const max = Math.max(1, ...seen.map(([b]) => b[1]));
+    // Volume MA: average of the last VOL_MA candles' volume (like Kite's Volume MA), from the same candles: no extra call
+    const ma = volMa();
+    const max = Math.max(1, ...seen.map(([b]) => Math.max(b[1], ma.get(b[0]) || 0)));
+    const yv = (v) => H - Math.max(1, (v / max) * (H - 14)); // room at the top for the label
     const bw = Math.max(1, Math.min(cand.w * 0.7, cand.w - 1));
     for (const [b, x] of seen) {
-      const h = Math.max(1, (b[1] / max) * (H - 14)); // room at the top for the label
       cx.fillStyle = b[2] ? "rgba(38,166,154,.55)" : "rgba(239,83,80,.55)";
-      cx.fillRect(x - bw / 2, H - h, bw, h);
+      cx.fillRect(x - bw / 2, yv(b[1]), bw, H - yv(b[1]));
     }
-    const lastB = seen[seen.length - 1][0];
+    cx.beginPath();
+    let on = false;
+    for (const [b, x] of seen) {
+      const m = ma.get(b[0]);
+      if (m == null) { on = false; continue; }
+      if (on) cx.lineTo(x, yv(m)); else cx.moveTo(x, yv(m));
+      on = true;
+    }
+    cx.strokeStyle = "#2196f3"; cx.lineWidth = 1.5; cx.stroke();
+    const lastB = seen[seen.length - 1][0], lastMa = ma.get(lastB[0]);
     const name = vol.sym.replace(/^[A-Z]+:/, "") || "FUT";
     cx.font = "600 10px -apple-system,Segoe UI,Roboto,sans-serif";
     cx.fillStyle = "rgba(255,255,255,.75)";
-    cx.fillText(`Vol ${name} ${fmt(lastB[1])}${vol.status === "live" ? " · live" : ""}`, 4, 10);
+    const label = `Vol ${name} ${fmt(lastB[1])}`;
+    cx.fillText(label + (vol.status === "live" ? " · live" : ""), 4, 10);
+    if (lastMa != null) {
+      cx.fillStyle = "#2196f3";
+      cx.fillText(`MA ${VOL_MA} ${fmt(Math.round(lastMa))}`, 4 + cx.measureText(label + (vol.status === "live" ? " · live" : "") + "  ").width, 10);
+    }
   }
 
   const linesOn = () => ui.linePd || ui.line15;
