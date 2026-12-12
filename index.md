@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 11, 2026
+**Last updated:** December 12, 2026
 
 ## 1. About this extension
 
@@ -110,6 +110,11 @@ The extension uses the accessed information only to:
     the panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
+-   Combine the data above (Open Interest change, Trending OI, Put/Call
+    ratio, the 15-minute and previous day's high/low, max pain) into a
+    likely direction and a suggested strike in the Signal window. This is
+    worked out in the browser from data the extension already has; no
+    extra request is made and nothing is sent anywhere
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
 -   Play a sound and show a message when the index price goes above the
