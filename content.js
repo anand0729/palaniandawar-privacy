@@ -1252,22 +1252,21 @@
   // and names a strike for it (the Scalp pick of that side: moves 0.35–0.65 per index point, busy, small buy-sell gap).
   // Each reading gives +1 / −1 (Trend OI up to ±2). Total ≥ +3 = ▲ bullish → CE, ≤ −3 = ▼ bearish → PE, else wait.
   // =====================================================================
-  const SG_MAX = 7;
   function signalRows(snap) {
-    const rows = [], add = (n, txt, sc, tip) => rows.push({ n, txt, sc, tip });
+    const rows = [], add = (n, txt, sc, tip, mx = 1) => rows.push({ n, txt, sc, tip, mx }); // mx = most it can count now
     const p = indexPrice() ?? snap.spot, u = snap.underlying;
     // 1. OI change over the window chosen in the panel (the ▲ / ◆ / ▼ bias in the line above the bars)
     const b = oiBias && oiBias.u === u && Date.now() - oiBias.at < 6 * 60000 ? oiBias.dir : null;
     const win = WINDOWS.find((w) => w[0] === ui.mode)?.[1] || "";
     add("OI now", b == null ? "waiting…" : b > 0 ? "Put writing leads" : b < 0 ? "Call writing leads" : "balanced", b || 0,
-      `Change in Put and Call OI (${win}). Put writing = sellers think price won't fall (bullish). Call writing = sellers think it won't rise (bearish).`);
+      `Change in Put and Call OI (${win}). Put writing = sellers think price won't fall (bullish). Call writing = sellers think it won't rise (bearish).`, b == null ? 0 : 1);
     // 2. Trend OI: the whole day so far (ATM ± 7, vs yesterday's close); strong counts double
     const pts = trendOi?.byKey?.[snap.historyKey] || [];
     if (pts.length) {
       const r = trendRow(pts[pts.length - 1], null), sc = r.side * r.level;
       add("Trend OI", `${r.side > 0 ? "Put" : r.side < 0 ? "Call" : "none"} side ${Math.round(r.pct)}% ${["weak", "medium", "strong"][r.level]}`, sc,
-        "Whole day so far: Put OI change vs Call OI change near the price. Strong (40%+) counts 2, medium 1, weak 0.");
-    } else add("Trend OI", "no data yet", 0, "Fills in market hours while you're logged in.");
+        "Whole day so far: Put OI change vs Call OI change near the price. Strong (40%+) counts 2, medium 1, weak 0.", 2);
+    } else add("Trend OI", "no data yet", 0, "Fills in market hours while you're logged in.", 0);
     // 3. PCR of the whole chain
     if (snap.callOi > 0) {
       const pcr = snap.putOi / snap.callOi, sc = pcr > 1.6 || pcr < 0.5 ? 0 : pcr >= 1.2 ? 1 : pcr <= 0.8 ? -1 : 0;
@@ -1280,7 +1279,9 @@
       const sc = p > lv.orh ? 1 : p < lv.orl ? -1 : 0;
       add("15 Min", sc > 0 ? `above high ${lv.orh}` : sc < 0 ? `below low ${lv.orl}` : `inside ${lv.orl}–${lv.orh}`, sc,
         "Price above the first 15 minutes' high = buyers in control; below its low = sellers. Inside = no side yet.");
-    } else add("15 Min", "after 9:31", 0, "The first 15 minutes' high / low is known after 9:31.");
+    } else if (!lv && !ui.linePd && !ui.line15 && !ui.orbAlert) // levels are fetched only for these, so no extra Fyers call here
+      add("15 Min / Prev Day", "off", 0, "Switch on Prev Day, 15 Min or the 15-min alert so these two count.", 0);
+    else add("15 Min", "after 9:31", 0, "The first 15 minutes' high / low is known after 9:31.", 0);
     // 5. Previous day's range
     if (lv?.pdh != null && p > 0) {
       const sc = p > lv.pdh ? 1 : p < lv.pdl ? -1 : 0;
@@ -1292,9 +1293,9 @@
       const ts = +(snap.expiries.find((e) => e.label === snap.expiryLabel)?.ts || 0);
       const expDay = ts > 0 && new Date(ts * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === istDate();
       const gap = snap.maxPain - p, step = snap.rows.length > 1 ? Math.abs(snap.rows[0].strike - snap.rows[1].strike) : 50;
-      const sc = expDay && Math.abs(gap) > step ? Math.sign(gap) : 0;
+      const sc = expDay && Math.abs(gap) > step ? Math.sign(gap) : 0, mx = expDay ? 1 : 0;
       add("Max pain", `${snap.maxPain} (${Math.abs(Math.round(gap))} pts ${gap > 0 ? "above" : "below"})${expDay ? " · expiry today" : ""}`, sc,
-        "Strike where option buyers together lose the most at expiry. On expiry day price often drifts toward it, so it counts only then.");
+        "Strike where option buyers together lose the most at expiry. On expiry day price often drifts toward it, so it counts only then.", mx);
     }
     return { rows, p };
   }
@@ -1305,6 +1306,7 @@
     $("sgTitle").textContent = `${snap.underlying} Signal`;
     const { rows, p } = signalRows(snap);
     const score = rows.reduce((t, r) => t + r.sc, 0), dir = score >= 3 ? 1 : score <= -3 ? -1 : 0;
+    const SG_MAX = Math.max(3, rows.reduce((t, r) => t + r.mx, 0)); // only readings that can count now
     const word = dir > 0 ? `<span class="g">▲ Bullish</span>` : dir < 0 ? `<span class="r">▼ Bearish</span>` : `◆ Sideways`;
     const sure = Math.round((Math.abs(score) / SG_MAX) * 100);
     const old = Date.now() - snap.at > 6 * 60000 ? ` · data from ${hhmm(snap.at)}` : "";
@@ -1736,6 +1738,10 @@
   const INDEX_LOT = { NIFTY50: 65, NIFTYBANK: 30, SENSEX: 20 };
   const IDX_FNO = /^(BANKNIFTY|NIFTY|SENSEX)2\d(?:[1-9OND]\d{2}|[A-Z]{3})(?:\d+(?:CE|PE)|FUT)$/; // not NIFTYNXT50, SENSEX50, …
   const MAX_LOTS = 1000;
+  // Learned from Kite's instrument list whenever it is read (see background kiteLot); the numbers above are only the start
+  const useLots = (m) => { for (const [k, n] of Object.entries(m || {})) if (n > 0 && PAPER_LOT[k]) { PAPER_LOT[k] = n; INDEX_LOT[{ NIFTY: "NIFTY50", BANKNIFTY: "NIFTYBANK", SENSEX: "SENSEX" }[k]] = n; } };
+  chrome.storage.local.get("idxLots").then((v) => useLots(v.idxLots));
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.idxLots) useLots(ch.idxLots.newValue); });
   let paper = {}, paperOn = false, paperBusy = false, paperHtml = null;
   const lotCache = {}; // token → lot size from Kite, for this page's life
   const normSym = (s) => String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "");

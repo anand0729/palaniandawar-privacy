@@ -51,9 +51,12 @@ function istParts(d = new Date()) {
   };
 }
 
+// Market holiday: found from the OI data already fetched (spot and total OI frozen for 10 min after 9:20), no extra call.
+let holidayDate = "";
+const loadHoliday = () => get("holiday").then((v) => { holidayDate = v.holiday?.date || ""; });
 function marketOpen() {
-  const { mins, weekday } = istParts();
-  if (weekday === "Sat" || weekday === "Sun") return false;
+  const { mins, weekday, date } = istParts();
+  if (weekday === "Sat" || weekday === "Sun" || holidayDate === date) return false;
   return mins >= 9 * 60 + 10 && mins <= 15 * 60 + 35; // small buffer around 9:15–15:30
 }
 
@@ -241,12 +244,20 @@ async function kiteLot({ token, exch }) {
   const end = text.indexOf("\n", at + 1);
   const name = csvRow(text.slice(at + 1, end < 0 ? text.length : end).replace(/\r$/, ""))[iName];
   const map = await cached(); // again: another load may have added to it meanwhile
+  // Also note the index lots (NIFTY / BANKNIFTY / SENSEX, nearest expiry) from the same list, so paper trade's
+  // fallback follows NSE / BSE lot changes. No extra download.
+  const iExp = head.indexOf("expiry"), idx = {};
   for (const line of lines) {
-    if (!line.includes(name)) continue;
+    const ix = /^\d+,\d+,"?(NIFTY|BANKNIFTY|SENSEX)\d/.exec(line)?.[1];
+    if (!ix && !line.includes(name)) continue;
     const f = csvRow(line);
     if (f[iName] === name && +f[iLot] > 0) map[+f[iTok]] = +f[iLot];
+    const e = f[iExp] || "";
+    if (ix && f[iName] === ix && +f[iLot] > 0 && e >= today && (!idx[ix] || e < idx[ix].e)) idx[ix] = { e, lot: +f[iLot] };
   }
-  await set({ kiteLots: { date: today, map } });
+  const { idxLots = {} } = await get("idxLots");
+  for (const [k, v] of Object.entries(idx)) idxLots[k] = v.lot;
+  await set({ kiteLots: { date: today, map }, idxLots });
   return map[token] || 1;
 }
 // Only what the AVG window needs: entries for one instrument
@@ -321,6 +332,7 @@ async function fetchChain() {
   const key = `${istParts().date}|${s.underlying}|${expiryLabel}`;
   const { history } = await get("history");
   const h = history && history.key === key ? history : { key, points: [] };
+  await checkHoliday(spot, d.callOi || 0, d.putOi || 0);
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
   h.points.push(point);
@@ -358,6 +370,23 @@ async function fetchChain() {
     historyKey: key,
     at: point.at,
   };
+}
+
+async function checkHoliday(spot, co, po) {
+  const { date, mins } = istParts();
+  const { holiday, still } = await get(["holiday", "still"]);
+  if (holiday?.date === date) { // a manual refresh shows the price moving: not a holiday after all
+    if (spot != null && spot !== holiday.spot) { await chrome.storage.local.remove("holiday"); holidayDate = ""; }
+    return;
+  }
+  if (!marketOpen() || mins < 9 * 60 + 20 || spot == null) return;
+  const same = still?.date === date && still.spot === spot && still.co === co && still.po === po;
+  if (!same) return set({ still: { date, spot, co, po, since: Date.now() } });
+  if (Date.now() - still.since < 10 * 60000) return;
+  holidayDate = date;
+  await set({ holiday: { date, spot } });
+  const { trendOi } = await get("trendOi");
+  if (trendOi?.date === date) await chrome.storage.local.remove("trendOi"); // flat holiday points, not real
 }
 
 // ---------- candles (Fyers history API) ----------
@@ -422,9 +451,9 @@ async function updateLevels() {
   } finally { levelsBusy = false; }
 }
 
-let busy = false, lastFetch = 0;
+let busy = false, lastFetch = 0, again = false;
 async function refresh(force = false) {
-  if (busy) return;
+  if (busy) { if (force) again = true; return; } // e.g. index switched mid-fetch: run once more right after (the next tick then skips, so no extra call)
   if (!force && Date.now() - lastFetch < 20000) return; // several Kite tabs open → don't spam the API
   busy = true;
   try {
@@ -441,12 +470,13 @@ async function refresh(force = false) {
     await setStatus(e.auth ? "need_login" : "error", { message: String(e.message || e) });
   } finally {
     busy = false;
+    if (again) { again = false; refresh(true); }
   }
 }
 
 // ---------- events ----------
 // Runs each time the worker wakes; messages wait for it, so an old token is never used.
-const sessionReady = checkSession().catch(() => {});
+const sessionReady = Promise.all([checkSession(), loadHoliday()]).catch(() => {});
 scheduleSessionCheck();
 // Trending OI keeps filling with no Kite tab open: once a minute in market hours, while logged in, the background
 // fetches the chain itself, unless a fetch already happened in the last 55 s (an open Kite tab asks every 30 s+),
