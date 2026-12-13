@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 12, 2026
+**Last updated:** December 13, 2026
 
 ## 1. About this extension
 
@@ -173,7 +173,7 @@ day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and EMA 9 cross alerts are on, which 15-min breakout alerts already rang today, the
-times of the latest alerts, the day's paper trades (instrument name,
+times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
 profit or loss, kept until the user deletes it) and the paper trade box's
