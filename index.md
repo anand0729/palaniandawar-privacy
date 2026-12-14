@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 13, 2026
+**Last updated:** December 15, 2026
 
 ## 1. About this extension
 
@@ -28,15 +28,10 @@ From the open Zerodha Kite page, read inside the browser only:
 -   The visible price range and on-screen position of the Kite chart,
     read only to line up the Open Interest bars and price lines with the
     chart's price levels
--   When the Volume button is on, the chart's timeframe, its visible time
-    range and the on-screen position of each visible candle, read only to
-    draw one volume bar under each candle
--   When the EMA 9 cross alert is on (a switch in the settings page), the selected chart's name, timeframe and
-    recent candles (time, open, high, low, close), read from the chart
-    already shown on the page, only to work out the 9-candle average
-    (EMA 9) for the cross alert. No extra request is made to Zerodha or
-    Fyers for this
-
+-   When the Volume button or the gap alert is on, the chart's timeframe,
+    its visible time range and the on-screen position of each visible
+    candle, read only to draw one volume bar under each candle and to
+    place the gap boxes
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
 
@@ -62,11 +57,11 @@ When the user clicks a strike in the panel, the extension works out
 Kite's symbol and identification number for that option from the Fyers
 data, and asks the Kite page to open its chart, as Kite does when the user
 picks an instrument. The Kite page then loads that chart from Zerodha.
-It also adds that option to the Kite watchlist shown on the page, by typing
-its name into Kite's own search box and pressing Kite's own Add button,
-unless the watchlist already lists it. For that it reads the instrument
-names shown in that watchlist, inside the browser only. It never deletes
-anything from the watchlist. This places no orders.
+It also types that option's name into Kite's search box on the page, so
+the user can add it to the watchlist with Kite's own + button if they
+wish; the extension never presses that button. This places no orders.
+The extension does not read or change the Kite watchlist, and does not
+read the chart's price candles.
 
 From Fyers (using the user's own Fyers API app and login):
 
@@ -85,6 +80,14 @@ From Fyers (using the user's own Fyers API app and login):
     Fyers live data stream (a WebSocket connection to Fyers' own data
     server, logged in with a key contained in the daily Fyers access
     token)
+-   When the gap alert is on (a switch in the settings page, off unless
+    the user turns it on): the past price candles (time, open, high, low,
+    close) of the instrument whose chart is selected in Kite, at that
+    chart's timeframe, fetched from the Fyers history API when the chart
+    opens; its Fyers identification number (looked up once a day); and its
+    live price from the Fyers live data stream (a WebSocket connection to
+    Fyers' own data server, logged in with a key contained in the daily
+    Fyers access token), used to build the new candles
 
 This information can include financial and authentication-related
 information. Because the extension is used only by its developer, this
@@ -105,9 +108,9 @@ The extension uses the accessed information only to:
     and show it in the panel and on the Kite index chart
 -   Calculate share quantities and average purchase prices from the
     user's Kite position and open orders and the numbers the user types
--   Open the chart of an option in the selected Kite chart, and add it
-    to the Kite watchlist on the page, when the user clicks its strike in
-    the panel
+-   Open the chart of an option in the selected Kite chart, and type its
+    name into Kite's search box, when the user clicks its strike in the
+    panel
 -   Show which Call and Put strikes look easiest to trade in and out of,
     from their buy-sell gap, volume and delta
 -   Combine the data above (Open Interest change, Trending OI, Put/Call
@@ -117,6 +120,14 @@ The extension uses the accessed information only to:
     extra request is made and nothing is sent anywhere
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
+-   Play a sound and show a message when a new candle of the chart
+    selected in Kite opens above or below the previous candle's close by
+    at least the percentage the user set, and draw a box on that chart
+    over each such gap until the price comes back to the previous close
+    (gap alert, off unless the user switches it on). The candles come
+    from Fyers; the extension reads only the chart's timeframe, its
+    on-screen position and the screen position of each visible candle
+    from the Kite page, not its prices
 -   Play a sound and show a message when the index price goes above the
     first 15 minutes' high (or below its low) and the Open Interest bias
     agrees, once per side a day (15-min breakout alert, a switch in the
@@ -132,15 +143,8 @@ The extension uses the accessed information only to:
     chooses the sound and how long it plays, and can try it, in Settings.
     The sounds are made inside the browser; nothing is downloaded, and the
     microphone is not used
--   Play the same sound and show a message when a closed candle of the
-    selected Kite chart crosses EMA 9 (opens on one side and closes on the
-    other) in the same direction as the Open Interest bias already shown
-    in the panel, in market hours on a visible Kite tab while the user is logged
-    in to Fyers in the extension. It is on unless the user switches the
-    EMA 9 cross alert off in the settings page. The candles are not stored or sent anywhere
 -   Each alert message also says, in one short line, why it rang (for
-    example, the strike with the highest Put or Call Open Interest, or the
-    candle's open and close against EMA 9)
+    example, the strike with the highest Put or Call Open Interest)
 -   Offer a paper trade box on Kite chart pages, shown only when the user
     switches it on in the extension's toolbar menu: the user types a number of
     lots and clicks Buy or Exit. This is practice only: no order is placed
@@ -172,7 +176,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and EMA 9 cross alerts are on, which 15-min breakout alerts already rang today, the
+number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and gap alerts are on, the smallest gap sizes chosen for the gap alert, which 15-min breakout alerts already rang today, the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -190,7 +194,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the alert sound, the panel
-opacity, the OI change window and the support / resistance, 15-min breakout and EMA 9 cross alert switches), the salted password hash, and the
+opacity, the OI change window and the support / resistance, 15-min breakout and gap alert switches and gap sizes), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
@@ -202,7 +206,9 @@ synced. Chrome sync is a Google service and is subject to Google's terms
 and privacy policy.
 Chart position information is used on the page as it changes and is not
 stored. Futures volume candles are kept only in the extension's memory
-while a Kite index chart with volume is open, and are not stored.
+while a Kite index chart with volume is open, and are not stored. Gap
+alert candles are kept only in the extension's memory while that chart
+is open, and are not stored.
 
 When the developer loads the extension from a folder on their own
 computer, it can also read the Fyers App ID, Secret ID and other settings
@@ -269,7 +275,8 @@ happens when Chrome next runs.
 
 Each logout removes the saved token, option chain and Open Interest
 data and price lines, closes the live data stream, drops the futures
-volume candles, and clears Fyers login cookies and site data in the
+volume candles and the gap alert candles, closes the gap alert's live
+data stream, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
