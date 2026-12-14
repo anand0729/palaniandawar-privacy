@@ -185,8 +185,12 @@
       <input id="orbAlert" type="checkbox" role="switch" class="sw">
     </div>
     <div class="f side keep">
-      <div><label for="emaAlert">EMA 9 cross alert</label><p class="hint">Sound + message when a closed candle's body crosses EMA 9 and the OI bias agrees (index chart: up cross needs bullish, down cross bearish; PE chart the other way). Minute charts, market hours, while logged in. Applies at once, without Save.</p></div>
-      <input id="emaAlert" type="checkbox" role="switch" class="sw">
+      <div><label for="gapAlert">Gap alert</label><p class="hint">Sound + message when a new candle of the chart selected in Kite opens away from the previous candle's close, plus a box on the chart until price comes back to that close (then dashed). Any minute or day timeframe; NIFTY / BANKNIFTY / SENSEX, F&amp;O and NSE shares. Candles come from your own Fyers login: one call when a chart opens or its timeframe changes, then Fyers' live stream (no API call per candle). Alerts in market hours, while logged in. Off unless switched on. Applies at once, without Save.</p></div>
+      <input id="gapAlert" type="checkbox" role="switch" class="sw">
+    </div>
+    <div class="f two">
+      <div><label for="gapPct">Smallest gap: index, futures, shares (%)</label><input id="gapPct" type="number" min="0" max="10" step="0.01"><p class="hint">Open vs previous close. 0.02% ≈ 5 points, 0.1% ≈ 26 points on NIFTY. Applies at once.</p></div>
+      <div><label for="gapPctOpt">Smallest gap: options (%)</label><input id="gapPctOpt" type="number" min="0" max="10" step="0.1"><p class="hint">Options move more, so a bigger %. Applies at once.</p></div>
     </div>
     <div class="f side">
       <div><label for="alertSound">Alert sound</label><p class="hint">▶ plays the up sound, then the down sound. Press Save to keep it.</p></div>

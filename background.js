@@ -572,3 +572,5 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 
 // Live futures volume for the Kite index chart (Fyers history + live stream), in its own file
 importScripts("volfeed.js");
+// Gap alert: candles of the chart selected in Kite (Fyers history only), in its own file
+importScripts("gapfeed.js");

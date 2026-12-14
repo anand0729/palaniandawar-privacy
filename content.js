@@ -356,7 +356,6 @@
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
-  let emaSent = null, emaSeen = {}; // EMA 9 cross alert (see Alerts)
   let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
 
   // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel
@@ -395,8 +394,8 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
-    syncEma();
     syncOverlay();
+    syncGap();
     setTitle();
   }
   // AVG and Trend OI open in their own small windows (their buttons toggle, × closes)
@@ -453,7 +452,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "emaAlert", "srAlert", "orbAlert", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -462,9 +461,10 @@
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
     ui.line15 = v.line15 ?? (v.chartLines !== false);
     ui.chartVol = !!v.chartVol; // off unless switched on
-    ui.emaAlert = v.emaAlert !== false; // on unless switched off
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
+    ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
+    ui.gapPct = v.gapPct ?? 0.1; ui.gapPctOpt = v.gapPctOpt ?? 2;
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -689,97 +689,20 @@
     const k = kiteOption(lastSnap?.rows.find((r) => r.strike === strike)?.[side]);
     if (!k) return toast("Can't open this chart yet. Press refresh in the panel and try again.", "");
     window.postMessage({ source: "palani-open", ...k }, location.origin);
-    wlQueue = wlQueue.then(() => watchlistAdd(k)).catch(() => {});
+    searchFill(k);
+  }
+  // The same option is typed into Kite's search box (top left), so the user can add it to the watchlist with Kite's
+  // own + button. The extension only types: it never presses + or anything else, and doesn't read the watchlist.
+  function searchFill(k) {
+    let m = /^([A-Z]+)\d{2}[1-9OND]\d{2}(\d+(?:\.\d+)?)(CE|PE)$/.exec(k.sym) || /^([A-Z]+)\d{2}[A-Z]{3}(\d+(?:\.\d+)?)(CE|PE)$/.exec(k.sym);
+    const inp = document.querySelector('input[placeholder^="Search eg"], .omnisearch input');
+    if (!m || !inp || !inp.offsetParent) return; // not an option, or the search box isn't on screen
+    inp.focus();
+    inp.value = `${m[1]} ${m[2]} ${m[3]}`;
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+    inp.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: m[3].slice(-1) }));
   }
 
-  // ---- the same strike also goes into Kite's watchlist (top left), using Kite's own buttons ----
-  //   The strike is typed into Kite's search box and added with the result's Add (+) button
-  //   Nothing is deleted (you do that yourself). Nothing happens if the watchlist isn't on screen.
-  let wlQueue = Promise.resolve();
-  const wlSleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  async function wlWait(fn, ms = 3000) {
-    for (const end = Date.now() + ms; Date.now() < end; await wlSleep(80)) { const v = fn(); if (v) return v; }
-    return null;
-  }
-  const wlText = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
-  const MON = { 1: "JAN", 2: "FEB", 3: "MAR", 4: "APR", 5: "MAY", 6: "JUN", 7: "JUL", 8: "AUG", 9: "SEP", O: "OCT", N: "NOV", D: "DEC" };
-  // NIFTY26D0825750CE (weekly: "NIFTY 8th DEC 25750 CE") · NIFTY26DEC25750CE (monthly: "NIFTY DEC 25750 CE")
-  function wlOption(sym) {
-    let m = /^([A-Z]+)\d{2}([1-9OND])(\d{2})(\d+(?:\.\d+)?)(CE|PE)$/.exec(sym);
-    if (m) return { root: m[1], strike: m[4], type: m[5],
-      re: new RegExp(`\\b${m[1]} ${+m[3]} ?(?:st|nd|rd|th).{0,8}?\\b${MON[m[2]]} ${m[4]} ?${m[5]}\\b`, "i") };
-    m = /^([A-Z]+)\d{2}([A-Z]{3})(\d+(?:\.\d+)?)(CE|PE)$/.exec(sym);
-    if (m) return { root: m[1], strike: m[3], type: m[4], re: new RegExp(`\\b${m[1]} ${m[2]} ${m[3]} ?${m[4]}\\b`, "i") };
-    return null;
-  }
-  // A watchlist name looks like "NIFTY 8th DEC 25750 PE", "NIFTY DEC 26000 CE" or "NIFTY 27JAN 26000 CE"
-  const OPT_NAME = /^[A-Z][A-Z0-9&-]*(?: \d{1,2} ?(?:st|nd|rd|th))?.{0,6}? (?:\d{2})?[A-Z]{3} \d+(?:\.\d+)? ?(?:CE|PE)$/;
-  // Watchlist rows: found by their option names, only in the sidebar column under Kite's search box
-  function wlRows(inp) {
-    let side = inp;
-    while (side.parentElement && side.getBoundingClientRect().width < 350) side = side.parentElement;
-    const sr = side.getBoundingClientRect(), L = sr.left - 12, R = sr.right + 12;
-    const scope = document.querySelector('aside[aria-label="Marketwatch"]') || document.body; // Kite's watchlist column
-    const names = [...scope.querySelectorAll("span, div, a, p")].filter((el) => {
-      if (el.closest(".omnisearch, .omnisearch-results") || !el.offsetParent) return false;
-      const b = el.getBoundingClientRect();
-      if (b.left < L || b.right > R || b.top < sr.bottom) return false;
-      if (!OPT_NAME.test(wlText(el))) return false;
-      return ![...el.children].some((c) => wlText(c) === wlText(el)); // innermost element with the full name
-    });
-    // Each row: climb from the name while the parent holds only this one name, stays in the column
-    // and is still one row high (else the last row left would grow into the whole watchlist panel)
-    return names.map((n) => {
-      let row = n;
-      const maxH = Math.max(70, n.getBoundingClientRect().height * 3);
-      while (row.parentElement && row.parentElement !== scope && row.parentElement !== document.body) {
-        const pb = row.parentElement.getBoundingClientRect();
-        if (pb.left < L || pb.right > R || pb.height > maxH || names.some((o) => o !== n && row.parentElement.contains(o))) break;
-        row = row.parentElement;
-      }
-      return { row, name: n, text: wlText(n) };
-    });
-  }
-  function wlHover(el, upTo) {
-    const chain = [];
-    for (let e = el; e; e = e.parentElement) { chain.unshift(e); if (e === upTo) break; }
-    for (const e of chain) for (const t of ["pointerover", "mouseover", "pointerenter", "mouseenter", "mousemove"])
-      e.dispatchEvent(new MouseEvent(t, { bubbles: !t.endsWith("enter"), cancelable: true, view: window }));
-  }
-  function wlClick(el) {
-    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
-  }
-  // A button found by its tooltip ("Delete (del)", "Add") in any attribute, or by its icon's class
-  function wlButton(row, re, iconRe) {
-    for (const el of row.querySelectorAll("*")) {
-      if ([...el.attributes].some((a) => a.name !== "class" && re.test(a.value.trim()))) return el.closest("button") || el;
-    }
-    for (const el of row.querySelectorAll("[class]")) {
-      if (iconRe.test(el.getAttribute("class"))) return el.closest("button") || el;
-    }
-    return null;
-  }
-  async function watchlistAdd(k) {
-    const opt = wlOption(k.sym);
-    const inp = document.querySelector('input[placeholder^="Search eg"], .omnisearch input');
-    if (!opt || !inp || !inp.offsetParent) return; // not an option, or the watchlist isn't on screen
-    if (inp.value) { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.blur(); await wlSleep(200); }
-    if (wlRows(inp).some((o) => opt.re.test(o.text))) return; // already in the watchlist
-    inp.focus(); wlClick(inp);
-    inp.value = `${opt.root} ${opt.strike} ${opt.type}`;
-    inp.dispatchEvent(new Event("input", { bubbles: true }));
-    inp.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: opt.type.slice(-1) }));
-    const hit = await wlWait(() => [...document.querySelectorAll(".omnisearch-results li, .omnisearch li, .search-result-item")]
-      .find((li) => opt.re.test(wlText(li))));
-    const done = () => { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.blur(); };
-    if (!hit) { done(); return toast(`Watchlist: ${k.sym} not found in Kite's search`, ""); }
-    wlHover(hit, hit); await wlSleep(120);
-    const add = wlButton(hit, /^add\b/i, /icon-plus|icon-add/);
-    if (!add) { done(); return toast("Watchlist: couldn't find Kite's Add button", ""); }
-    wlClick(add);
-    await wlWait(() => wlRows(inp).some((o) => opt.re.test(o.text)), 2500);
-    done();
-  }
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data?.source === "palani-bridge" && e.data.opened === false) toast(`Could not open the chart: ${e.data.reason}`, "");
   });
@@ -977,9 +900,13 @@
     .ln b{position:absolute;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
     .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{left:250px;background:#7c4dcc}
-  </style><div id="ov"></div>`;
-  const ovEl = ovRoot.getElementById("ov");
+    .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
+    .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}
+  </style><div id="ov"></div><div id="gp"></div>`;
+  const ovEl = ovRoot.getElementById("ov"), gpEl = ovRoot.getElementById("gp");
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
+  // Gap alert state (see "Gap alert" below): candles from the background, the selected chart's position from the bridge
+  const gp = { on: false, port: null, want: "", res: null, geo: null, bars: [], err: "", status: "", seen: null, shift: 0, shiftFor: "" };
 
   // ---- Volume bars: the index's futures volume (background volfeed.js: Fyers history + live stream) ----
   // Drawn on a canvas along the bottom of the index chart's price pane, one bar under each candle.
@@ -1131,10 +1058,15 @@
   }
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-bridge") return;
-    if (e.data.ema) { emaCheck(e.data.ema); return; }
     if (e.data.hello) { // bridge (re)loaded → tell it again what we need
-      emaSent = null; syncEma();
       if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted, vol: ovVol }, location.origin);
+      if (gp.on) window.postMessage({ source: "palani-gap", on: true }, location.origin);
+      return;
+    }
+    if (e.data.gapGeo) {
+      gp.geo = e.data.gapGeo;
+      if (gp.geo.ok && gp.geo.res) gp.res = volResKey(gp.geo.res); // kept while the chart is briefly hidden
+      syncGap();
       return;
     }
     if (e.data.opened === false) return; // answer to a strike click, handled there
@@ -1153,11 +1085,12 @@
   function drawOverlay() {
     const note = $("ovl");
     drawVol();
-    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = ""; return; }
+    drawGap();
+    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = gapNote(); return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
     const why = !g || ok ? "" : g.ok ? "use normal/log scale" : g.reason; // only say something when it can't draw
-    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "");
+    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + gapNote();
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
@@ -1191,6 +1124,142 @@
       html += bar("oc", r.ce?.oi || 0, delta(src, r, "ce"), y - bh) + bar("op", r.pe?.oi || 0, delta(src, r, "pe"), y);
     }
     ovEl.innerHTML = html;
+  }
+
+  // =====================================================================
+  // Gap alert (Settings → Panel, off by default): a new candle of the chart selected in Kite opens away from the
+  // previous candle's close by at least the % set there (one % for index / F&O futures / shares, one for options).
+  //   Candles: background gapfeed.js, from the user's own Fyers login (one history call per chart, then the live
+  //   stream; nothing read from Kite's prices).
+  //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
+  //   previous close (filled: dashed and faded). The alert rings once, for the candle that just started, in market hours.
+  // =====================================================================
+  const FY_INDEX = { "NIFTY 50": "NSE:NIFTY50-INDEX", "NIFTY BANK": "NSE:NIFTYBANK-INDEX", "SENSEX": "BSE:SENSEX-INDEX",
+                     "NIFTY FIN SERVICE": "NSE:FINNIFTY-INDEX", "NIFTY MID SELECT": "NSE:MIDCPNIFTY-INDEX" };
+  function fyOf(ins) { // Kite instrument → Fyers symbol (same contract names for F&O)
+    if (!ins) return null;
+    const s = String(ins.sym).toUpperCase();
+    if (ins.exch === "INDICES") return FY_INDEX[s] || null;
+    if (!/^[A-Z0-9&_-]+$/.test(s)) return null;
+    if (/^NFO-/.test(ins.exch)) return "NSE:" + s;
+    if (/^BFO-/.test(ins.exch)) return "BSE:" + s;
+    if (ins.exch === "NSE") return `NSE:${s}-EQ`;
+    return null; // BSE shares, commodities, currencies: not offered
+  }
+  const gapResOk = (r) => r === "D" || (r >= 1 && r <= 240);
+  function syncGap() {
+    const on = !!ui.gapAlert && ui.loggedIn && host.style.display !== "none" && !!currentInstrument();
+    if (on !== gp.on) {
+      gp.on = on;
+      window.postMessage({ source: "palani-gap", on }, location.origin);
+      if (!on) { gp.geo = null; gp.res = null; }
+    }
+    const fy = on ? fyOf(currentInstrument()) : null;
+    const w = fy && gapResOk(gp.res) ? `${fy}|${gp.res}` : "";
+    if (w !== gp.want) {
+      Object.assign(gp, { want: w, bars: [], err: "", status: "", seen: null, shiftFor: "" });
+      if (w) gapPost();
+      else if (gp.port) { try { gp.port.disconnect(); } catch (e) { /* gone */ } gp.port = null; }
+    }
+    drawOverlay();
+  }
+  function gapPost() {
+    if (!alive() || !gp.want) return;
+    if (!gp.port) {
+      try { gp.port = X.runtime.connect({ name: "gap" }); } catch (e) { gp.port = null; return; }
+      gp.port.onMessage.addListener(gapOnMsg);
+      gp.port.onDisconnect.addListener(() => { // the background restarted: ask again
+        gp.port = null;
+        if (gp.want && alive()) setTimeout(() => { if (gp.want && !gp.port) gapPost(); }, 1000);
+      });
+    }
+    const i = gp.want.lastIndexOf("|");
+    try { gp.port.postMessage({ want: { fy: gp.want.slice(0, i), res: gp.want.slice(i + 1) } }); } catch (e) { gp.port = null; }
+  }
+  setInterval(() => { if (gp.port) try { gp.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
+  function gapOnMsg(m) {
+    if (!m || `${m.fy}|${m.res}` !== gp.want) return;
+    if (m.t === "gap") { gp.bars = Array.isArray(m.bars) ? m.bars : []; gp.err = m.err || ""; gp.status = m.status || ""; gapCheck(); }
+    else if (m.t === "gapBar" && Array.isArray(m.bar)) { // the candle being formed (live from the stream)
+      const last = gp.bars[gp.bars.length - 1];
+      if (last && last[0] === m.bar[0]) gp.bars[gp.bars.length - 1] = m.bar;
+      else if (!last || m.bar[0] > last[0]) { gp.bars = [...gp.bars, m.bar]; gapCheck(); }
+    } else if (m.t === "gapStatus") gp.status = m.status || "";
+    else return;
+    drawOverlay();
+  }
+  // Every gap in the candles we have: [key, open, high, low, close] rows, oldest first
+  function gapList() {
+    const b = gp.bars, out = [], opt = /-OPT$/.test(currentInstrument()?.exch || "");
+    const min = Math.max(0, +(opt ? ui.gapPctOpt : ui.gapPct) || 0);
+    for (let i = 1; i < b.length; i++) {
+      const pc = b[i - 1][4], o = b[i][1];
+      if (!(pc > 0) || !(o > 0) || o === pc) continue;
+      const pct = (Math.abs(o - pc) / pc) * 100;
+      if (pct < min) continue;
+      const up = o > pc;
+      let fill = null; // first candle that trades back to the previous close
+      for (let j = i; j < b.length; j++) if (up ? b[j][3] <= pc : b[j][2] >= pc) { fill = b[j][0]; break; }
+      out.push({ k: b[i][0], pc, o, up, pct, fill });
+    }
+    return out;
+  }
+  const gapSeed = () => { if (gp.seen) for (const g of gapList()) gp.seen.add(g.k); };
+  function gapCheck() {
+    if (!gp.bars.length) return;
+    const list = gapList(), last = gp.bars[gp.bars.length - 1][0], res = gp.res;
+    if (!gp.seen) { gp.seen = new Set(list.map((g) => g.k)); return; } // first look: gaps already there don't ring
+    for (const g of list) {
+      if (gp.seen.has(g.k)) continue;
+      gp.seen.add(g.k);
+      const fresh = res === "D" ? g.k === istDate() : Date.now() / 1000 - g.k < res * 60 + 120;
+      if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
+      const name = String(currentInstrument()?.sym || "").replace(/^[A-Z]+:/, "");
+      fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(2)}%)`, g.up,
+        `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}; the one before closed at ${g.pc.toFixed(2)}`);
+    }
+  }
+  function gapNote() {
+    if (!gp.on) return "";
+    const ins = currentInstrument();
+    const t = ins && !fyOf(ins) ? "not offered for this chart"
+      : gp.geo?.ok && !gapResOk(volResKey(gp.geo.res)) ? "minute or day chart only"
+      : gp.err || gp.status || (gp.geo && !gp.geo.ok ? gp.geo.reason : "");
+    return t ? ` · gap: ${t}` : "";
+  }
+  function drawGap() {
+    const g = gp.geo, res = gp.res;
+    if (!gp.want || !g?.ok || !gp.bars.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
+    const { from, to, top, height } = g, Lg = Math.log;
+    const yOf = g.mode === 1 && from > 0 ? (p) => top + ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => top + ((to - p) / (to - from)) * height;
+    const list = g.bars.filter((b) => b[0] != null);
+    // Kite's times should be real UTC; if they were shifted to IST, the shift that matches our candles wins (checked once)
+    if (gp.shiftFor !== gp.want && res !== "D") {
+      const have = new Set(gp.bars.map((b) => b[0]));
+      let best = 0, hits = 0;
+      for (const sh of [0, -19800, 19800]) {
+        const n = list.reduce((a, b) => a + (have.has(volKeyOf(+b[0] + sh, res)) ? 1 : 0), 0);
+        if (n > hits) { hits = n; best = sh; }
+      }
+      if (hits) { gp.shift = best; gp.shiftFor = gp.want; }
+    }
+    const sh = res === "D" ? 0 : gp.shift;
+    const xs = list.map(([t, x]) => [volKeyOf(+t + sh, res), x]);
+    const xOf = new Map(xs), first = xs[0][0], half = (g.spacing || 6) / 2, L = g.left, Rt = g.left + g.width;
+    let html = "";
+    for (const gap of gapList().slice(-40)) {
+      let x0 = xOf.get(gap.k);
+      if (x0 == null) { if (gap.k < first) x0 = L; else continue; } else x0 -= half; // started left of the screen: from the edge
+      let x1 = gap.fill == null ? Rt : xOf.get(gap.fill);
+      if (x1 == null) { if (gap.fill < first) continue; x1 = Rt; } else x1 += half; // filled off screen: left = gone, right = to the edge
+      x0 = Math.max(L, x0); x1 = Math.min(Rt, x1);
+      let y0 = yOf(Math.max(gap.o, gap.pc)), y1 = yOf(Math.min(gap.o, gap.pc));
+      if (x1 <= x0 || y1 < top || y0 > top + height) continue;
+      y0 = Math.max(top, y0); y1 = Math.min(top + height, y1);
+      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
+              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"></div>`;
+    }
+    gpEl.innerHTML = html;
   }
 
   // =====================================================================
@@ -1686,44 +1755,6 @@
     fire(`${key}|${today}`, `${up ? "▲" : "▼"} ${u} ${p.toFixed(2)} broke the 15-min ${up ? "high" : "low"} ${lv} · look for ${up ? "CE" : "PE"}`, up,
       `Why: price went ${up ? "above" : "below"} the first 15 minutes' ${up ? "high" : "low"} (${lv}) and OI ${up ? "▲ bullish" : "▼ bearish"} agrees`);
   }
-  // EMA 9 cross: the bridge sends the selected chart's candles each time one closes (read from the chart: no API call).
-  // Cross = the closed candle's body cuts EMA 9: it opens on one side and closes on the other (any size).
-  // A wick through the line, or a candle that only touches it, doesn't count.
-  // OI must agree: on the index (or its futures / CE) an up cross needs ▲ bullish and a down cross ▼ bearish;
-  // on a PE chart it's the other way round. ◆ neutral or no OI yet → no alert. Other charts have no OI: no check.
-  function emaOiOk(sym, up) {
-    const name = String(sym).toUpperCase().replace(/^[A-Z]+:/, "");
-    const u = IDX.find(([re]) => re.test(name))?.[1];
-    if (!u) return { ok: true, note: "" }; // not NIFTY / BANKNIFTY / SENSEX: no OI here
-    if (!oiBias || oiBias.u !== u || Date.now() - oiBias.at > 6 * 60000) return { ok: false };
-    const want = (up ? 1 : -1) * (/\dPE$/.test(name) ? -1 : 1);
-    return { ok: oiBias.dir === want, note: `OI ${oiBias.dir > 0 ? "▲ bullish" : "▼ bearish"} agrees` };
-  }
-  function syncEma() {
-    const on = !!ui.emaAlert && ui.loggedIn && host.style.display !== "none";
-    if (on === emaSent) return;
-    emaSent = on;
-    window.postMessage({ source: "palani-ema", on }, location.origin);
-  }
-  function emaCheck({ sym, res, rows }) {
-    if (!ui.emaAlert || !alertsLive() || !sessionOpen() || !Array.isArray(rows) || !(res > 0)) return;
-    const closed = rows.slice(0, -1), n = closed.length; // the last row is the candle still forming
-    if (n < 30) return;
-    const k = `${sym}|${res}`, t = closed[n - 1][0], was = emaSeen[k];
-    emaSeen[k] = t;
-    if (was == null || t <= was || Date.now() / 1000 - t > res * 120 + 60) return; // first look, or not a fresh close
-    const a = 2 / 10, ema = [];
-    let e = closed.slice(0, 9).reduce((x, r) => x + r[4], 0) / 9;
-    closed.forEach((r, i) => { if (i >= 9) e = r[4] * a + e * (1 - a); ema[i] = e; });
-    const [, o, , , c] = closed[n - 1], eNow = ema[n - 1];
-    const up = o < eNow && c > eNow, dn = o > eNow && c < eNow;
-    if (!up && !dn) return;
-    const oi = emaOiOk(sym, up);
-    if (!oi.ok) return;
-    const name = String(sym).replace(/^[A-Z]+:/, "");
-    fire(`ema|${k}|${t}`, `${up ? "▲" : "▼"} ${name} ${c.toFixed(2)} crossed ${up ? "above" : "below"} EMA 9`, up,
-      `Why: ${res} min candle opened ${o.toFixed(2)} and closed ${c.toFixed(2)}, ${up ? "above" : "below"} EMA 9 ${eNow.toFixed(2)} · ${oi.note || "no OI check for this chart"}`);
-  }
   // =====================================================================
   // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy / Exit.
   // Shown only when "Paper trade" is switched on in the toolbar popup (storage "paperOn", off by default).
@@ -1916,9 +1947,14 @@
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
-    if (ch.emaAlert) { ui.emaAlert = ch.emaAlert.newValue !== false; applyLook(); }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
+    if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; syncGap(); }
+    if (ch.gapPct || ch.gapPctOpt) {
+      if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0;
+      if (ch.gapPctOpt) ui.gapPctOpt = +ch.gapPctOpt.newValue || 0;
+      gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
+    }
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); renderSignal(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
@@ -1926,7 +1962,7 @@
     if (ch.alertSecs) ui.alertSecs = +ch.alertSecs.newValue;
     if (ch.intervalSec) { ui.intervalSec = +ch.intervalSec.newValue; nextAt = Date.now() + ui.intervalSec * 1000; }
     if (ch.snapshot?.newValue) nextAt = Date.now() + ui.intervalSec * 1000;
-    if (ch.enabled) host.style.display = ch.enabled.newValue === false ? "none" : "";
+    if (ch.enabled) { host.style.display = ch.enabled.newValue === false ? "none" : ""; syncGap(); }
     if (ch.snapshot || ch.status || ch.enabled || ch.deltaMode || ch.opacity) {
       chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
     }

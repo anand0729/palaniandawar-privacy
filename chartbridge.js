@@ -65,8 +65,9 @@
 
   // Volume bars: the chart's timeframe, its visible time range and the screen x of every visible candle.
   // x comes from TradingView's own time scale (coordinateToTime), so it is exact however the chart is zoomed or scrolled.
-  let barCache = { sig: "", bars: null, spacing: 0 };
-  function candleGeo(chart, r, offX) {
+  const barCaches = { idx: { sig: "", bars: null, spacing: 0 }, gap: { sig: "", bars: null, spacing: 0 } };
+  function candleGeo(chart, r, offX, which = "idx") {
+    let barCache = barCaches[which];
     const out = { res: "", vr: null };
     try { out.res = String(chart.resolution() || ""); } catch (e) { /* not available */ }
     try { const v = chart.getVisibleRange(); if (v && isFinite(v.from) && isFinite(v.to)) out.vr = { from: v.from, to: v.to }; } catch (e) { /* not available */ }
@@ -94,7 +95,7 @@
         else if (spacing && i === runs.length - 1 && b + step > W) c = a - step / 2 + spacing / 2; // cut by the right edge
         return [t, Math.round((left + c) * 10) / 10];
       });
-      barCache = { sig, bars, spacing };
+      barCache = barCaches[which] = { sig, bars, spacing };
     }
     return { ...out, bars: barCache.bars, spacing: barCache.spacing };
   }
@@ -134,6 +135,8 @@
   }
 
   function tick() {
+    if (gapOn) gapTick();
+    if (!idx) return;
     let out;
     try {
       if (!hit || Date.now() - hitAt > 3000) { hit = findApi(window, 0, 0, 0); hitAt = Date.now(); } // re-find now and then (Kite is a single-page app)
@@ -196,53 +199,49 @@
   // The content script says when it wants geometry (Chart button on, a chart open) and for which index; idle otherwise.
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-cs") return;
-    if (e.data.want) {
-      idx = e.data.want; volOn = !!e.data.vol; last = ""; tick();
-      if (!timer) timer = setInterval(tick, 250);
-    }
-    if (!e.data.want && timer) { clearInterval(timer); timer = null; }
+    idx = e.data.want || null; volOn = !!e.data.vol; last = "";
+    runTimer();
   });
-  // EMA 9 cross alert: the candles of the selected chart, read from the chart itself (no Fyers or Kite call).
-  // Sent only when a candle closes (or the chart / timeframe changes); the content script works out EMA 9.
-  let emaOn = false, emaTimer = null, emaLast = "", emaBusy = false;
-  function emaCols(schema) { // column of time, open, high, low, close in exportData's rows
-    const c = { t: 0, o: 1, h: 2, l: 3, c: 4 };
-    (schema || []).forEach((f, i) => {
-      const n = String(f?.plotTitle || f?.type || "").toLowerCase();
-      if (n === "time") c.t = i;
-      else if (f?.sourceType === "series" && ["open", "high", "low", "close"].includes(n)) c[n[0]] = i;
-    });
-    return c;
+  function runTimer() {
+    if ((idx || gapOn) && !timer) { timer = setInterval(tick, 250); tick(); }
+    else if (idx || gapOn) tick();
+    if (!idx && !gapOn && timer) { clearInterval(timer); timer = null; }
   }
-  async function emaTick() {
-    if (emaBusy || document.hidden) return;
-    emaBusy = true;
+
+  // Gap alert: where the selected chart is on screen, its timeframe and the screen x of each visible candle, so the
+  // content script can draw the gap boxes. Only positions and times: the prices come from Fyers, not from this chart.
+  let gapOn = false, gapLast = "";
+  function gapTick() {
+    let out;
     try {
       if (!hit || Date.now() - hitAt > 3000) { hit = findApi(window, 0, 0, 0); hitAt = Date.now(); }
-      const chart = hit?.api.activeChart();
-      const res = String(chart?.resolution?.() || "");
-      if (!chart || !/^\d+$/.test(res) || +res > 240 || typeof chart.exportData !== "function") return; // minute charts only
-      const from = Math.floor(Date.now() / 1000) - 400 * +res * 60; // enough candles to settle EMA 9
-      const out = await chart.exportData({ includeTime: true, includeSeries: true, includedStudies: [], from });
-      const c = emaCols(out?.schema), rows = [];
-      for (const r of out?.data || []) {
-        let t = +r[c.t];
-        if (t > 1e12) t = Math.round(t / 1000);
-        const row = [t, +r[c.o], +r[c.h], +r[c.l], +r[c.c]];
-        if (row.every(isFinite)) rows.push(row);
+      if (!hit) out = { ok: false, reason: "chart not found" };
+      else {
+        const charts = allCharts(hit.api);
+        let boxes = [...hit.doc.querySelectorAll(".chart-container")];
+        if (boxes.length !== charts.length) boxes = [...hit.doc.querySelectorAll("table.chart-markup-table")];
+        const i = charts.length < 2 ? 0 : boxes.length === charts.length ? boxes.findIndex((b) => b.classList.contains("active")) : -1;
+        const root = charts.length < 2 ? hit.doc : boxes[i];
+        const chart = charts.length < 2 ? hit.api.activeChart() : charts[i];
+        const rng = chart && root ? priceRange(chart) : null;
+        const r = root ? paneEl(root)?.getBoundingClientRect() : null;
+        if (!root || !chart) out = { ok: false, reason: "chart position not readable" };
+        else if (!rng) out = { ok: false, reason: "price scale not readable" };
+        else if (!r || r.width < 50 || r.height < 50) out = { ok: false, reason: "chart hidden" };
+        else out = {
+          ok: true, sym: sym(chart), from: rng.from, to: rng.to, mode: rng.mode,
+          left: Math.round(hit.offX + r.left), top: Math.round(hit.offY + r.top),
+          width: Math.round(r.width), height: Math.round(r.height), ...candleGeo(chart, r, hit.offX, "gap"),
+        };
       }
-      const symbol = sym(chart), sig = [symbol, res, rows.length > 1 ? rows[rows.length - 2][0] : 0].join("|");
-      if (sig === emaLast || rows.length < 30) return;
-      emaLast = sig;
-      post({ ema: { sym: symbol, res: +res, rows: rows.slice(-200) } });
-    } catch (e) { hit = null; }
-    finally { emaBusy = false; }
+    } catch (e) { hit = null; out = { ok: false, reason: "chart error" }; }
+    const sig = JSON.stringify(out);
+    if (sig !== gapLast) { gapLast = sig; post({ gapGeo: out }); }
   }
   window.addEventListener("message", (e) => {
-    if (e.source !== window || e.data?.source !== "palani-ema") return;
-    emaOn = !!e.data.on; emaLast = "";
-    if (emaOn && !emaTimer) { emaTimer = setInterval(emaTick, 3000); emaTick(); }
-    if (!emaOn && emaTimer) { clearInterval(emaTimer); emaTimer = null; }
+    if (e.source !== window || e.data?.source !== "palani-gap") return;
+    gapOn = !!e.data.on; gapLast = "";
+    runTimer();
   });
   post({ hello: true });
 })();
