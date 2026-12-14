@@ -88,6 +88,16 @@ From Fyers (using the user's own Fyers API app and login):
     live price from the Fyers live data stream (a WebSocket connection to
     Fyers' own data server, logged in with a key contained in the daily
     Fyers access token), used to build the new candles
+-   While the support / resistance alert, the 15-min breakout alert or
+    the Signal window is on, in market hours on a visible Kite tab: the
+    index's live price, and while the Signal window is open, the live
+    price of the option strike it names (identified by its Fyers number
+    from the option chain already fetched), both from the Fyers live
+    data stream; kept in memory only
+
+The Volume button, the gap alert and these live prices share one live
+data stream: the extension never opens more than one connection to
+Fyers' data server.
 
 This information can include financial and authentication-related
 information. Because the extension is used only by its developer, this
@@ -234,6 +244,11 @@ only while the user is logged in, and only when:
     stream to Fyers stays open while such a chart is open, and closes
     about 20 seconds after it is closed, the Volume button is turned off,
     the market closes, or the user logs out of Fyers
+-   in market hours, the one live data stream to Fyers stays open while
+    the Volume button, the gap alert, the support / resistance alert,
+    the 15-min breakout alert or the Signal window needs it, and closes
+    about 20 seconds after none does, the market closes, or the user
+    logs out of Fyers; prices from the stream make no API requests
 
 These requests go to Zerodha's and Fyers' services, not to a server
 operated by the extension developer.
@@ -275,8 +290,7 @@ happens when Chrome next runs.
 
 Each logout removes the saved token, option chain and Open Interest
 data and price lines, closes the live data stream, drops the futures
-volume candles and the gap alert candles, closes the gap alert's live
-data stream, and clears Fyers login cookies and site data in the
+volume candles and the gap alert candles, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
 latest alerts, calculator inputs, and window positions and sizes are
