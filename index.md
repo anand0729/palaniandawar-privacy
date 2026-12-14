@@ -126,8 +126,10 @@ The extension uses the accessed information only to:
 -   Combine the data above (Open Interest change, Trending OI, Put/Call
     ratio, the 15-minute and previous day's high/low, max pain) into a
     likely direction and a suggested strike in the Signal window. This is
-    worked out in the browser from data the extension already has; no
-    extra request is made and nothing is sent anywhere
+    worked out in the browser from data the extension already has, with
+    the index price and the suggested strike's price kept up to date from
+    the Fyers live data stream; no extra API request is made and nothing
+    is sent anywhere
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
 -   Play a sound and show a message when a new candle of the chart
@@ -142,14 +144,17 @@ The extension uses the accessed information only to:
     first 15 minutes' high (or below its low) and the Open Interest bias
     agrees, once per side a day (15-min breakout alert, a switch in the
     settings page). It uses the same first-15-minutes high/low, fetched
-    from Fyers even when the line is not drawn
+    from Fyers even when the line is not drawn, and the live index price
+    from the Fyers live data stream
 -   Draw the index's futures volume along the bottom of the Kite index
     chart, one bar under each candle, updated live during market hours,
     when the Volume button is switched on (it is off unless the user
     turns it on)
 -   Play a sound and show a message when the index price reaches a support
-    or resistance level. These alerts are always on in market hours, on a visible Kite
-    tab while the user is logged in to Fyers in the extension. The user
+    or resistance level, using the live index price from the Fyers live
+    data stream. These alerts are on unless switched off in the settings
+    page, and work in market hours, on a visible Kite tab while the user
+    is logged in to Fyers in the extension. The user
     chooses the sound and how long it plays, and can try it, in Settings.
     The sounds are made inside the browser; nothing is downloaded, and the
     microphone is not used
