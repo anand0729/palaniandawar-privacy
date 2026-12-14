@@ -356,6 +356,9 @@
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
+  // Live index price and Signal's strike price from the shared Fyers stream (background livefeed.js); see "Live prices"
+  const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "" };
+  let sgHtml = ""; // the Signal window's last HTML
   let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
 
   // Keep Kite's keyboard shortcuts (B/S/…) from firing while typing in the panel
@@ -1371,7 +1374,8 @@
   function renderSignal() {
     if (!ui.sgOpen) return;
     const snap = lastSnap, box = $("sgBody");
-    if (!snap || !snap.rows?.length) { $("sgTitle").textContent = "Signal"; box.innerHTML = `<div class="msg">Waiting for OI data…</div>`; return; }
+    livePx.optTok = "";
+    if (!snap || !snap.rows?.length) { $("sgTitle").textContent = "Signal"; box.innerHTML = `<div class="msg">Waiting for OI data…</div>`; sgHtml = ""; return; }
     $("sgTitle").textContent = `${snap.underlying} Signal`;
     const { rows, p } = signalRows(snap);
     const score = rows.reduce((t, r) => t + r.sc, 0), dir = score >= 3 ? 1 : score <= -3 ? -1 : 0;
@@ -1392,7 +1396,9 @@
         const atm = snap.rows.reduce((a, r) => (Math.abs(r.strike - p) < Math.abs(a.strike - p) ? r : a));
         x = { k: atm.strike }; why = "ATM (no strike passed the volume / gap check)";
       }
-      const ltp = snap.rows.find((r) => r.strike === x.k)?.[side]?.ltp;
+      const o = snap.rows.find((r) => r.strike === x.k)?.[side];
+      livePx.optTok = o?.fyToken || ""; // its price comes live from the stream (once asked for), else from the last refresh
+      const ltp = (livePx.optPx != null && livePx.opt === livePx.optTok && livePx.optTok && Date.now() - livePx.at < 60000 ? livePx.optPx : null) ?? o?.ltp;
       const lv = levels && levels.underlying === snap.underlying && levels.date === istDate() ? levels : null;
       const tgt = dir > 0 ? (res?.strike > p ? res.strike : null) : (sup?.strike < p ? sup.strike : null);
       const stops = dir > 0 ? [sup?.strike, lv?.orl].filter((v) => v != null && v < p) : [res?.strike, lv?.orh].filter((v) => v != null && v > p);
@@ -1408,7 +1414,7 @@
       const v5 = fiveMinAgo(snap, lastHistory)?.v;
       if (v5 && snap.vix > v5 * 1.02) html += `<div class="tonote" style="color:#e0a82e;border:0">VIX rising fast: bigger swings, keep the stop loss tight.</div>`;
     }
-    box.innerHTML = html;
+    if (html !== sgHtml) box.innerHTML = sgHtml = html; // live prices re-render it often: touch the page only on a change
   }
   $("toInt").onchange = (e) => { trendInt = +e.target.value || 5; chrome.storage.local.set({ trendInt }); renderTrendOi(); };
   chrome.storage.local.get("trendInt").then((v) => { if ([3, 5, 15, 30, 60].includes(+v.trendInt)) trendInt = +v.trendInt; renderTrendOi(); });
@@ -1700,12 +1706,44 @@
     const d = new Date(at + 5.5 * 36e5), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
     return w > 0 && w < 6 && m >= 555 && m < 930; // 9:15–15:30 IST, Mon–Fri
   }
-  // Live price from Kite's tab title while the index chart is selected; otherwise spot from the last OI refresh
+  // Index price: Kite's tab title while the index chart is selected; else the live Fyers stream; else spot from the
+  // last OI refresh
   const IDX_TITLE = { NIFTY: "NIFTY50", BANKNIFTY: "NIFTYBANK", SENSEX: "SENSEX" };
   function indexPrice() {
     const t = titleLtp();
     if (t.symbol && isFinite(t.ltp) && t.symbol.toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "") === IDX_TITLE[lastSnap.underlying]) return t.ltp;
+    if (livePx.idx != null && livePx.u === lastSnap.underlying && Date.now() - livePx.at < 60000) return livePx.idx;
     return Date.now() - lastSnap.at < 6 * 60000 ? lastSnap.spot : null; // longest refresh setting is 5 min
+  }
+  // ---- Live prices: asked for only while an alert or Signal needs them, in market hours, on a visible tab ----
+  // The background follows them on the extension's one Fyers stream (no API call) and sends changes at most once a second.
+  function syncLive() {
+    const on = alertsLive() && sessionOpen() && !!lastSnap && (ui.srAlert || ui.orbAlert || ui.sgOpen);
+    const w = on ? `${lastSnap.underlying}|${ui.sgOpen ? livePx.optTok : ""}` : "";
+    if (w === livePx.want) return;
+    livePx.want = w;
+    if (w) return livePost();
+    livePx.idx = livePx.optPx = null;
+    if (livePx.port) { try { livePx.port.disconnect(); } catch (e) { /* gone */ } livePx.port = null; }
+  }
+  function livePost() {
+    if (!alive() || !livePx.want) return;
+    if (!livePx.port) {
+      try { livePx.port = X.runtime.connect({ name: "live" }); } catch (e) { livePx.port = null; return; }
+      livePx.port.onMessage.addListener(liveOnMsg);
+      livePx.port.onDisconnect.addListener(() => { // the background restarted: ask again
+        livePx.port = null; livePx.idx = livePx.optPx = null;
+        if (livePx.want && alive()) setTimeout(() => { if (livePx.want && !livePx.port) livePost(); }, 1000);
+      });
+    }
+    const i = livePx.want.indexOf("|");
+    try { livePx.port.postMessage({ want: { u: livePx.want.slice(0, i), opt: livePx.want.slice(i + 1) } }); } catch (e) { livePx.port = null; }
+  }
+  setInterval(() => { if (livePx.port) try { livePx.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
+  function liveOnMsg(m) {
+    if (!m || m.t !== "px" || m.u !== livePx.want.slice(0, livePx.want.indexOf("|"))) return;
+    Object.assign(livePx, { u: m.u, idx: m.idx > 0 ? m.idx : null, opt: m.opt || "", optPx: m.optPx > 0 ? m.optPx : null, at: Date.now() });
+    renderSignal();
   }
   let touch = {}; // "index|strike" → { armed, side }
   function priceAlert() {
@@ -1976,6 +2014,7 @@
   }
   setInterval(() => {
     paintClock();
+    syncLive();
     priceAlert();
     orbAlert();
     if (Date.now() >= nextAt) {

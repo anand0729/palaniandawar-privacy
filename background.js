@@ -570,7 +570,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return true; // async reply
 });
 
+// The one Fyers live stream (WebSocket), shared by the two files below
+importScripts("fystream.js");
 // Live futures volume for the Kite index chart (Fyers history + live stream), in its own file
 importScripts("volfeed.js");
-// Gap alert: candles of the chart selected in Kite (Fyers history only), in its own file
+// Gap alert: candles of the chart selected in Kite (Fyers history + live stream), in its own file
 importScripts("gapfeed.js");
+// Live index price and Signal's strike price for the Kite tab (live stream only), in its own file
+importScripts("livefeed.js");

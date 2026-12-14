@@ -1,13 +1,13 @@
 // Gap alert data: the candles of the chart selected in Kite, from the user's own Fyers login (nothing is read from
 // the Kite chart's prices).
 //   Past candles: one Fyers history call when a chart opens or its timeframe changes.
-//   New candles: built from Fyers' live data stream (WebSocket), so a new candle costs no API call. The stream is not
-//   a REST call, so it doesn't use the per-minute / per-day API limit, which Fyers counts for the whole account
-//   (shared with any other app on the same Fyers login, e.g. a trading bot).
+//   New candles: built from the extension's one shared Fyers live stream (fystream.js), so a new candle costs no API
+//   call. The stream is not a REST call, so it doesn't use the per-minute / per-day API limit, which Fyers counts for
+//   the whole account (shared with any other app on the same Fyers login, e.g. a trading bot).
 //   Each symbol is looked up once a day (Fyers symbol-token call) to know its stream name.
 // At most GAP_MAX charts are followed, and this file never makes more than GAP_PER_MIN calls a minute.
-// Loaded by background.js after volfeed.js, so it uses their API, get, settings, istParts, marketOpen,
-// tokenValid, volKey, volResOf, volIstDate and the stream messages (volFrame, volAuthMsg, …).
+// Loaded by background.js after fystream.js and volfeed.js, so it uses their API, get, settings, istParts, marketOpen,
+// tokenValid, volKey, volResOf, volIstDate and fyUser, fyWant, FY_SEG, FY_NONE.
 
 const GAP_PER_MIN = 10, GAP_MAX = 3;
 const GAP_RES = new Set([1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 180, 240]); // Fyers' own minute timeframes
@@ -19,8 +19,7 @@ const gap = {
   series: new Map(), // "NSE:NIFTY50-INDEX|5" → { fy, res, bars: Map(key → [key, o, h, l, c]), state, since, pending, err }
   calls: [],         // times of the API calls made in the last minute
   topics: {},        // fy → { topic, date } (looked up once a day)
-  feed: null,        // the open stream: { ws, subs: Map(fy → { topic, id, mult, prec }), ... }
-  retry: 0, retryTimer: null, closeTimer: null, sendTimer: null, dirty: new Set(), lastLive: 0,
+  closeTimer: null, sendTimer: null, dirty: new Set(),
 };
 
 const gapKey = (t, res) => (res === "D" ? volIstDate(t) : volKey(t, res));
@@ -83,138 +82,48 @@ async function gapTopic(fy) {
   const j = await r.json().catch(() => ({}));
   if (j.s !== "ok") throw new Error(j.message || `Fyers symbol lookup failed (HTTP ${r.status})`);
   const tok = String(j.validSymbol?.[fy] || "");
-  const seg = VOL_SEG[tok.slice(0, 4)];
+  const seg = FY_SEG[tok.slice(0, 4)];
   if (!tok || !seg) { gap.topics[fy] = { topic: null, err: `Fyers doesn't know ${fy}`, date: today }; throw new Error(gap.topics[fy].err); }
   const topic = GAP_INDEX[fy] ? `if|${seg}|${GAP_INDEX[fy]}` : `sf|${seg}|${tok.slice(10)}`;
   gap.topics[fy] = { topic, date: today };
   return topic;
 }
 
-// ---------- the live stream (one connection for every chart followed) ----------
-const gapUnsubMsg = (topics) => { const m = volSubMsg(topics); m[2] = 5; return m; }; // same layout, type 5
+// ---------- the live stream (shared, in fystream.js) ----------
 const gapWantedFys = () => [...new Set(gapWanted().map((w) => w.fy))];
-function gapStreamWanted() { return gapWantedFys().length > 0 && marketOpen(); }
-
-async function gapConnect() {
-  clearTimeout(gap.retryTimer); gap.retryTimer = null;
-  if (gap.feed || gap.connecting || !gapStreamWanted() || !(await tokenValid())) return;
-  gap.connecting = true;
-  try {
-    const { token } = await get("token");
-    const key = volJwtKey(token || "");
-    if (!key) return gapStatus("Fyers login has no stream key; log in again");
-    const ws = new WebSocket(VOL_WS);
-    ws.binaryType = "arraybuffer";
-    const f = gap.feed = { ws, subs: new Map(), byId: new Map(), ack: 0, upd: 0, ping: null, authed: false, lastMsg: Date.now(),
-                           gapFrom: gap.lastLive };
-    const authWait = setTimeout(() => { if (!f.authed) ws.close(); }, 10000);
-    ws.onopen = () => {
-      ws.send(volAuthMsg(key));
-      f.ping = setInterval(() => { if (ws.readyState === 1) ws.send(VOL_PING); }, 10000);
-    };
-    ws.onmessage = (e) => { f.lastMsg = Date.now(); if (e.data instanceof ArrayBuffer) gapOnMessage(f, new DataView(e.data)); };
-    ws.onerror = () => {};
-    ws.onclose = () => {
-      clearTimeout(authWait); clearInterval(f.ping);
-      if (gap.feed !== f) return;
-      gap.feed = null; gap.lastLive = f.lastMsg;
-      gapStatus(f.authed ? "stream closed, reconnecting" : "stream login refused, retrying");
-      gapRetry();
-    };
-  } finally { gap.connecting = false; }
-}
-function gapRetry() {
-  if (gap.retryTimer || !gapStreamWanted()) return;
-  const wait = Math.min(60, 2 ** Math.min(gap.retry++, 6)) * 1000; // 1 s, 2 s, 4 s … up to a minute
-  gap.retryTimer = setTimeout(() => { gap.retryTimer = null; gapConnect().catch(() => {}); }, wait);
-}
-function gapClose() {
-  const f = gap.feed;
-  if (!f) return;
-  gap.feed = null;
-  clearInterval(f.ping);
-  try { f.ws.close(); } catch (e) { /* already closed */ }
-}
-// Subscribe the symbols now wanted, drop the others (no reconnect needed when the chart changes)
-async function gapResub() {
-  const f = gap.feed;
-  if (!f?.authed || f.ws.readyState !== 1) return;
-  const want = gapWantedFys();
-  const drop = [...f.subs.keys()].filter((fy) => !want.includes(fy));
-  if (drop.length) {
-    f.ws.send(gapUnsubMsg(drop.map((fy) => f.subs.get(fy).topic)));
-    for (const fy of drop) { f.byId.delete(f.subs.get(fy).id); f.subs.delete(fy); }
-  }
-  for (const fy of want) {
-    if (f.subs.has(fy)) continue;
-    let topic;
-    try { topic = await gapTopic(fy); } catch (e) { gapStatus(String(e.message || e), fy); continue; }
-    if (gap.feed !== f || f.subs.has(fy) || !gapWantedFys().includes(fy)) continue; // changed meanwhile
-    f.subs.set(fy, { topic, id: null, mult: 1, prec: 2 });
-    f.ws.send(volSubMsg([topic]));
-  }
-}
-
-function gapOnMessage(f, dv) {
-  if (dv.byteLength < 3) return;
-  const type = dv.getUint8(2);
-  if (type === 1) { // login answer: "K" = ok, then how often to acknowledge
-    const n = dv.getUint16(5);
-    if (!(n >= 1 && dv.getUint8(7) === 0x4b)) { gapStatus("Fyers refused the stream login"); f.ws.close(); return; }
-    f.authed = true;
-    const o = 7 + n + 1;
-    if (dv.byteLength >= o + 6) f.ack = dv.getUint32(o + 2);
-    f.ws.send(volPauseMsg());
-    f.ws.send(volResumeMsg());
-    gap.retry = 0;
-    // Stream was down for a while: prices in between are unknown, so the charts reload their candles once
-    if (f.gapFrom && Date.now() - f.gapFrom > 60000) for (const sr of gap.series.values()) if (sr.state === "ready") gapLoad(sr);
-    gapStatus("live");
-    gapResub().catch(() => {});
+const gapFyOf = (topic) => Object.keys(gap.topics).find((fy) => gap.topics[fy].topic?.toLowerCase() === topic.toLowerCase());
+// Tell the stream which symbols to follow: the charts now wanted, in market hours
+async function gapFollow() {
+  clearTimeout(gap.closeTimer);
+  const fys = gapWantedFys();
+  if (!fys.length || !marketOpen()) {
+    // Nobody needs it: stop following after a short grace (a timeframe change re-asks at once)
+    gap.closeTimer = setTimeout(() => { if (!gapWantedFys().length || !marketOpen()) fyWant("gap", []); }, 20000);
     return;
   }
-  if (type === 4 && !(dv.byteLength > 7 && dv.getUint8(7) === 0x4b)) gapStatus("Fyers refused the subscription");
-  if (type === 6) gapOnData(f, dv);
-}
-function gapOnData(f, dv) {
-  if (dv.byteLength < 9) return;
-  if (f.ack > 0 && ++f.upd >= f.ack) { f.upd = 0; f.ws.send(volAckMsg(dv.getUint32(3))); }
-  const count = dv.getUint16(7);
-  let o = 9;
-  const i32 = () => { const v = dv.getInt32(o); o += 4; return v; };
-  for (let n = 0; n < count && o < dv.byteLength; n++) {
-    const kind = dv.getUint8(o); o += 1;
-    const id = dv.getUint16(o); o += 2;
-    if (kind === 83) { // first full picture of a symbol: its name tells which one it is
-      const len = dv.getUint8(o); o += 1;
-      const name = new TextDecoder().decode(new Uint8Array(dv.buffer, o, len)); o += len;
-      const fc = dv.getUint8(o); o += 1;
-      const vals = []; for (let i = 0; i < fc; i++) vals.push(i32());
-      o += 2;
-      const mult = dv.getUint16(o); o += 2;
-      const prec = dv.getUint8(o); o += 1;
-      for (let i = 0; i < 3; i++) { const sl = dv.getUint8(o); o += 1 + sl; } // exchange, token, symbol
-      const fy = [...f.subs.keys()].find((k) => f.subs.get(k).topic.toLowerCase() === name.toLowerCase());
-      if (!fy) continue;
-      Object.assign(f.subs.get(fy), { id, mult: mult || 1, prec });
-      f.byId.set(id, fy);
-      gapTick(f, fy, vals[0], vals[2]);
-    } else if (kind === 85) { // changes
-      const fc = dv.getUint8(o); o += 1;
-      const vals = []; for (let i = 0; i < fc; i++) vals.push(i32());
-      const fy = f.byId.get(id);
-      if (fy) gapTick(f, fy, vals[0], vals[2]);
-    } else if (kind === 76) { // lite mode (price only)
-      i32();
-    } else return; // unknown block: stop reading this message
+  if (!(await tokenValid())) return;
+  const topics = [];
+  for (const fy of fys) {
+    try { topics.push(await gapTopic(fy)); } catch (e) { gapStatus(String(e.message || e), fy); }
   }
+  if (String(fys) !== String(gapWantedFys())) return; // changed meanwhile: that change follows on its own
+  fyWant("gap", topics);
 }
+fyUser("gap", {
+  tick(topic, vals, mult, prec) { const fy = gapFyOf(topic); if (fy) gapTick(fy, vals[0], vals[2], mult, prec); },
+  subscribed(topic, ok) { const fy = gapFyOf(topic); if (fy) gapStatus(ok ? "live" : "Fyers refused the subscription", fy); },
+  live(downMs) {
+    // Stream was down for a while: prices in between are unknown, so the charts reload their candles once
+    if (downMs > 60000) for (const sr of gap.series.values()) if (sr.state === "ready") gapLoad(sr);
+  },
+  status(text) { gapStatus(text); },
+});
+
 // One price update (first field = last price; third = its time, for shares / F&O and for indices alike)
-function gapTick(f, fy, ltpRaw, tRaw) {
-  if (ltpRaw === VOL_NONE) return;
-  const sub = f.subs.get(fy);
-  const ltp = ltpRaw / (10 ** sub.prec * sub.mult), now = Date.now() / 1000;
-  const t = tRaw !== VOL_NONE && Math.abs(tRaw - now) < 86400 ? tRaw : now;
+function gapTick(fy, ltpRaw, tRaw, mult, prec) {
+  if (ltpRaw === FY_NONE) return;
+  const ltp = ltpRaw / (10 ** prec * mult), now = Date.now() / 1000;
+  const t = tRaw !== FY_NONE && Math.abs(tRaw - now) < 86400 ? tRaw : now;
   const open = Math.floor((t + 19800) / 86400) * 86400 - 19800 + 555 * 60;
   if (t < open || t >= open + 375 * 60) return; // pre-open and after the close are not candles
   const p = { t, ltp, at: Date.now() };
@@ -289,13 +198,7 @@ function gapSync() {
     gap.series.set(id, sr);
     gapLoad(sr);
   }
-  clearTimeout(gap.closeTimer);
-  if (gapStreamWanted()) {
-    if (gap.feed) gapResub().catch(() => {}); else gapConnect().catch(() => {});
-    return;
-  }
-  // Nobody needs the stream: close it after a short grace (a timeframe change re-asks at once)
-  gap.closeTimer = setTimeout(() => { if (!gapStreamWanted()) gapClose(); }, 20000);
+  gapFollow().catch(() => {});
 }
 
 function gapWant(port, want) {
@@ -318,5 +221,5 @@ chrome.alarms.onAlarm.addListener((a) => { if (a.name === "trend") gapSync(); })
 // Logged out of Fyers: stop the stream and forget the candles
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local" || !ch.token || ch.token.newValue) return;
-  gapClose(); gap.series.clear(); gap.topics = {};
+  fyWant("gap", []); gap.series.clear(); gap.topics = {};
 });
