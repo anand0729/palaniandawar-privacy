@@ -1,10 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, alertSound: "beep", alertSecs: 5, // need Save
-  enabled: true, opacity: 96, deltaMode: "3", srAlert: true, orbAlert: true, gapAlert: false, gapPct: 0.1, gapPctOpt: 2, // apply at once
+  enabled: true, opacity: 96, deltaMode: "3", srAlert: true, orbAlert: true, gapAlert: false, gapPct: 0.1, // apply at once
 };
-const LIVE = ["enabled", "opacity", "deltaMode", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt"];
-const PCT = ["gapPct", "gapPctOpt"]; // % from 0 to 10
+const LIVE = ["enabled", "opacity", "deltaMode", "srAlert", "orbAlert", "gapAlert", "gapPct"];
+const PCT = ["gapPct"]; // % from 0 to 10
 const SAVED = Object.keys(DEF).filter((k) => !LIVE.includes(k));
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));

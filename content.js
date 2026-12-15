@@ -256,9 +256,7 @@
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
         </div>
         <div class="grp" id="gGp" hidden>
-          <button id="gbI" class="tab" title="Show / hide the gap boxes on index, futures and share charts (the gap alert still rings)">Gap: Spot</button>
-          <button id="gbO" class="tab" title="Show / hide the gap boxes on option (strike) charts (the gap alert still rings)">Gap: Strike</button>
-          <button id="gbA" class="tab" title="Hide / show the gap boxes on both">Both</button>
+          <button id="gbI" class="tab" title="Show / hide the gap boxes on the index (spot) chart (the gap alert still rings)">Gap boxes</button>
         </div>
       </div>
       <div class="acts">
@@ -359,7 +357,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, gapBoxOpt: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
@@ -406,8 +404,6 @@
     $("lvo").classList.toggle("on", ui.chartVol);
     $("gGp").hidden = !ui.gapAlert;
     $("gbI").classList.toggle("on", ui.gapBoxIdx);
-    $("gbO").classList.toggle("on", ui.gapBoxOpt);
-    $("gbA").classList.toggle("on", ui.gapBoxIdx && ui.gapBoxOpt);
     syncOverlay();
     syncGap();
     setTitle();
@@ -476,7 +472,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt", "gapBoxIdx", "gapBoxOpt", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -488,8 +484,8 @@
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
     ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
-    ui.gapPct = v.gapPct ?? 0.1; ui.gapPctOpt = v.gapPctOpt ?? 2;
-    ui.gapBoxIdx = v.gapBoxIdx !== false; ui.gapBoxOpt = v.gapBoxOpt !== false; // gap boxes shown unless switched off
+    ui.gapPct = v.gapPct ?? 0.1;
+    ui.gapBoxIdx = v.gapBoxIdx !== false; // gap boxes shown unless switched off
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -596,11 +592,8 @@
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
   $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
-  // Gap boxes on/off: Spot = index, futures and share charts; Strike = option charts; Both = the two together
-  const setGapBox = (idx, opt) => { ui.gapBoxIdx = idx; ui.gapBoxOpt = opt; chrome.storage.local.set({ gapBoxIdx: idx, gapBoxOpt: opt }); applyLook(); };
-  $("gbI").onclick = () => setGapBox(!ui.gapBoxIdx, ui.gapBoxOpt);
-  $("gbO").onclick = () => setGapBox(ui.gapBoxIdx, !ui.gapBoxOpt);
-  $("gbA").onclick = () => { const on = !(ui.gapBoxIdx && ui.gapBoxOpt); setGapBox(on, on); };
+  // Gap boxes on the index chart on/off (the alert still rings)
+  $("gbI").onclick = () => { ui.gapBoxIdx = !ui.gapBoxIdx; chrome.storage.local.set({ gapBoxIdx: ui.gapBoxIdx }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
   $("ref").onclick = () => {
@@ -951,7 +944,7 @@
   });
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
   // Gap alert state (see "Gap alert" below): candles from the background, the selected chart's position from the bridge
-  const gp = { on: false, port: null, want: "", res: null, geo: null, bars: [], err: "", status: "", seen: null, shift: 0, shiftFor: "" };
+  const gp = { on: false, name: "", port: null, want: "", res: null, geo: null, bars: [], err: "", status: "", seen: null, shift: 0, shiftFor: "" };
 
   // ---- Volume bars: the index's futures volume (background volfeed.js: Fyers history + live stream) ----
   // Drawn on a canvas along the bottom of the index chart's price pane, one bar under each candle.
@@ -1105,7 +1098,7 @@
     if (e.source !== window || e.data?.source !== "palani-bridge") return;
     if (e.data.hello) { // bridge (re)loaded → tell it again what we need
       if (ovWanted) window.postMessage({ source: "palani-cs", want: ovWanted, vol: ovVol }, location.origin);
-      if (gp.on) window.postMessage({ source: "palani-gap", on: true }, location.origin);
+      if (gp.on) window.postMessage({ source: "palani-gap", on: true, name: gp.name }, location.origin);
       return;
     }
     if (e.data.gapGeo) {
@@ -1172,8 +1165,8 @@
   }
 
   // =====================================================================
-  // Gap alert (Settings → Panel, off by default): a new candle of the chart selected in Kite opens away from the
-  // previous candle's close by at least the % set there (one % for index / F&O futures / shares, one for options).
+  // Gap alert (Settings → Panel, off by default): a new candle of the index (spot) chart opens away from the
+  // previous candle's close by at least the % set there. Index charts only, no options.
   //   Candles: background gapfeed.js, from the user's own Fyers login (one history call per chart, then the live
   //   stream; nothing read from Kite's prices).
   //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
@@ -1181,25 +1174,26 @@
   // =====================================================================
   const FY_INDEX = { "NIFTY 50": "NSE:NIFTY50-INDEX", "NIFTY BANK": "NSE:NIFTYBANK-INDEX", "SENSEX": "BSE:SENSEX-INDEX",
                      "NIFTY FIN SERVICE": "NSE:FINNIFTY-INDEX", "NIFTY MID SELECT": "NSE:MIDCPNIFTY-INDEX" };
-  function fyOf(ins) { // Kite instrument → Fyers symbol (same contract names for F&O)
+  // Gap boxes and alerts are for the index (spot) chart only: option prices jump too much for a % gap to mean the
+  // same thing. Index = the selected chart if it is an index, else the panel's index (its chart in a split layout).
+  const KITE_IDX = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
+  function gapTarget() {
+    const ins = currentInstrument();
     if (!ins) return null;
-    const s = String(ins.sym).toUpperCase();
-    if (ins.exch === "INDICES") return FY_INDEX[s] || null;
-    if (!/^[A-Z0-9&_-]+$/.test(s)) return null;
-    if (/^NFO-/.test(ins.exch)) return "NSE:" + s;
-    if (/^BFO-/.test(ins.exch)) return "BSE:" + s;
-    if (ins.exch === "NSE") return `NSE:${s}-EQ`;
-    return null; // BSE shares, commodities, currencies: not offered
+    const name = ins.exch === "INDICES" ? String(ins.sym).toUpperCase() : KITE_IDX[lastSnap?.underlying] || "";
+    return FY_INDEX[name] ? { name, fy: FY_INDEX[name] } : null;
   }
   const gapResOk = (r) => r === "D" || (r >= 1 && r <= 240);
   function syncGap() {
-    const on = !!ui.gapAlert && ui.loggedIn && host.style.display !== "none" && !!currentInstrument();
-    if (on !== gp.on) {
-      gp.on = on;
-      window.postMessage({ source: "palani-gap", on }, location.origin);
+    const tg = ui.gapAlert && ui.loggedIn && host.style.display !== "none" ? gapTarget() : null;
+    const on = !!tg, name = tg?.name || "";
+    if (on !== gp.on || name !== gp.name) {
+      if (name !== gp.name) { gp.geo = null; gp.res = null; }
+      gp.on = on; gp.name = name;
+      window.postMessage({ source: "palani-gap", on, name }, location.origin);
       if (!on) { gp.geo = null; gp.res = null; }
     }
-    const fy = on ? fyOf(currentInstrument()) : null;
+    const fy = tg?.fy || null;
     const w = fy && gapResOk(gp.res) ? `${fy}|${gp.res}` : "";
     if (w !== gp.want) {
       Object.assign(gp, { want: w, bars: [], err: "", status: "", seen: null, shiftFor: "" });
@@ -1235,8 +1229,8 @@
   }
   // Every gap in the candles we have: [key, open, high, low, close] rows, oldest first
   function gapList() {
-    const b = gp.bars, out = [], opt = /-OPT$/.test(currentInstrument()?.exch || "");
-    const min = Math.max(0, +(opt ? ui.gapPctOpt : ui.gapPct) || 0);
+    const b = gp.bars, out = [];
+    const min = Math.max(0, +ui.gapPct || 0);
     for (let i = 1; i < b.length; i++) {
       const pc = b[i - 1][4], o = b[i][1];
       if (!(pc > 0) || !(o > 0) || o === pc) continue;
@@ -1259,23 +1253,20 @@
       gp.seen.add(g.k);
       const fresh = res === "D" ? g.k === istDate() : Date.now() / 1000 - g.k < res * 60 + 120;
       if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
-      const name = String(currentInstrument()?.sym || "").replace(/^[A-Z]+:/, "");
+      const name = gp.name;
       fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(2)}%)`, g.up,
         `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}; the one before closed at ${g.pc.toFixed(2)}`);
     }
   }
   function gapNote() {
     if (!gp.on) return "";
-    const ins = currentInstrument();
-    const t = ins && !fyOf(ins) ? "not offered for this chart"
-      : gp.geo?.ok && !gapResOk(volResKey(gp.geo.res)) ? "minute or day chart only"
+    const t = gp.geo?.ok && !gapResOk(volResKey(gp.geo.res)) ? "minute or day chart only"
       : gp.err || gp.status || (gp.geo && !gp.geo.ok ? gp.geo.reason : "");
     return t ? ` · gap: ${t}` : "";
   }
   function drawGap() {
     const g = gp.geo, res = gp.res;
-    const isOpt = /-OPT$/.test(currentInstrument()?.exch || "");
-    if (!(isOpt ? ui.gapBoxOpt : ui.gapBoxIdx)) { gpEl.innerHTML = ""; return; } // switched off from the panel
+    if (!ui.gapBoxIdx) { gpEl.innerHTML = ""; return; } // switched off from the panel
     if (!gp.want || !g?.ok || !gp.bars.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
     const { from, to, top, height } = g, Lg = Math.log;
     const yOf = g.mode === 1 && from > 0 ? (p) => top + ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => top + ((to - p) / (to - from)) * height;
@@ -2037,14 +2028,9 @@
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
     if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; applyLook(); }
-    if (ch.gapBoxIdx || ch.gapBoxOpt) {
-      if (ch.gapBoxIdx) ui.gapBoxIdx = ch.gapBoxIdx.newValue !== false;
-      if (ch.gapBoxOpt) ui.gapBoxOpt = ch.gapBoxOpt.newValue !== false;
-      applyLook();
-    }
-    if (ch.gapPct || ch.gapPctOpt) {
-      if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0;
-      if (ch.gapPctOpt) ui.gapPctOpt = +ch.gapPctOpt.newValue || 0;
+    if (ch.gapBoxIdx) { ui.gapBoxIdx = ch.gapBoxIdx.newValue !== false; applyLook(); }
+    if (ch.gapPct) {
+      ui.gapPct = +ch.gapPct.newValue || 0;
       gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
     }
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
@@ -2089,6 +2075,7 @@
     const u = pathUnderlying(); // "NIFTY BANK" index → BANKNIFTY, option symbols by prefix
     if (u) send("setUnderlying", u);
     syncOverlay();
+    syncGap();
     avgSync();
   }
   setInterval(detect, 1000);

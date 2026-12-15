@@ -208,9 +208,20 @@
     if (!idx && !gapOn && timer) { clearInterval(timer); timer = null; }
   }
 
-  // Gap alert: where the selected chart is on screen, its timeframe and the screen x of each visible candle, so the
-  // content script can draw the gap boxes. Only positions and times: the prices come from Fyers, not from this chart.
-  let gapOn = false, gapLast = "";
+  // Gap alert (index / spot charts only): where the index chart is on screen, its timeframe and the screen x of each
+  // visible candle, so the content script can draw the gap boxes. In a split layout the index chart is used even when
+  // an option chart is the selected one. Only positions and times: the prices come from Fyers, not from this chart.
+  let gapOn = false, gapLast = "", gapName = "";
+  function gapChart(charts, boxes) {
+    const act = (i) => charts.length < 2 || !!boxes[i]?.classList.contains("active");
+    const named = charts.map((c, i) => i).filter((i) => isNamed(charts[i], gapName)).sort((a, b) => act(b) - act(a));
+    if (named.length) return named[0];
+    if (charts.length < 2) { // name not readable: trust Kite's address
+      const m = location.pathname.match(/\/chart\/[^/]+\/[^/]+\/INDICES\/([^/]+)\//);
+      return m && decodeURIComponent(m[1]).toUpperCase() === gapName ? 0 : -1;
+    }
+    return -1;
+  }
   function gapTick() {
     let out;
     try {
@@ -220,12 +231,13 @@
         const charts = allCharts(hit.api);
         let boxes = [...hit.doc.querySelectorAll(".chart-container")];
         if (boxes.length !== charts.length) boxes = [...hit.doc.querySelectorAll("table.chart-markup-table")];
-        const i = charts.length < 2 ? 0 : boxes.length === charts.length ? boxes.findIndex((b) => b.classList.contains("active")) : -1;
-        const root = charts.length < 2 ? hit.doc : boxes[i];
-        const chart = charts.length < 2 ? hit.api.activeChart() : charts[i];
+        const i = gapChart(charts, boxes);
+        const root = i < 0 ? null : charts.length < 2 ? hit.doc : boxes.length === charts.length ? boxes[i] : null;
+        const chart = i < 0 ? null : charts.length < 2 ? hit.api.activeChart() : charts[i];
         const rng = chart && root ? priceRange(chart) : null;
         const r = root ? paneEl(root)?.getBoundingClientRect() : null;
-        if (!root || !chart) out = { ok: false, reason: "chart position not readable" };
+        if (i < 0) out = { ok: false, reason: "open the index chart" };
+        else if (!root || !chart) out = { ok: false, reason: "chart position not readable" };
         else if (!rng) out = { ok: false, reason: "price scale not readable" };
         else if (!r || r.width < 50 || r.height < 50) out = { ok: false, reason: "chart hidden" };
         else out = {
@@ -240,7 +252,7 @@
   }
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-gap") return;
-    gapOn = !!e.data.on; gapLast = "";
+    gapOn = !!e.data.on; gapName = String(e.data.name || "").toUpperCase(); gapLast = "";
     runTimer();
   });
   post({ hello: true });
