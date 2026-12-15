@@ -129,7 +129,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #gGp,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -210,7 +210,7 @@
     .acts{display:flex;align-items:center}
     .tools{order:9;flex:0 0 auto;width:0;min-width:calc(100% - 4px);display:flex;flex-wrap:wrap;gap:5px}
     .grp{flex:1 1 auto;display:flex;padding:1px;gap:1px;background:#1c1c20;border:1px solid #3a3a40;border-radius:7px}
-    .grp .tab{flex:1 1 auto;height:21px;padding:0 7px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap}
+    .grp .tab{flex:1 1 auto;height:21px;padding:0 5px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap}
     .grp .tab:hover{background:#34343b;color:#fff}
     .grp .tab.on,.grp .tab.on:hover{background:#387ed1;color:#fff}
     .ic{display:flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:0;background:none;color:#a8a8b0}
@@ -254,9 +254,7 @@
           <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
-        </div>
-        <div class="grp" id="gGp" hidden>
-          <button id="gbI" class="tab" title="Show / hide the gap boxes on the index (spot) chart (the gap alert still rings)">Gap boxes</button>
+          <button id="gbI" class="tab" hidden title="Show / hide the gap boxes on the index (spot) chart (the gap alert still rings)">Gap</button>
         </div>
       </div>
       <div class="acts">
@@ -402,7 +400,7 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
-    $("gGp").hidden = !ui.gapAlert;
+    $("gbI").hidden = !ui.gapAlert;
     $("gbI").classList.toggle("on", ui.gapBoxIdx);
     syncOverlay();
     syncGap();
