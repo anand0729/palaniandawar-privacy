@@ -917,8 +917,23 @@
     .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{left:250px;background:#7c4dcc}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
     .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}
+    .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
+        font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:3px}
+    .gx:hover{background:#e5534b}.gb.sm .gx{top:-17px}
   </style><div id="ov"></div><div id="gp"></div>`;
   const ovEl = ovRoot.getElementById("ov"), gpEl = ovRoot.getElementById("gp");
+  // Gap boxes the user closed with × ("symbol|timeframe|candle"), kept so they stay gone after a page reload
+  let gapHidden = new Set();
+  chrome.storage.local.get("gapHidden").then((v) => { gapHidden = new Set(v.gapHidden || []); drawOverlay(); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.gapHidden) { gapHidden = new Set(ch.gapHidden.newValue || []); drawOverlay(); } });
+  gpEl.addEventListener("pointerdown", (e) => { // pointerdown: the boxes are redrawn often, a click could miss
+    const x = e.target.closest?.(".gx");
+    if (!x) return;
+    e.preventDefault(); e.stopPropagation();
+    gapHidden.add(x.dataset.k);
+    chrome.storage.local.set({ gapHidden: [...gapHidden].slice(-300) });
+    drawOverlay();
+  });
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
   // Gap alert state (see "Gap alert" below): candles from the background, the selected chart's position from the bridge
   const gp = { on: false, port: null, want: "", res: null, geo: null, bars: [], err: "", status: "", seen: null, shift: 0, shiftFor: "" };
@@ -1263,6 +1278,8 @@
     const xOf = new Map(xs), first = xs[0][0], half = (g.spacing || 6) / 2, L = g.left, Rt = g.left + g.width;
     let html = "";
     for (const gap of gapList().slice(-40)) {
+      const hk = `${gp.want}|${gap.k}`;
+      if (gapHidden.has(hk)) continue;
       let x0 = xOf.get(gap.k);
       if (x0 == null) { if (gap.k < first) x0 = L; else continue; } else x0 -= half; // started left of the screen: from the edge
       let x1 = gap.fill == null ? Rt : xOf.get(gap.fill);
@@ -1271,8 +1288,8 @@
       let y0 = yOf(Math.max(gap.o, gap.pc)), y1 = yOf(Math.min(gap.o, gap.pc));
       if (x1 <= x0 || y1 < top || y0 > top + height) continue;
       y0 = Math.max(top, y0); y1 = Math.min(top + height, y1);
-      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
-              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"></div>`;
+      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
+              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"><span class="gx" data-k="${hk}" title="Remove this gap box">×</span></div>`;
     }
     gpEl.innerHTML = html;
   }
