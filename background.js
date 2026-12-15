@@ -3,6 +3,24 @@
 const API = "https://api-t1.fyers.in";
 const KITE = "https://api.kite.trade";
 
+// Count every Fyers REST call made today (OI, candles, volume, gap alert, login). The free Fyers plan is shared
+// with the trading bot, so the extension keeps under ~800 a day; the panel shows the count as a thin red bar.
+// The live stream is not a REST call and is not counted.
+let fyUse = null; // { date, n }
+let fyUseQ = Promise.resolve();
+const rawFetch = self.fetch.bind(self);
+self.fetch = (url, opts) => {
+  if (String(url?.url ?? url).startsWith(API)) fyUseQ = fyUseQ.then(countFyCall).catch(() => {});
+  return rawFetch(url, opts);
+};
+async function countFyCall() {
+  const date = istParts().date;
+  if (!fyUse) fyUse = (await get("fyUse")).fyUse || { date, n: 0 };
+  if (fyUse.date !== date) fyUse = { date, n: 0 };
+  fyUse = { date, n: fyUse.n + 1 };
+  await set({ fyUse });
+}
+
 const SYMBOLS = {
   NIFTY: "NSE:NIFTY50-INDEX",
   BANKNIFTY: "NSE:NIFTYBANK-INDEX",

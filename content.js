@@ -201,6 +201,7 @@
     #vOI .bar select{flex:1 1 72px;min-width:72px}#vOI .bar #mode{flex-grow:1.4}
     #vOI .bar .tab{height:24px;padding:0 8px;border-color:#3a3a40;background-color:#26262b}#vOI .bar .tab.on{background:#387ed1;border-color:#387ed1}
     .info{padding:4px 8px 2px;color:#aaa}#vOI .leg{padding:4px 18px 5px 8px;font-size:11px}
+    #use{flex:0 0 3px;height:3px;background:#2a2a30;cursor:help}#use i{display:block;height:100%;width:0;background:#e5534b;transition:width .3s}
 
     /* Header: name + window icons on top, buttons in two groups below */
     #drag{flex-wrap:wrap;gap:5px 8px;padding:4px 4px 5px 8px}
@@ -281,6 +282,7 @@
         <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
         <span>▨ increase</span><span>┆ decrease</span><span id="chg"></span><span id="ovl"></span>
       </div>
+      <div id="use"><i></i></div>
     </div>
 
     <div class="rz r" data-rz="r" title="Drag to resize width"></div>
@@ -453,6 +455,16 @@
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
   });
+
+  // ---- Fyers calls used today (thin red bar under the OI panel; ~800 a day is the extension's share) ----
+  const FY_DAY_MAX = 800;
+  function showUse(u) {
+    const n = u && u.date === istDate() ? u.n : 0;
+    $("use").firstChild.style.width = Math.min(100, (n / FY_DAY_MAX) * 100) + "%";
+    $("use").title = `Fyers calls used today: ${n} of ${FY_DAY_MAX} (${Math.round((n / FY_DAY_MAX) * 100)}%)`;
+  }
+  chrome.storage.local.get("fyUse").then((v) => showUse(v.fyUse));
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
   chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
