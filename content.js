@@ -129,7 +129,7 @@
     .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
          white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #gGp,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -255,6 +255,11 @@
           <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
           <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
         </div>
+        <div class="grp" id="gGp" hidden>
+          <button id="gbI" class="tab" title="Show / hide the gap boxes on index, futures and share charts (the gap alert still rings)">Gap: Spot</button>
+          <button id="gbO" class="tab" title="Show / hide the gap boxes on option (strike) charts (the gap alert still rings)">Gap: Strike</button>
+          <button id="gbA" class="tab" title="Hide / show the gap boxes on both">Both</button>
+        </div>
       </div>
       <div class="acts">
         <button id="in" title="Login with Fyers" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
@@ -354,7 +359,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, gapBoxOpt: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
@@ -399,6 +404,10 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
+    $("gGp").hidden = !ui.gapAlert;
+    $("gbI").classList.toggle("on", ui.gapBoxIdx);
+    $("gbO").classList.toggle("on", ui.gapBoxOpt);
+    $("gbA").classList.toggle("on", ui.gapBoxIdx && ui.gapBoxOpt);
     syncOverlay();
     syncGap();
     setTitle();
@@ -467,7 +476,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPctOpt", "gapBoxIdx", "gapBoxOpt", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -480,6 +489,7 @@
     ui.orbAlert = v.orbAlert !== false;
     ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
     ui.gapPct = v.gapPct ?? 0.1; ui.gapPctOpt = v.gapPctOpt ?? 2;
+    ui.gapBoxIdx = v.gapBoxIdx !== false; ui.gapBoxOpt = v.gapBoxOpt !== false; // gap boxes shown unless switched off
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -586,6 +596,11 @@
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
   $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
+  // Gap boxes on/off: Spot = index, futures and share charts; Strike = option charts; Both = the two together
+  const setGapBox = (idx, opt) => { ui.gapBoxIdx = idx; ui.gapBoxOpt = opt; chrome.storage.local.set({ gapBoxIdx: idx, gapBoxOpt: opt }); applyLook(); };
+  $("gbI").onclick = () => setGapBox(!ui.gapBoxIdx, ui.gapBoxOpt);
+  $("gbO").onclick = () => setGapBox(ui.gapBoxIdx, !ui.gapBoxOpt);
+  $("gbA").onclick = () => { const on = !(ui.gapBoxIdx && ui.gapBoxOpt); setGapBox(on, on); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
   $("ref").onclick = () => {
@@ -1259,6 +1274,8 @@
   }
   function drawGap() {
     const g = gp.geo, res = gp.res;
+    const isOpt = /-OPT$/.test(currentInstrument()?.exch || "");
+    if (!(isOpt ? ui.gapBoxOpt : ui.gapBoxIdx)) { gpEl.innerHTML = ""; return; } // switched off from the panel
     if (!gp.want || !g?.ok || !gp.bars.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
     const { from, to, top, height } = g, Lg = Math.log;
     const yOf = g.mode === 1 && from > 0 ? (p) => top + ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => top + ((to - p) / (to - from)) * height;
@@ -2016,7 +2033,12 @@
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
-    if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; syncGap(); }
+    if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; applyLook(); }
+    if (ch.gapBoxIdx || ch.gapBoxOpt) {
+      if (ch.gapBoxIdx) ui.gapBoxIdx = ch.gapBoxIdx.newValue !== false;
+      if (ch.gapBoxOpt) ui.gapBoxOpt = ch.gapBoxOpt.newValue !== false;
+      applyLook();
+    }
     if (ch.gapPct || ch.gapPctOpt) {
       if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0;
       if (ch.gapPctOpt) ui.gapPctOpt = +ch.gapPctOpt.newValue || 0;
