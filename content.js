@@ -461,10 +461,12 @@
 
   // ---- Fyers calls used today (thin red bar under the OI panel; ~800 a day is the extension's share) ----
   const FY_DAY_MAX = 800;
+  let fyUsed = 0; // also shown as text next to the countdown (the bar is too thin to hover)
   function showUse(u) {
-    const n = u && u.date === istDate() ? u.n : 0;
+    const n = fyUsed = u && u.date === istDate() ? u.n : 0;
     $("use").firstChild.style.width = Math.min(100, (n / FY_DAY_MAX) * 100) + "%";
     $("use").title = `Fyers calls used today: ${n} of ${FY_DAY_MAX} (${Math.round((n / FY_DAY_MAX) * 100)}%)`;
+    paintClock();
   }
   chrome.storage.local.get("fyUse").then((v) => showUse(v.fyUse));
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
@@ -2046,9 +2048,10 @@
 
   let marketClosed = false, lastAt = null;
   function paintClock() {
+    $("m2").title = `Fyers calls used today by this extension: ${fyUsed} of ${FY_DAY_MAX} (your bot is not counted)`;
     if (!lastAt) return;
-    const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000));
-    $("m2").textContent = marketClosed ? `closed · ${hhmm(lastAt)}` : `${hhmm(lastAt)} · next ${left}s`;
+    const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000)), use = ` · Fyers ${fyUsed}/${FY_DAY_MAX}`;
+    $("m2").textContent = (marketClosed ? `closed · ${hhmm(lastAt)}` : `${hhmm(lastAt)} · next ${left}s`) + use;
   }
   setInterval(() => {
     paintClock();
