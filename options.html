@@ -189,7 +189,10 @@
       <input id="gapAlert" type="checkbox" role="switch" class="sw">
     </div>
     <div class="f">
-      <div><label for="gapPct">Smallest gap: index (%)</label><input id="gapPct" type="number" min="0" max="10" step="0.01"><p class="hint">Open vs previous close. 0.02% ≈ 5 points, 0.1% ≈ 26 points on NIFTY. Applies at once.</p></div>
+      <div><label for="gapPct">Smallest gap: index (%)</label><input id="gapPct" type="number" min="0" max="10" step="0.01"><p class="hint">Open vs previous close. 0.02% ≈ 5 points, 0.1% ≈ 26 points on NIFTY. Used only when the points box below is 0. Applies at once.</p></div>
+    </div>
+    <div class="f">
+      <div><label for="gapPts">Smallest gap: index (points)</label><input id="gapPts" type="number" min="0" max="1000" step="1"><p class="hint">Open vs previous close, in index points (10 = alert when the gap is 10 points or more). Above 0, this is used instead of the % box; 0 = use the %. Same points for every index. Applies at once.</p></div>
     </div>
     <div class="f side">
       <div><label for="alertSound">Alert sound</label><p class="hint">▶ plays the up sound, then the down sound. Press Save to keep it.</p></div>

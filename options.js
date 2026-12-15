@@ -1,10 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, alertSound: "beep", alertSecs: 5, // need Save
-  enabled: true, opacity: 96, deltaMode: "3", srAlert: true, orbAlert: true, gapAlert: false, gapPct: 0.1, // apply at once
+  enabled: true, opacity: 96, deltaMode: "3", srAlert: true, orbAlert: true, gapAlert: false, gapPct: 0.1, gapPts: 10, // apply at once
 };
-const LIVE = ["enabled", "opacity", "deltaMode", "srAlert", "orbAlert", "gapAlert", "gapPct"];
-const PCT = ["gapPct"]; // % from 0 to 10
+const LIVE = ["enabled", "opacity", "deltaMode", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPts"];
+const NUM = { gapPct: 10, gapPts: 1000 }; // number boxes: 0 to this
 const SAVED = Object.keys(DEF).filter((k) => !LIVE.includes(k));
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
@@ -63,8 +63,8 @@ let liveSync = 0;
 for (const k of LIVE) {
   $(k).addEventListener("input", () => {
     if (k === "opacity") $("opv").textContent = $(k).value + "%";
-    if (PCT.includes(k) && $(k).value === "") return; // still typing
-    chrome.storage.local.set({ [k]: k === "opacity" ? +$(k).value : PCT.includes(k) ? Math.min(10, Math.max(0, +$(k).value || 0)) : read(k) });
+    if (k in NUM && $(k).value === "") return; // still typing
+    chrome.storage.local.set({ [k]: k === "opacity" ? +$(k).value : k in NUM ? Math.min(NUM[k], Math.max(0, +$(k).value || 0)) : read(k) });
     clearTimeout(liveSync); liveSync = setTimeout(pushSync, 2000);
   });
 }
