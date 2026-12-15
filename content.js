@@ -1297,6 +1297,9 @@
     for (const gap of gapList().slice(-40)) {
       const hk = `${gp.want}|${gap.k}`;
       if (gapHidden.has(hk)) continue;
+      // Filled inside the same candle it opened in: usually just a tick where Fyers' price differs a little from
+      // Kite's (thin options), not a real gap on Kite's chart, so no box (the alert may still have rung at the open)
+      if (gap.fill === gap.k) continue;
       let x0 = xOf.get(gap.k);
       if (x0 == null) { if (gap.k < first) x0 = L; else continue; } else x0 -= half; // started left of the screen: from the edge
       let x1 = gap.fill == null ? Rt : xOf.get(gap.fill);
