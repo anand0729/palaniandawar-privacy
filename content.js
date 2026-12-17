@@ -33,7 +33,6 @@
     try { syncOverlay(); } catch (e) { /* still starting up */ }
     const el = document.createElement("div");
     el.textContent = "PalaniAndawar was updated or turned off. Refresh this page.";
-    el.title = "Click to hide";
     el.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:9px 14px;border-radius:8px;border:1px solid #4a4a52;border-left:5px solid #e0a82e;background:#1b1b20;color:#fff;font:600 14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer";
     el.onclick = () => el.remove();
     document.documentElement.append(el);
@@ -126,8 +125,6 @@
     .leg{display:flex;gap:10px;padding:6px 9px;border-top:1px solid #333;color:#aaa;flex-wrap:wrap}
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .ce{background:#e5534b}.pe{background:#46c768}
-    .tip{color:#fff;background:#111;border:1px solid #444;padding:4px 6px;border-radius:5px;position:fixed;pointer-events:none;
-         white-space:pre;font-size:11px;display:none;z-index:2147483647}
     .min .view{display:none!important}
     .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
@@ -201,7 +198,7 @@
     #vOI .bar select{flex:1 1 72px;min-width:72px}#vOI .bar #mode{flex-grow:1.4}
     #vOI .bar .tab{height:24px;padding:0 8px;border-color:#3a3a40;background-color:#26262b}#vOI .bar .tab.on{background:#387ed1;border-color:#387ed1}
     .info{padding:4px 8px 2px;color:#aaa}#vOI .leg{padding:4px 18px 5px 8px;font-size:11px}
-    #use{flex:0 0 3px;height:3px;background:#2a2a30;cursor:help}#use i{display:block;height:100%;width:0;background:#e5534b;transition:width .3s}
+    #use{flex:0 0 3px;height:3px;background:#2a2a30}#use i{display:block;height:100%;width:0;background:#e5534b;transition:width .3s}
 
     /* Header: name + window icons on top, buttons in two groups below */
     #drag{flex-wrap:wrap;gap:5px 8px;padding:4px 4px 5px 8px}
@@ -245,24 +242,24 @@
     <div class="h" id="drag"><b id="title">OI</b><span id="m1"></span>
       <div class="tools">
         <div class="grp">
-          <button id="tAV" class="tab" title="Open / close the average calculator window">AVG</button>
-          <button id="tTO" class="tab" title="Open / close the Trending OI window">Trend OI</button>
-          <button id="tSG" class="tab" title="Open / close the Signal window (likely direction and a strike, from all the data here)">Signal</button>
+          <button id="tAV" class="tab">AVG</button>
+          <button id="tTO" class="tab">Trend OI</button>
+          <button id="tSG" class="tab">Signal</button>
         </div>
         <div class="grp" id="gCh">
-          <button id="lay" class="tab" title="Show OI bars on the Kite chart (index charts)">Chart</button>
-          <button id="lpd" class="tab" title="Show the previous day's high / low on the Kite index chart">Prev Day</button>
-          <button id="l15" class="tab" title="Show the first 15 minutes' high / low on the Kite index chart (after 9:31)">15 Min</button>
-          <button id="lvo" class="tab" title="Show the index's futures volume (live, from your Fyers login) at the bottom of the Kite index chart">Volume</button>
-          <button id="gbI" class="tab" hidden title="Show / hide the gap boxes on the index (spot) chart (the gap alert still rings)">Gap</button>
+          <button id="lay" class="tab">Chart</button>
+          <button id="lpd" class="tab">Prev Day</button>
+          <button id="l15" class="tab">15 Min</button>
+          <button id="lvo" class="tab">Volume</button>
+          <button id="gbI" class="tab" hidden>Gap</button>
         </div>
       </div>
       <div class="acts">
-        <button id="in" title="Login with Fyers" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
-        <button id="ref" class="ic" title="Refresh OI now" aria-label="Refresh now"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 3v6h-6M3 21v-6h6M20.5 9A9 9 0 0 0 5.6 5.6L3 8M3.5 15a9 9 0 0 0 14.9 3.4L21 16"/></svg></button>
-        <button id="inf" class="ic" title="What do these words mean?" aria-label="Help"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.01"/></svg></button>
-        <button id="min" class="ic" title="Minimise / restore" aria-label="Minimise / restore"></button>
-        <button id="out" class="ic" title="Log out of Fyers (click twice)" aria-label="Log out of Fyers">${ICON.out}</button>
+        <button id="in" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
+        <button id="ref" class="ic" aria-label="Refresh now"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 3v6h-6M3 21v-6h6M20.5 9A9 9 0 0 0 5.6 5.6L3 8M3.5 15a9 9 0 0 0 14.9 3.4L21 16"/></svg></button>
+        <button id="inf" class="ic" aria-label="Help"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.01"/></svg></button>
+        <button id="min" class="ic" aria-label="Minimise / restore"></button>
+        <button id="out" class="ic" aria-label="Log out of Fyers">${ICON.out}</button>
       </div>
     </div>
 
@@ -272,10 +269,10 @@
           <option>NIFTY</option><option>BANKNIFTY</option><option>SENSEX</option>
         </select>
         <select id="exp"></select>
-        <select id="mode" title="OI change window (striped / dashed part)">
+        <select id="mode">
           ${WINDOWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
         </select>
-        <button id="cmp" class="tab" title="Show only ATM ±3 strikes">±3</button>
+        <button id="cmp" class="tab">±3</button>
       </div>
       <div class="info"><span id="m2"></span><div class="sum" id="sum"></div></div>
       <div class="body" id="body"></div>
@@ -286,19 +283,19 @@
       <div id="use"><i></i></div>
     </div>
 
-    <div class="rz r" data-rz="r" title="Drag to resize width"></div>
-    <div class="rz b" data-rz="b" title="Drag to resize height"></div>
-    <div class="rz br" data-rz="br" title="Drag to resize · double-click to reset size"></div>
+    <div class="rz r" data-rz="r"></div>
+    <div class="rz b" data-rz="b"></div>
+    <div class="rz br" data-rz="br"></div>
   </div>
   <div class="p win" id="wAV" hidden>
-    <div class="h wh" data-win="AV" title="Drag to move"><b>AVG</b><button class="cl" data-close="AV" title="Close">×</button></div>
+    <div class="h wh" data-win="AV"><b>AVG</b><button class="cl" data-close="AV">×</button></div>
     <div class="view" id="vAV">
       <div class="altp"><span id="aSym">—</span>
-        <button class="ib pin" id="aPin" title="Pin to this instrument">📌</button></div>
+        <button class="ib pin" id="aPin">📌</button></div>
       <div class="abody">
         <table class="at"><colgroup><col style="width:22%"><col style="width:30%"><col><col style="width:36px"></colgroup><thead><tr><th>Lots</th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
         <div class="abtns">
-          <button id="aAdd" title="Add a buy row">＋</button><button id="aClr" title="Clear all rows">⟲</button>
+          <button id="aAdd">＋</button><button id="aClr">⟲</button>
         </div>
         <div class="res" id="aRes"></div>
       </div>
@@ -307,9 +304,9 @@
 
   </div>
   <div class="p win" id="wTO" hidden>
-    <div class="h wh" data-win="TO" title="Drag to move"><b id="toTitle">Trending OI</b><button class="cl" data-close="TO" title="Close">×</button></div>
+    <div class="h wh" data-win="TO"><b id="toTitle">Trending OI</b><button class="cl" data-close="TO">×</button></div>
     <div class="view">
-      <div class="bar"><select id="toInt" title="One row per">${[3, 5, 15, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join("")}</select>
+      <div class="bar"><select id="toInt">${[3, 5, 15, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join("")}</select>
         <span><i class="ln pe"></i>Put OI chg<i class="ln ce"></i>Call OI chg</span></div>
       <div id="toChart"></div>
       <div id="toBody"></div>
@@ -317,11 +314,11 @@
         Dots: under 30% weak (sideways), 30–40% medium, 40%+ strong. ⇄ = Call and Put lines crossed. PCR = Put OI ÷ Call OI. A hint, not trading advice.</div></div>
   </div>
   <div class="p win" id="wSG" hidden>
-    <div class="h wh" data-win="SG" title="Drag to move"><b id="sgTitle">Signal</b><button class="cl" data-close="SG" title="Close">×</button></div>
+    <div class="h wh" data-win="SG"><b id="sgTitle">Signal</b><button class="cl" data-close="SG">×</button></div>
     <div class="view"><div id="sgBody"></div></div>
   </div>
   <div class="p win" id="wIN" hidden>
-    <div class="h wh" data-win="IN" title="Drag to move"><b>What it means</b><button class="cl" id="infX" title="Close">×</button></div>
+    <div class="h wh" data-win="IN"><b>What it means</b><button class="cl" id="infX">×</button></div>
     <div class="view"><div class="ibody">
       <table><thead><tr><th>You see</th><th>Usually means</th></tr></thead><tbody>
         <tr><td class="g">Put writing</td><td class="g">▲ bullish</td></tr>
@@ -332,14 +329,13 @@
       <table><thead><tr><th>Right now</th><th>Put OI change</th><th>Call OI change</th><th>Result</th></tr></thead><tbody id="iNow"></tbody></table>
     </div></div>
   </div>
-  <div class="tip" id="tip"></div>
   <div id="pick" hidden></div>
   <div id="toasts"></div>
   <div class="pp" id="pp" hidden>
-    <div class="pprow"><span class="ppg" id="ppDrag" title="Paper trade: practice only, no real order is placed. Drag to move.">⋮⋮</span>
-      <input id="ppLot" inputmode="numeric" value="1" title="Lots (whole lots)" aria-label="Lots"><span class="ppls" id="ppLs"></span>
-      <button id="ppBuy" title="Paper buy at the chart's last price (no real order)">Buy</button>
-      <button id="ppExit" title="Exit the paper position at the chart's last price" disabled>Exit</button></div>
+    <div class="pprow"><span class="ppg" id="ppDrag">⋮⋮</span>
+      <input id="ppLot" inputmode="numeric" value="1" aria-label="Lots"><span class="ppls" id="ppLs"></span>
+      <button id="ppBuy">Buy</button>
+      <button id="ppExit" disabled>Exit</button></div>
     <div class="ppres" id="ppRes"></div>
   </div>`;
 
@@ -372,7 +368,7 @@
   const istDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   function setTitle() {
     const t = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : ui.loginErr ? "⚠ " + ui.loginErr : "Logged out";
-    $("title").textContent = t; $("title").title = t;
+    $("title").textContent = t;
   }
   function applyLook() {
     const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
@@ -382,7 +378,6 @@
     p.classList.toggle("out", !ui.loggedIn);
     p.classList.toggle("min", ui.loggedIn ? ui.min : shut);
     $("min").innerHTML = ui.min ? ICON.max : ICON.min;
-    $("min").title = ui.min ? "Maximise" : "Minimise";
     const w = shut ? 240 : ui.size?.w, h = ui.size?.h;
     p.style.width = w ? w + "px" : "auto";
     p.style.minWidth = w ? "" : ui.compact ? "300px" : "420px";
@@ -465,7 +460,6 @@
   function showUse(u) {
     const n = fyUsed = u && u.date === istDate() ? u.n : 0;
     $("use").firstChild.style.width = Math.min(100, (n / FY_DAY_MAX) * 100) + "%";
-    $("use").title = `Fyers calls used today: ${n} of ${FY_DAY_MAX} (${Math.round((n / FY_DAY_MAX) * 100)}%)`;
     paintClock();
   }
   chrome.storage.local.get("fyUse").then((v) => showUse(v.fyUse));
@@ -617,18 +611,6 @@
   $("und").onchange = (e) => chrome.storage.local.set({ underlying: e.target.value, expiryTs: "", autoDetect: false });
   $("exp").onchange = (e) => chrome.storage.local.set({ expiryTs: e.target.value });
   $("mode").onchange = (e) => chrome.storage.local.set({ deltaMode: e.target.value });
-
-  // ---- tooltip ----
-  const tip = $("tip");
-  root.addEventListener("mousemove", (e) => {
-    const el = e.composedPath().find((n) => n.dataset && n.dataset.tip);
-    if (!el) { tip.style.display = "none"; return; }
-    tip.textContent = el.dataset.tip;
-    tip.style.display = "block";
-    const left = e.clientX - tip.offsetWidth - 12;
-    tip.style.left = (left < 0 ? e.clientX + 12 : left) + "px";
-    tip.style.top = e.clientY + 10 + "px";
-  });
 
   // =====================================================================
   // OI view
@@ -793,10 +775,7 @@
   function scalpHtml(snap) {
     if (marketClosed || !snap.rows.some((r) => r.ce?.bid > 0 || r.pe?.bid > 0)) return "";
     const c = scalpPick(snap, "ce"), p = scalpPick(snap, "pe");
-    const tip = (x, n) => (x ? `${x.k} ${n}: gap ${x.gap.toFixed(2)} (${x.pct.toFixed(2)}%) · volume ${fmt(x.vol)}` +
-      (x.d ? ` · moves ${x.d.toFixed(2)} per index point\nIndex must move ${(x.gap / x.d).toFixed(1)} points to cover the gap` : "") : `No good ${n} now (gap too wide or low volume)`);
-    const t = `${tip(c, "CE")}\n${tip(p, "PE")}\nAs of the last refresh. Does not say buy Call or Put.`;
-    return ` <span data-tip="${esc(t)}" style="display:inline-block;margin-right:6px;white-space:nowrap">Scalp: ${c ? `<b>${c.k} CE</b>` : "no CE"} · ${p ? `<b>${p.k} PE</b>` : "no PE"}</span>`;
+    return ` <span style="display:inline-block;margin-right:6px;white-space:nowrap">Scalp: ${c ? `<b>${c.k} CE</b>` : "no CE"} · ${p ? `<b>${p.k} PE</b>` : "no PE"}</span>`;
   }
 
   // Lines above the chart: support/resistance, then the biggest OI moves in the chosen window
@@ -806,7 +785,7 @@
     oiBias = null;
     let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
                ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})` +
-               (snap.maxPain != null ? ` · <span class="mp" data-tip="Max pain: where option buyers together would lose the most if expiry closed there (ATM ± 20 strikes). A hint, not a rule.">MP</span> <b>${snap.maxPain}</b>` : "") +
+               (snap.maxPain != null ? ` · <span class="mp">MP</span> <b>${snap.maxPain}</b>` : "") +
                `&ensp;${scalpHtml(snap)}</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
     let bp = null, bc = null, sumP = 0, sumC = 0, tot = 0;
@@ -1301,7 +1280,7 @@
       if (x1 <= x0 || y1 < top || y0 > top + height) continue;
       y0 = Math.max(top, y0); y1 = Math.min(top + height, y1);
       html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
-              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"><span class="gx" data-k="${hk}" title="Remove this gap box">×</span></div>`;
+              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"><span class="gx" data-k="${hk}">×</span></div>`;
     }
     gpEl.innerHTML = html;
   }
@@ -1354,7 +1333,7 @@
     const sent = (r) => !r.level || !r.side ? "◆ Sideways" : `<span class="${tone(r)}">${r.side > 0 ? "▲ Bullish" : "▼ Bearish"}</span>`;
     const body = rows.reverse().map((r, i) => {
       const cls = [i ? "" : "now", r.level === 2 ? (r.side > 0 ? "sb" : "sr") : "", r.cross ? "x" : ""].join(" ").trim();
-      return `<tr class="${cls}"${r.cross ? ` title="Call and Put lines crossed since the previous row"` : ""}><td>${r.cross ? "⇄ " : ""}${t24(r.at)}</td><td>${r.s ?? "–"}</td>` +
+      return `<tr class="${cls}"><td>${r.cross ? "⇄ " : ""}${t24(r.at)}</td><td>${r.s ?? "–"}</td>` +
         `<td>${sgn(r.c)}</td><td>${sgn(r.p)}</td><td>${col(r.d)}</td><td>${Math.round(r.pct)}%</td><td>${dots(r)}</td>` +
         `<td>${r.pcr == null ? "–" : r.pcr.toFixed(2)}</td><td>${sent(r)}</td></tr>`;
     }).join("");
@@ -1450,7 +1429,7 @@
         (stop != null ? `<br>Exit if index goes ${dir > 0 ? "below" : "above"} <b>${stop}</b>` : "") + `</div>`;
     } else html += `<div class="sgpick" style="color:#aaa">Signals don't agree. Better to wait than to guess.</div>`;
     const mark = (sc) => (sc > 0 ? `<span class="g">▲${sc > 1 ? "▲" : ""}</span>` : sc < 0 ? `<span class="r">▼${sc < -1 ? "▼" : ""}</span>` : `<span style="color:#777">◆</span>`);
-    html += `<table class="sgt">${rows.map((r) => `<tr data-tip="${esc(r.tip)}"><td>${r.n}</td><td>${esc(r.txt)}</td><td>${mark(r.sc)}</td></tr>`).join("")}</table>`;
+    html += `<table class="sgt">${rows.map((r) => `<tr><td>${r.n}</td><td>${esc(r.txt)}</td><td>${mark(r.sc)}</td></tr>`).join("")}</table>`;
     if (snap.vix && lastHistory) {
       const v5 = fiveMinAgo(snap, lastHistory)?.v;
       if (v5 && snap.vix > v5 * 1.02) html += `<div class="tonote" style="color:#e0a82e;border:0">VIX rising fast: bigger swings, keep the stop loss tight.</div>`;
@@ -1500,24 +1479,24 @@
     const sig = JSON.stringify([hold.qty, hold.price, orders, av.manual.map((m) => m.paused), av.manual.length, av.playedOrders, lot]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
-    const pb = (p) => `<button class="ib" data-act="pause" title="${p ? "Resume" : "Pause"}">${p ? "▶" : "⏸"}</button>`;
+    const pb = (p) => `<button class="ib" data-act="pause">${p ? "▶" : "⏸"}</button>`;
     // Hold row (locked) only when Kite shows an open position; its qty/avg are Kite's own numbers,
     // so trades already closed earlier don't count. No position → the first row is a normal typing row.
-    let html = hold.qty ? `<tr class="hold" data-tip="Your open position, from Kite ${esc(hold.src)}">
+    let html = hold.qty ? `<tr class="hold">
       <td><input readonly value="${lots(hold.qty)}"></td><td><input readonly value="${hold.qty}"></td>
       <td><input readonly value="${+hold.price.toFixed(2)}"></td><td class="act"></td></tr>` : "";
     orders.forEach((o) => {
       const p = !av.playedOrders[o.id]; // a new order starts paused
-      html += `<tr class="ord ${p ? "off" : ""}" data-oid="${esc(o.id)}" data-tip="Open order: ${esc(o.label)}">
+      html += `<tr class="ord ${p ? "off" : ""}" data-oid="${esc(o.id)}">
         <td><input readonly value="${lots(o.qty)}"></td><td><input readonly value="${o.qty}"></td><td><input readonly value="${o.price}"></td>
         <td class="act">${pb(p)}</td></tr>`;
     });
     av.manual.forEach((m, i) => {
       html += `<tr class="${m.paused ? "off" : ""}" data-mi="${i}">
-        <td><input data-k="lots" inputmode="decimal" placeholder="${lot ? "Lots" : "—"}" value="${lots(anum(m.qty))}" ${lot ? "" : 'disabled title="Lot size not known yet (needs Kite login)"'}></td>
+        <td><input data-k="lots" inputmode="decimal" placeholder="${lot ? "Lots" : "—"}" value="${lots(anum(m.qty))}" ${lot ? "" : "disabled"}></td>
         <td><input data-k="qty" inputmode="numeric" placeholder="Qty" value="${esc(m.qty)}"></td>
         <td><input data-k="price" inputmode="decimal" placeholder="Price" value="${esc(m.price)}"></td>
-        <td class="act">${pb(m.paused)}<button class="ib x" data-act="del" title="Remove">×</button></td></tr>`;
+        <td class="act">${pb(m.paused)}<button class="ib x" data-act="del">×</button></td></tr>`;
     });
     $("aRows").innerHTML = html;
   }
@@ -1533,10 +1512,9 @@
     const calculated = extra > 0 && hold.qty;
     $("aRes").innerHTML = `
       <div><span>Qty</span><b>${afmtQty(q)}</b></div>
-      <div><span title="${q < 0 ? "Sold value" : "Invested"}">${q < 0 ? "Sold" : "Inv"}</span><b>₹${afmt(Math.abs(v))}</b></div>
+      <div><span>${q < 0 ? "Sold" : "Inv"}</span><b>₹${afmt(Math.abs(v))}</b></div>
       <div><span>${calculated ? "New avg" : "Avg"}</span><span class="big">${afmt(avg)}</span></div>
-      ${calculated ? `<div class="sub" title="Your actual position now"><span>Now ${afmt(hold.price)}</span><span>${afmtQty(hold.qty)}</span></div>` : ""}`;
-    $("aAdd").title = side < 0 ? "Add a sell row (you are short)" : "Add a buy row";
+      ${calculated ? `<div class="sub"><span>Now ${afmt(hold.price)}</span><span>${afmtQty(hold.qty)}</span></div>` : ""}`;
   }
   const avgRefresh = (force) => { avgRows(force); avgCalc(); };
   function avgHead() {
@@ -1548,7 +1526,6 @@
     const b = $("aKite");
     b.hidden = false;
     b.textContent = kiteOn ? "Kite logout" : "Kite login";
-    b.title = kiteOn ? "Log out of your Kite Connect app (Kite's website stays logged in)" : "Log in with your Kite Connect app, to show your position and open orders";
   }
   $("aKite").onclick = async () => {
     const b = $("aKite");
@@ -1670,9 +1647,7 @@
         .filter((o) => o.qty);
       Object.keys(av.playedOrders).forEach((id) => { if (!orders.some((o) => o.id === id)) delete av.playedOrders[id]; });
       avgRefresh(); avgHead();
-      const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       $("aSt").textContent = pinOther; // all good → no status text (unless pinned to another instrument)
-      $("aSt").title = `${q ? `Hold from ${src}` : `No position in ${ins.sym}`} · ${orders.length} open order(s) · ${t}`;
     } finally { syncing = false; }
   }
   async function askLot(ins) {
@@ -1689,7 +1664,7 @@
   function setKite(on) {
     if (on === kiteOn) return;
     kiteOn = on;
-    $("aSt").textContent = ""; $("aSt").title = "";
+    $("aSt").textContent = "";
     avgSync();
   }
   chrome.storage.local.get([AVG_KEY, "kiteDate"]).then((r) => {
@@ -1724,7 +1699,7 @@
     const el = document.createElement("div");
     el.className = "toast " + cls; el.textContent = text;
     if (why) { const w = document.createElement("span"); w.className = "why"; w.textContent = why; el.append(w); }
-    const x = document.createElement("span"); x.className = "tx"; x.textContent = "×"; x.title = "Close"; x.onclick = () => el.remove();
+    const x = document.createElement("span"); x.className = "tx"; x.textContent = "×"; x.onclick = () => el.remove();
     el.append(x);
     $("toasts").append(el);
     while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
@@ -1917,7 +1892,6 @@
     const ls = lk > 0 ? `×${lk}` : lk < 0 ? "n/a" : "×?";
     if ($("ppLs").textContent !== ls) {
       $("ppLs").textContent = ls;
-      $("ppLs").title = lk > 0 ? `1 lot = ${lk} qty` : lk < 0 ? "Paper trade is not offered for commodity / currency" : "Lot size is asked from Kite on the first Buy (needs Kite login in Settings for stock options)";
     }
     $("ppBuy").disabled = paperBusy || lk < 0;
     $("ppExit").disabled = paperBusy || !today?.qty;
@@ -2050,7 +2024,6 @@
 
   let marketClosed = false, lastAt = null;
   function paintClock() {
-    $("m2").title = `Fyers calls used today by this extension: ${fyUsed} of ${FY_DAY_MAX} (your bot is not counted)`;
     if (!lastAt) return;
     const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000)), use = ` · Fyers ${fyUsed}/${FY_DAY_MAX}`;
     $("m2").textContent = (marketClosed ? `closed · ${hhmm(lastAt)}` : `${hhmm(lastAt)} · next ${left}s`) + use;

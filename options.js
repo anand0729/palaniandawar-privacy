@@ -261,7 +261,6 @@ let playing = 0;
 function playIcon() {
   const t = playing ? "Stop" : "Play";
   $("play").innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${playing ? "M5 5h14v14H5z" : "M7 4l13 8-13 8z"}"/></svg>`;
-  $("play").title = t;
   $("play").setAttribute("aria-label", t + " alert sound");
 }
 function stopSound() { clearTimeout(playing); playing = 0; PalaniSound.stop(); playIcon(); }
