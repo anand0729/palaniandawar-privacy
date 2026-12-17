@@ -166,6 +166,8 @@ const UI = {
   naz: ['நா.', 'Naz.'], allDay: ['நாள் முழுவதும்', 'all day'], till: ['{t} வரை', 'till {t}'], then: ['பின்பு', 'then'],
   sunrise: ['சூரிய உதயம்', 'Sunrise'], sunset: ['அஸ்தமனம்', 'Sunset'], rahu: ['இராகு காலம்', 'Rahu kalam'],
   yama: ['எமகண்டம்', 'Yamagandam'], kuli: ['குளிகை', 'Kuligai'],
+  abhijit: ['அபிஜித் முகூர்த்தம்', 'Abhijit muhurtham'], brahma: ['பிரம்ம முகூர்த்தம்', 'Brahma muhurtham'],
+  view: ['தோற்றம்', 'View'], compact: ['நெருக்கம்', 'Compact'], comfort: ['விசாலம்', 'Comfortable'],
   gowri: ['கௌரி நல்ல நேரம்', 'Gowri good times'], day: ['பகல்', 'Day'], night: ['இரவு', 'Night'],
   info: ['இன்றைய குறிப்புகள்', "Today's notes"], lagnam: ['லக்னம்', 'Lagnam'],
   irruppu: ['இருப்பு நா. {n} ({t} வரை)', '{n} naz. left (till {t})'], thyajyam: ['தியாஜ்யம்', 'Thiyajyam'],

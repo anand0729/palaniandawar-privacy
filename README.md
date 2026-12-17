@@ -6,7 +6,7 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - English date, Tamil date (month + day), Tamil year (60-year cycle), valarpirai / theipirai, ayanam, ruthu
 - Tithi, nakshatra, nithya yogam, karanam — with end times and what comes next
 - Amirtha / Siddha / Marana yogam (weekday + nakshatra, via the 28 Anandadi yogas)
-- Sunrise, sunset, Rahu kalam, Yamagandam, Kuligai
+- Sunrise, sunset, Rahu kalam, Yamagandam, Kuligai, Abhijit muhurtham, Brahma muhurtham
 - Nazhigai (from sunrise) for each end time
 - Gowri nalla neram (day and night good slots, Pambu panchangam order)
 - Lagnam at sunrise with irruppu, thiyajyam, nokku naal (mel / keezh / sama)
@@ -18,7 +18,7 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - Hijri and Saka dates, day of the year
 
 ## Settings (gear button, bottom right)
-Language (Tamil / English), colour theme (7 presets or any custom colour), dark mode, popup width
+View (Compact / Comfortable), language (Tamil / English), colour theme (7 presets or any custom colour), dark mode, popup width
 (S / M / L / XL), text size (90–120%), 12 / 24 hour clock, city, and which sections to show.
 The layout adjusts to the chosen width and text size (two columns when wide, one column when narrow).
 Saved in Chrome sync storage.

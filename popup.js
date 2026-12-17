@@ -21,7 +21,7 @@ const THEMES = {
 const SECTIONS = [['special', 'special'], ['pan', 'secPan'], ['times', 'secTimes'], ['gowri', 'gowri'],
   ['info', 'info'], ['chart', 'chart'], ['palan', 'palan'], ['kural', 'kural']];
 const DEFAULTS = {
-  city: 'chennai', lang: 'ta', theme: 'maroon', accent: '', dark: false, width: 700, scale: 100, clock: 12,
+  city: 'chennai', lang: 'ta', view: 'compact', theme: 'maroon', accent: '', dark: false, width: 700, scale: 100, clock: 12,
   show: Object.fromEntries(SECTIONS.map(([k]) => [k, true])),
 };
 
@@ -185,6 +185,10 @@ function render() {
   $('rahu').textContent = range(TD.RAHU[wd]);
   $('yama').textContent = range(TD.YAMA[wd]);
   $('kuli').textContent = range(TD.KULI[wd]);
+  // Abhijit: 8th of the 15 day muhurthams. Brahma: 96 to 48 minutes before sunrise.
+  const muh = (p.sunset - p.sunrise) / 15;
+  $('abhijit').textContent = `${clock(p.sunrise + 7 * muh)} - ${clock(p.sunrise + 8 * muh)}`;
+  $('brahma').textContent = `${clock(p.sunrise - 96 * 60000)} - ${clock(p.sunrise - 48 * 60000)}`;
 
   $('gday').innerHTML = gowriSlots(TD.GOWRI_DAY[wd], p.sunrise, p.sunset);
   $('gnight').innerHTML = gowriSlots(TD.GOWRI_NIGHT[wd], p.sunset, nr);
@@ -270,18 +274,19 @@ function applyPrefs() {
   root.style.setProperty('--acc', acc);
   root.style.setProperty('--acc-dk', dk);
   root.dataset.dark = prefs.dark ? '1' : '';
+  root.dataset.view = prefs.view;
   // Width and text size: zoom scales everything; the layout follows the usable width.
   const z = prefs.scale / 100;
   const usable = prefs.width / z;
   document.body.style.zoom = z;
   document.body.style.width = `${usable}px`;
-  root.dataset.lay = usable < 520 ? 'narrow' : usable < 620 ? 'mid' : 'wide';
+  root.dataset.lay = usable < 520 ? 'narrow' : usable < 620 ? 'mid' : usable < 700 ? 'wide' : 'xwide';
   $('city').value = prefs.city;
   $('setCity').value = prefs.city;
   document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', !prefs.accent && b.dataset.v === prefs.theme));
   $('accent').value = acc;
   $('dark').checked = prefs.dark;
-  for (const id of ['width', 'scale', 'clock', 'lang']) {
+  for (const id of ['width', 'scale', 'clock', 'lang', 'view']) {
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(prefs[id])));
   }
   document.querySelectorAll('#shows input').forEach((c) => { c.checked = prefs.show[c.dataset.k]; });
@@ -309,7 +314,9 @@ function buildSettings() {
   for (const id of ['width', 'scale', 'clock']) {
     $(id).onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ [id]: +v }); };
   }
-  $('lang').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ lang: v }); };
+  for (const id of ['lang', 'view']) {
+    $(id).onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ [id]: v }); };
+  }
   $('shows').onchange = (e) => update({ show: { ...prefs.show, [e.target.dataset.k]: e.target.checked } });
   $('setCity').onchange = (e) => update({ city: e.target.value });
   $('reset').onclick = () => update(structuredClone(DEFAULTS));
@@ -342,6 +349,7 @@ function init() {
     if (!CITIES[prefs.city]) prefs.city = DEFAULTS.city;
     if (!THEMES[prefs.theme]) prefs.theme = DEFAULTS.theme;
     if (!['ta', 'en'].includes(prefs.lang)) prefs.lang = DEFAULTS.lang;
+    if (!['compact', 'comfort'].includes(prefs.view)) prefs.view = DEFAULTS.view;
     applyPrefs();
     render();
   });

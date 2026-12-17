@@ -83,7 +83,8 @@ h3 { margin: 0 0 6px; font-size: 13px; color: var(--acc); display: flex; justify
 .tile .then b { color: var(--text); font-weight: 600; }
 
 /* timings */
-.times { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.times .t.good b { color: var(--good); font-size: 13px; }
 .t { border-radius: 10px; padding: 6px 8px; text-align: center; border: 1px solid var(--line); background: var(--card); }
 .t span { display: block; font-size: 11px; color: var(--muted); }
 .t b { font: 700 14px var(--num); }
@@ -186,7 +187,52 @@ h3 { margin: 0 0 6px; font-size: 13px; color: var(--acc); display: flex; justify
 [data-lay=narrow] main { padding: 8px 10px; }
 [data-lay=narrow] .hero, [data-lay=narrow] .pan { grid-template-columns: 1fr; }
 [data-lay=narrow] .day { font-size: 46px; min-width: 56px; }
-[data-lay=narrow] .times { grid-template-columns: repeat(3, 1fr); }
+[data-lay=narrow] .times { grid-template-columns: repeat(2, 1fr); }
 [data-lay=narrow] .checks { grid-template-columns: 1fr 1fr; }
 [data-lay=narrow] .row { flex-wrap: wrap; }
 [data-lay=narrow] .setfoot { flex-direction: column; align-items: flex-start; }
+
+/* ---------- compact view: less padding, more on one screen ---------- */
+[data-view=compact] body { font-size: 12.5px; line-height: 1.35; }
+[data-view=compact] .top { padding: 6px 10px; }
+[data-view=compact] main { padding: 6px 8px; gap: 6px; }
+[data-view=compact] .card { border-radius: 8px; }
+[data-view=compact] .box { padding: 6px 9px; }
+[data-view=compact] h3 { margin-bottom: 3px; font-size: 12.5px; }
+[data-view=compact] .hero { gap: 6px; grid-template-columns: 1fr 1.2fr; }
+[data-view=compact] .date { padding: 6px 10px; gap: 10px; }
+[data-view=compact] .day { font-size: 42px; min-width: 52px; }
+[data-view=compact] .wday { font-size: 16px; }
+[data-view=compact] .gmonth { font-size: 13px; }
+[data-view=compact] .tamil { padding: 6px 10px; }
+[data-view=compact] .tdate { font-size: 17px; }
+[data-view=compact] .tdate b { font-size: 22px; }
+[data-view=compact] .chips { margin-top: 3px; gap: 4px; }
+[data-view=compact] .special { padding: 4px 10px; border-radius: 8px; }
+[data-view=compact] .pan { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+[data-view=compact] .tile { padding: 5px 8px; }
+[data-view=compact] .tile .main { display: block; }
+[data-view=compact] .tile .name { font-size: 14.5px; display: block; }
+[data-view=compact] .tile .till { display: block; font-size: 11.5px; }
+[data-view=compact] .tile .then { font-size: 11px; }
+[data-view=compact] .times { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+[data-view=compact][data-lay=xwide] .times { grid-template-columns: repeat(7, 1fr); }
+[data-view=compact] .t { padding: 3px 4px; border-radius: 7px; }
+[data-view=compact] .t span { font-size: 10px; }
+[data-view=compact] .t b { font-size: 12px; }
+[data-view=compact] .times .t.good b { font-size: 11.5px; }
+[data-view=compact] .pair { gap: 6px; }
+[data-view=compact] .slots { gap: 3px; }
+[data-view=compact] .slot { font-size: 11px; padding: 0 5px; }
+[data-view=compact] .kv { gap: 1px 8px; font-size: 12px; }
+[data-view=compact] .chart { grid-template-rows: repeat(4, 30px); }
+[data-view=compact] .palan { font-size: 12px; gap: 0 10px; }
+[data-view=compact] .kural { padding: 4px 10px; }
+[data-view=compact] .kural p { font-size: 12.5px; line-height: 1.45; }
+[data-view=compact] .bottombar { padding: 3px 8px 3px 10px; }
+[data-view=compact] .gear { width: 28px; height: 28px; }
+/* compact on smaller widths */
+[data-view=compact][data-lay=mid] .pan { grid-template-columns: repeat(2, 1fr); }
+[data-view=compact][data-lay=mid] .times { grid-template-columns: repeat(4, 1fr); }
+[data-view=compact][data-lay=narrow] .pan { grid-template-columns: repeat(2, 1fr); }
+[data-view=compact][data-lay=narrow] .times { grid-template-columns: repeat(3, 1fr); }
