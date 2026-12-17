@@ -17,8 +17,10 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - Hijri and Saka dates, day of the year
 
 ## Settings (gear button, bottom right)
-Colour theme (7 presets or any custom colour), dark mode, popup width (S / M / L / XL),
-text size (90–120%), 12 / 24 hour clock, city, and which sections to show. Saved in Chrome sync storage.
+Language (Tamil / English), colour theme (7 presets or any custom colour), dark mode, popup width
+(S / M / L / XL), text size (90–120%), 12 / 24 hour clock, city, and which sections to show.
+The layout adjusts to the chosen width and text size (two columns when wide, one column when narrow).
+Saved in Chrome sync storage.
 
 ## How the data is made
 Nothing is downloaded. Everything is calculated inside the extension from the date and your city:

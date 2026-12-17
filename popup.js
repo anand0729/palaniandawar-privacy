@@ -2,27 +2,31 @@
 const A = window.Astro;
 const $ = (id) => document.getElementById(id);
 
+// id: [lat, lon, Tamil name, English name]
 const CITIES = {
-  'சென்னை': [13.0827, 80.2707], 'மதுரை': [9.9252, 78.1198], 'கோயம்புத்தூர்': [11.0168, 76.9558],
-  'திருச்சி': [10.7905, 78.7047], 'சேலம்': [11.6643, 78.146], 'திருநெல்வேலி': [8.7139, 77.7567],
-  'தஞ்சாவூர்': [10.787, 79.1378], 'வேலூர்': [12.9165, 79.1325], 'புதுச்சேரி': [11.9416, 79.8083],
-  'கன்னியாகுமரி': [8.0883, 77.5385], 'பழனி': [10.45, 77.52], 'பெங்களூரு': [12.9716, 77.5946],
-  'மும்பை': [19.076, 72.8777], 'டெல்லி': [28.6139, 77.209],
+  chennai: [13.0827, 80.2707, 'சென்னை', 'Chennai'], madurai: [9.9252, 78.1198, 'மதுரை', 'Madurai'],
+  coimbatore: [11.0168, 76.9558, 'கோயம்புத்தூர்', 'Coimbatore'], trichy: [10.7905, 78.7047, 'திருச்சி', 'Tiruchirappalli'],
+  salem: [11.6643, 78.146, 'சேலம்', 'Salem'], tirunelveli: [8.7139, 77.7567, 'திருநெல்வேலி', 'Tirunelveli'],
+  thanjavur: [10.787, 79.1378, 'தஞ்சாவூர்', 'Thanjavur'], vellore: [12.9165, 79.1325, 'வேலூர்', 'Vellore'],
+  puducherry: [11.9416, 79.8083, 'புதுச்சேரி', 'Puducherry'], kanyakumari: [8.0883, 77.5385, 'கன்னியாகுமரி', 'Kanyakumari'],
+  palani: [10.45, 77.52, 'பழனி', 'Palani'], bengaluru: [12.9716, 77.5946, 'பெங்களூரு', 'Bengaluru'],
+  mumbai: [19.076, 72.8777, 'மும்பை', 'Mumbai'], delhi: [28.6139, 77.209, 'டெல்லி', 'Delhi'],
 };
 const THEMES = {
   maroon: ['#8b1c1c', '#6a1212'], blue: ['#1d4e89', '#133763'], green: ['#1f6f43', '#144d2e'],
   purple: ['#5b2a86', '#3f1c5e'], saffron: ['#c25a00', '#8a3f00'], teal: ['#0f6e6e', '#0a4d4d'],
   graphite: ['#3a3a3a', '#1f1f1f'],
 };
-const SECTIONS = [['special', 'சிறப்பு நாள்'], ['pan', 'பஞ்சாங்கம்'], ['times', 'இராகு / எமகண்டம்'],
-  ['gowri', 'கௌரி நல்ல நேரம்'], ['info', 'இன்றைய குறிப்புகள்'], ['chart', 'கிரக நிலை'],
-  ['palan', 'இராசி பலன்'], ['kural', 'திருக்குறள்']];
+// section id -> UI word
+const SECTIONS = [['special', 'special'], ['pan', 'secPan'], ['times', 'secTimes'], ['gowri', 'gowri'],
+  ['info', 'info'], ['chart', 'chart'], ['palan', 'palan'], ['kural', 'kural']];
 const DEFAULTS = {
-  city: 'சென்னை', theme: 'maroon', accent: '', dark: false, width: 700, scale: 100, clock: 12,
+  city: 'chennai', lang: 'ta', theme: 'maroon', accent: '', dark: false, width: 700, scale: 100, clock: 12,
   show: Object.fromEntries(SECTIONS.map(([k]) => [k, true])),
 };
 
 let prefs = structuredClone(DEFAULTS);
+let N = TD; // name lists for the chosen language
 let cur; // {y, m, d}
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -30,19 +34,27 @@ const istParts = (ms) => { const x = new Date(ms + A.IST); return { y: x.getUTCF
 const todayIST = () => { const p = istParts(Date.now()); return { y: p.y, m: p.m, d: p.d }; };
 const shift = (c, n) => { const x = new Date(Date.UTC(c.y, c.m - 1, c.d + n)); return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() }; };
 const strip = (html) => html.replace(/<[^>]+>/g, '');
+const en = () => prefs.lang === 'en';
+// UI word, with {placeholders} filled in.
+function t(key, vars = {}) {
+  return UI[key][en() ? 1 : 0].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+}
+const cityName = (id) => CITIES[id][en() ? 3 : 2];
 
 // ---------- time formatting ----------
 function hm(h, mi) { return prefs.clock === 24 ? `${pad(h)}:${pad(mi)}` : `${h % 12 || 12}:${pad(mi)}`; }
 function clock(ms) { const p = istParts(Math.round(ms / 60000) * 60000); return hm(p.h, p.mi); }
 const hours = (h) => hm(Math.floor(h), Math.round((h % 1) * 60));
 const range = ([a, b]) => `${hours(a)} - ${hours(b)}`;
-// "மாலை 6:29" / "நாளை அதிகாலை 2:10"
+// Tamil: "நாளை அதிகாலை 2:10"; English: "tomorrow 2:10 am"
 function when(ms) {
   const p = istParts(Math.round(ms / 60000) * 60000);
-  const part = p.h < 6 ? 'அதிகாலை' : p.h < 12 ? 'காலை' : p.h < 16 ? 'மதியம்' : p.h < 19 ? 'மாலை' : 'இரவு';
-  const nextDay = Date.UTC(p.y, p.m - 1, p.d) > Date.UTC(cur.y, cur.m - 1, cur.d);
-  return `<span class="tp">${nextDay ? 'நாளை ' : ''}${part}</span> ${hm(p.h, p.mi)}`;
+  const part = p.h < 6 ? 'dawn' : p.h < 12 ? 'morning' : p.h < 16 ? 'noon' : p.h < 19 ? 'evening' : 'night2';
+  const next = Date.UTC(p.y, p.m - 1, p.d) > Date.UTC(cur.y, cur.m - 1, cur.d) ? `${t('nextDay')} ` : '';
+  if (en()) return `<span class="tp">${next}</span>${hm(p.h, p.mi)}${prefs.clock === 12 ? ` <span class="tp">${t(part)}</span>` : ''}`;
+  return `<span class="tp">${next}${t(part)}</span> ${hm(p.h, p.mi)}`;
 }
+const till = (ms) => t('till', { t: when(ms) });
 // Nazhigai.vinadi after sunrise (1 nazhigai = 24 min, 1 vinadi = 24 s).
 function nazhigai(ms, rise) {
   const v = Math.round((ms - rise) / 24000);
@@ -50,41 +62,40 @@ function nazhigai(ms, rise) {
 }
 
 // ---------- names ----------
-const tithiName = (i) => (i === 14 ? 'பௌர்ணமி' : i === 29 ? 'அமாவாசை' : TD.TITHI[i % 15]);
-const karanaName = (k) => (k === 0 ? 'கிம்ஸ்துக்னம்' : k === 57 ? 'சகுனி' : k === 58 ? 'சதுஷ்பாதம்'
-  : k === 59 ? 'நாகவம்' : TD.KARANA7[(k - 1) % 7]);
+const tithiName = (i) => (i === 14 ? N.PURNIMA : i === 29 ? N.AMAVASAI : N.TITHI[i % 15]);
+const karanaName = (k) => (k === 0 ? N.KARANA4[0] : k >= 57 ? N.KARANA4[k - 56] : N.KARANA7[(k - 1) % 7]);
 
 // One panchangam tile: current value + end time (and nazhigai), then what follows.
 function tile(label, list, name, p) {
   const [first, ...rest] = list;
   const full = first.end >= p.nextSunrise;
-  const then = rest.map((s) => `<b>${name(s.idx)}</b>${s.end < p.nextSunrise ? ` ${strip(when(s.end))} வரை` : ''}`).join(', ');
-  return `<div class="card tile"><div class="lbl"><span>${label}</span>${full ? '' : `<span>நா. ${nazhigai(first.end, p.sunrise)}</span>`}</div>`
+  const then = rest.map((s) => `<b>${name(s.idx)}</b>${s.end < p.nextSunrise ? ` ${strip(till(s.end))}` : ''}`).join(', ');
+  return `<div class="card tile"><div class="lbl"><span>${label}</span>${full ? '' : `<span>${t('naz')} ${nazhigai(first.end, p.sunrise)}</span>`}</div>`
     + `<div class="main"><span class="name">${name(first.idx)}</span>`
-    + `<span class="till">${full ? '<span class="tp">நாள் முழுவதும்</span>' : `${when(first.end)} வரை`}</span></div>`
-    + `<div class="then">${then ? `பின்பு ${then}` : '&nbsp;'}</div></div>`;
+    + `<span class="till">${full ? `<span class="tp">${t('allDay')}</span>` : till(first.end)}</span></div>`
+    + `<div class="then">${then ? `${t('then')} ${then}` : '&nbsp;'}</div></div>`;
 }
-// "கடகம் காலை 9:13 வரை, பின்பு சிம்மம்"
+// "Kadagam till 9:13 am, then Simmam"
 function short(list, name, nextRise) {
-  return list.map((s, i) => (i ? 'பின்பு ' : '') + `<b>${name(s.idx)}</b>`
-    + (s.end < nextRise && i < list.length - 1 ? ` ${strip(when(s.end))} வரை` : '')).join(', ');
+  return list.map((s, i) => (i ? `${t('then')} ` : '') + `<b>${name(s.idx)}</b>`
+    + (s.end < nextRise && i < list.length - 1 ? ` ${strip(till(s.end))}` : '')).join(', ');
 }
 
 function specialDays(p, tm) {
   const out = [];
-  const t = p.tithi[0].idx, n = p.nakshatra[0].idx;
-  if (tm.day === 1) out.push(tm.month === 0 ? 'தமிழ்ப் புத்தாண்டு' : tm.month === 9 ? 'தைப் பொங்கல்' : `${TD.TMONTH[tm.month]} மாதப் பிறப்பு`);
-  if (t === 29) out.push('அமாவாசை');
-  if (t === 14) out.push('பௌர்ணமி');
-  if (t === 10 || t === 25) out.push('ஏகாதசி விரதம்');
-  if (t === 5) out.push('சஷ்டி விரதம்');
-  if (t === 3) out.push('சதுர்த்தி');
-  if (p.tithiAtSunset === 18) out.push('சங்கடஹர சதுர்த்தி');
-  if (p.tithiAtSunset === 12 || p.tithiAtSunset === 27) out.push('பிரதோஷம்');
-  if (t === 7 || t === 22) out.push('அஷ்டமி');
-  if (t === 8 || t === 23) out.push('நவமி');
-  if (n === 2) out.push('கிருத்திகை விரதம்');
-  if (n === 21) out.push('திருவோணம் விரதம்');
+  const ti = p.tithi[0].idx, n = p.nakshatra[0].idx;
+  if (tm.day === 1) out.push(tm.month === 0 ? t('newYear') : tm.month === 9 ? t('pongal') : t('monthStart', { m: N.TMONTH[tm.month] }));
+  if (ti === 29) out.push(N.AMAVASAI);
+  if (ti === 14) out.push(N.PURNIMA);
+  if (ti === 10 || ti === 25) out.push(t('ekadasi'));
+  if (ti === 5) out.push(t('sashti'));
+  if (ti === 3) out.push(t('chaturthi'));
+  if (p.tithiAtSunset === 18) out.push(t('sankatahara'));
+  if (p.tithiAtSunset === 12 || p.tithiAtSunset === 27) out.push(t('pradosham'));
+  if (ti === 7 || ti === 22) out.push(t('ashtami'));
+  if (ti === 8 || ti === 23) out.push(t('navami'));
+  if (n === 2) out.push(t('krithigai'));
+  if (n === 21) out.push(t('thiruvonam'));
   return out;
 }
 
@@ -92,17 +103,17 @@ function gowriSlots(order, start, end) {
   const len = (end - start) / 8;
   return [...order].map((c, i) => ({ c, s: start + i * len, e: start + (i + 1) * len }))
     .filter((x) => TD.GOWRI_GOOD.includes(x.c))
-    .map((x) => `<span class="slot">${TD.GOWRI_NAME[x.c]} <b>${clock(x.s)}-${clock(x.e)}</b></span>`).join('');
+    .map((x) => `<span class="slot">${N.GOWRI_NAME[x.c]} <b>${clock(x.s)}-${clock(x.e)}</b></span>`).join('');
 }
 
 // South Indian chart: rasi index -> [row, col]
 const CELL = [[1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1], [1, 1]];
 function chart(g, lagnaRasi) {
   const cells = Array.from({ length: 12 }, () => []);
-  cells[lagnaRasi].push('<span class="lg">ல</span>');
-  for (const [k, ab] of TD.GRAHA) cells[Math.floor(g[k] / 30)].push(`<span>${ab}</span>`);
-  return cells.map((c, r) => `<div style="grid-row:${CELL[r][0]};grid-column:${CELL[r][1]}">${c.join('')}<span class="rn">${TD.RASI_SHORT[r]}</span></div>`).join('')
-    + '<div class="mid">இராசி<br><small>சூரிய உதய நேரம்</small></div>';
+  cells[lagnaRasi].push(`<span class="lg">${t('asc')}</span>`);
+  for (const [k, ab] of N.GRAHA) cells[Math.floor(g[k] / 30)].push(`<span>${ab}</span>`);
+  return cells.map((c, r) => `<div style="grid-row:${CELL[r][0]};grid-column:${CELL[r][1]}">${c.join('')}<span class="rn">${N.RASI_SHORT[r]}</span></div>`).join('')
+    + `<div class="mid">${t('rasiBox')}<br><small>${t('atSunrise')}</small></div>`;
 }
 
 // ---------- main render ----------
@@ -117,10 +128,10 @@ function render() {
 
   // Tamil year starts at Chithirai 1; Margazhi to Panguni days in Jan–Apr belong to the previous year.
   const tYearStart = (tm.month >= 8 && m <= 4) ? y - 1 : y;
-  const tYear = TD.YEARS[((tYearStart - 1987) % 60 + 60) % 60];
+  const tYear = N.YEARS[((tYearStart - 1987) % 60 + 60) % 60];
   const valar = p.tithi[0].idx < 15;
   const rIdx = Math.floor(tm.month / 2);
-  const ayanam = tm.month >= 3 && tm.month <= 8 ? 'தட்சிணாயனம்' : 'உத்தராயணம்';
+  const ayanam = tm.month >= 3 && tm.month <= 8 ? t('dakshina') : t('uttara');
 
   const parts = (cal, ms) => new Intl.DateTimeFormat(`en-u-ca-${cal}`, { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }).formatToParts(new Date(ms));
   const num = (arr, type) => +arr.find((x) => x.type === type).value.replace(/\D/g, '');
@@ -135,26 +146,27 @@ function render() {
 
   // hero
   $('dnum').textContent = d;
-  $('rel').textContent = diff === 0 ? 'இன்று' : diff === -1 ? 'நேற்று' : diff === 1 ? 'நாளை' : '';
-  $('wday').textContent = TD.WEEK_FULL[wd];
-  $('gmonth').textContent = `${TD.GMONTH[m - 1]} ${y}`;
-  $('eng').textContent = new Date(noon).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  $('rel').textContent = diff === 0 ? t('today') : diff === -1 ? t('yesterday') : diff === 1 ? t('tomorrow') : '';
+  $('wday').textContent = N.WEEK_FULL[wd];
+  $('gmonth').textContent = `${N.GMONTH[m - 1]} ${y}`;
+  $('eng').textContent = en() ? `${TD.WEEK_FULL[wd]} · ${d} ${TD.GMONTH[m - 1]}`
+    : new Date(noon).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   $('today').disabled = diff === 0;
-  $('tmonth').textContent = TD.TMONTH[tm.month];
+  $('tmonth').textContent = N.TMONTH[tm.month];
   $('tday').textContent = tm.day;
-  $('tyear').textContent = `ஸ்ரீ ${tYear} வருடம் · ${TD.RASI[tm.month]} மாதம்`;
-  $('paksha').textContent = valar ? 'வளர்பிறை' : 'தேய்பிறை';
-  $('nokku').textContent = TD.NOKKU_NAME[TD.NOKKU[p.nakshatra[0].idx]];
-  $('ruthu').textContent = `${ayanam} · ${TD.RUTHU[rIdx]} ருது · ${TD.SEASON[rIdx]}க் காலம்`;
+  $('tyear').textContent = t('yearLine', { y: tYear, r: N.RASI[tm.month] });
+  $('paksha').textContent = valar ? t('valar') : t('theipirai');
+  $('nokku').textContent = N.NOKKU_NAME[TD.NOKKU[p.nakshatra[0].idx]];
+  $('ruthu').textContent = t('ruthuLine', { a: ayanam, r: N.RUTHU[rIdx], s: N.SEASON[rIdx] });
 
   const sp = specialDays(p, tm);
   $('sec-special').dataset.empty = sp.length ? '' : '1';
   $('sec-special').innerHTML = sp.map((s) => `<span>${s}</span>`).join('');
 
-  $('sec-pan').innerHTML = tile('திதி', p.tithi, tithiName, p)
-    + tile('நட்சத்திரம்', p.nakshatra, (i) => TD.NAK[i], p)
-    + tile('யோகம்', p.yoga, (i) => TD.YOGA[i], p)
-    + tile('கரணம்', p.karana, karanaName, p);
+  $('sec-pan').innerHTML = tile(t('tithi'), p.tithi, tithiName, p)
+    + tile(t('nakshatra'), p.nakshatra, (i) => N.NAK[i], p)
+    + tile(t('yogam'), p.yoga, (i) => N.YOGA[i], p)
+    + tile(t('karanam'), p.karana, karanaName, p);
 
   $('rise').textContent = clock(p.sunrise);
   $('set').textContent = clock(p.sunset);
@@ -166,7 +178,7 @@ function render() {
   $('gnight').innerHTML = gowriSlots(TD.GOWRI_NIGHT[wd], p.sunset, nr);
 
   // Lagnam at sunrise and how long it remains (irruppu).
-  const lagFn = (t) => A.lagna(t, lat, lon);
+  const lagFn = (ms) => A.lagna(ms, lat, lon);
   let lagRasi = Math.floor(lagFn(p.sunrise) / 30);
   let lagEnd = A.crossing(lagFn, ((lagRasi + 1) % 12) * 30, p.sunrise + 1000);
   if (lagEnd - p.sunrise < 120000) { // sign changes right at sunrise: the next lagnam rules the day
@@ -174,32 +186,32 @@ function render() {
     lagEnd = A.crossing(lagFn, ((lagRasi + 1) % 12) * 30, lagEnd + 60000);
   }
   const thy = A.thyajyam(p.sunrise, nr).map((x) => `${strip(when(x.start))} - ${clock(x.end)}`).join(', ') || '—';
-  const chStars = [...new Set(p.nakshatra.map((s) => TD.NAK[(s.idx + 13) % 27]))].join(', ');
+  const chStars = [...new Set(p.nakshatra.map((s) => N.NAK[(s.idx + 13) % 27]))].join(', ');
 
   $('info').innerHTML = [
-    ['லக்னம்', `<b>${TD.RASI[lagRasi]}</b> · இருப்பு நா. ${nazhigai(lagEnd, p.sunrise)} (${strip(when(lagEnd))} வரை)`],
-    ['தியாஜ்யம்', thy],
-    ['சந்திராஷ்டமம்', `<b>${chStars}</b> <small>(${strip(short(p.moonRasi, (i) => TD.RASI[(i + 5) % 12], nr))})</small>`],
-    ['சந்திரன்', short(p.moonRasi, (i) => TD.RASI[i], nr)],
-    ['சூலம்', `<b>${TD.SOOLAM[wd][0]}</b> · பரிகாரம்: ${TD.SOOLAM[wd][1]}`],
+    [t('lagnam'), `<b>${N.RASI[lagRasi]}</b> · ${t('irruppu', { n: nazhigai(lagEnd, p.sunrise), t: strip(when(lagEnd)) })}`],
+    [t('thyajyam'), thy],
+    [t('chandra'), `<b>${chStars}</b> <small>(${strip(short(p.moonRasi, (i) => N.RASI[(i + 5) % 12], nr))})</small>`],
+    [t('moon'), short(p.moonRasi, (i) => N.RASI[i], nr)],
+    [t('soolam'), `<b>${N.SOOLAM[wd][0]}</b> · ${t('parikaram')}: ${N.SOOLAM[wd][1]}`],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
   $('chart').innerHTML = chart(A.grahas(p.sunrise), lagRasi);
-  $('chartAt').textContent = `${clock(p.sunrise)} மணிக்கு`;
+  $('chartAt').textContent = t('chartAt', { t: clock(p.sunrise) });
 
   const moonR = p.moonRasi[0].idx;
-  $('palan').innerHTML = TD.RASI.map((r, i) => {
+  $('palan').innerHTML = N.RASI.map((r, i) => {
     const h = (moonR - i + 12) % 12;
     const cls = h === 7 ? 'c' : TD.PALAN_GOOD[h] ? 'g' : 'b';
-    return `<li><span>${r}</span><span class="${cls}">${TD.PALAN[h]}</span></li>`;
+    return `<li><span>${r}</span><span class="${cls}">${N.PALAN[h]}</span></li>`;
   }).join('');
 
   const kn = TD.KURAL.length;
   const k = TD.KURAL[((Math.floor(Date.UTC(y, m - 1, d) / A.DAY) % kn) + kn) % kn]; // also safe before 1970
-  $('sec-kural').innerHTML = `<p>${k[1]}<br>${k[2]}</p><small>திருக்குறள் ${k[0]}</small>`;
+  $('sec-kural').innerHTML = `<p>${k[1]}<br>${k[2]}</p><small>${t('kural')} ${k[0]}</small>`;
 
-  $('other').textContent = `ஹிஜ்ரி: ${TD.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')} · சக ${num(saka, 'year')} ${TD.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')}`
-    + ` · ஆண்டின் ${doy}-வது நாள் (மீதம் ${yearLen - doy}) · திருக்கணித முறை · இந்திய நேரம்`;
+  $('other').textContent = `${t('hijri')}: ${N.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')} · `
+    + `${t('saka')} ${num(saka, 'year')} ${N.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')} · ${t('doy', { n: doy, m: yearLen - doy })}`;
   $('pick').value = `${y}-${pad(m)}-${pad(d)}`;
   applyShow();
 }
@@ -218,29 +230,46 @@ function applyShow() {
     el.hidden = !prefs.show[k] || el.dataset.empty === '1';
   }
   // A two-box row with one box hidden: let the other use the full width.
-  document.querySelectorAll('.grid2').forEach((g) => {
-    if (g.id) return;
+  document.querySelectorAll('.pair').forEach((g) => {
     const vis = [...g.children].filter((c) => !c.hidden).length;
     g.style.gridTemplateColumns = vis === 1 ? '1fr' : '';
     g.hidden = vis === 0;
   });
 }
+// Static words on the page; in Tamil, settings labels also show the English word.
+function applyLang() {
+  document.documentElement.lang = prefs.lang;
+  document.querySelectorAll('[data-i]').forEach((el) => {
+    const k = el.dataset.i;
+    el.innerHTML = !en() && el.classList.contains('lb') ? `${UI[k][0]}<small>${UI[k][1]}</small>` : t(k);
+  });
+  for (const sel of [$('city'), $('setCity')]) {
+    sel.innerHTML = '';
+    for (const id of Object.keys(CITIES)) sel.add(new Option(cityName(id), id));
+  }
+  $('shows').innerHTML = SECTIONS.map(([k, w]) => `<label><input type="checkbox" data-k="${k}"> ${t(w)}</label>`).join('');
+}
 function applyPrefs() {
+  N = en() ? { ...TD, ...TD_EN } : TD;
+  applyLang();
   const root = document.documentElement;
   const [acc, dk] = prefs.accent ? [prefs.accent, darken(prefs.accent, 0.72)] : THEMES[prefs.theme];
   root.style.setProperty('--acc', acc);
   root.style.setProperty('--acc-dk', dk);
   root.dataset.dark = prefs.dark ? '1' : '';
+  // Width and text size: zoom scales everything; the layout follows the usable width.
   const z = prefs.scale / 100;
+  const usable = prefs.width / z;
   document.body.style.zoom = z;
-  document.body.style.width = `${prefs.width / z}px`;
+  document.body.style.width = `${usable}px`;
+  root.dataset.lay = usable < 520 ? 'narrow' : usable < 620 ? 'mid' : 'wide';
   $('city').value = prefs.city;
   $('setCity').value = prefs.city;
   document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', !prefs.accent && b.dataset.v === prefs.theme));
   $('accent').value = acc;
   $('dark').checked = prefs.dark;
-  for (const id of ['width', 'scale', 'clock']) {
-    $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === prefs[id]));
+  for (const id of ['width', 'scale', 'clock', 'lang']) {
+    $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(prefs[id])));
   }
   document.querySelectorAll('#shows input').forEach((c) => { c.checked = prefs.show[c.dataset.k]; });
 }
@@ -253,7 +282,8 @@ function update(patch) {
 function openSettings(open) {
   $('settings').hidden = !open;
   $('cal').hidden = open;
-  document.querySelector('.nav').style.visibility = open ? 'hidden' : '';
+  $('nav').style.visibility = open ? 'hidden' : '';
+  $('other').style.visibility = open ? 'hidden' : '';
   window.scrollTo(0, 0);
 }
 
@@ -266,7 +296,7 @@ function buildSettings() {
   for (const id of ['width', 'scale', 'clock']) {
     $(id).onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ [id]: +v }); };
   }
-  $('shows').innerHTML = SECTIONS.map(([k, label]) => `<label><input type="checkbox" data-k="${k}"> ${label}</label>`).join('');
+  $('lang').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ lang: v }); };
   $('shows').onchange = (e) => update({ show: { ...prefs.show, [e.target.dataset.k]: e.target.checked } });
   $('setCity').onchange = (e) => update({ city: e.target.value });
   $('reset').onclick = () => update(structuredClone(DEFAULTS));
@@ -275,7 +305,6 @@ function buildSettings() {
 }
 
 function init() {
-  for (const sel of [$('city'), $('setCity')]) for (const name of Object.keys(CITIES)) sel.add(new Option(name, name));
   $('prev').onclick = () => go(shift(cur, -1));
   $('next').onclick = () => go(shift(cur, 1));
   $('today').onclick = () => go(todayIST());
@@ -294,9 +323,12 @@ function init() {
   chrome.storage.sync.get({ prefs: null, city: null }, (s) => {
     const saved = s.prefs || {};
     prefs = { ...structuredClone(DEFAULTS), ...saved, show: { ...DEFAULTS.show, ...(saved.show || {}) } };
-    if (!s.prefs && s.city) prefs.city = s.city; // setting saved by version 1.0.0
+    // Older versions stored the city by its Tamil name.
+    const oldName = !s.prefs ? s.city : (!CITIES[prefs.city] ? prefs.city : null);
+    if (oldName) prefs.city = Object.keys(CITIES).find((id) => CITIES[id][2] === oldName) || DEFAULTS.city;
     if (!CITIES[prefs.city]) prefs.city = DEFAULTS.city;
     if (!THEMES[prefs.theme]) prefs.theme = DEFAULTS.theme;
+    if (!['ta', 'en'].includes(prefs.lang)) prefs.lang = DEFAULTS.lang;
     applyPrefs();
     render();
   });
