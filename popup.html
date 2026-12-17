@@ -51,6 +51,14 @@
 
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px 10px 12px; }
     .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; padding-right: 4px; }
+    .toggle {
+      width: 100%; margin: 0; padding: 0 4px 0 0; border: 0; background: none;
+      color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .toggle .tag { display: inline-flex; align-items: center; gap: 4px; }
+    .toggle:hover .tag { color: var(--accent); }
+    .chev { width: 12px; height: 12px; transition: transform .15s; }
+    .toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
     .tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .note { font-size: 11px; color: var(--muted); }
     .note.warn { color: var(--warn); }
@@ -69,6 +77,19 @@
     }
     @keyframes shimmer { to { background-position: -200% 0; } }
 
+    .toggle:disabled { cursor: default; opacity: .5; }
+    .toggle:disabled .tag { color: var(--muted); }
+    .toggle[aria-expanded="false"] { margin-bottom: 0; }
+    .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin-top: 6px; padding-right: 4px; font-size: 12px; }
+    .info dt { color: var(--muted); }
+    .info dd { margin: 0; word-break: break-word; }
+    .info .msg { grid-column: 1 / -1; color: var(--muted); }
+    .info .msg.warn { color: var(--warn); }
+    .info .src { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+    .info .skeleton { grid-column: 1 / -1; height: 14px; }
+
+    #updated:not(:empty) + #history:not(:empty)::before { content: " · "; }
+    #version { flex: none; opacity: .8; }
     footer {
       display: flex; justify-content: space-between; gap: 8px; padding: 8px 14px 12px;
       font-size: 11px; color: var(--muted);
@@ -97,16 +118,25 @@
       </div>
     </section>
 
-    <section class="card">
-      <div class="card-head"><span class="tag">IPv6</span><span id="v6note" class="note"></span></div>
-      <div class="row">
+    <section class="card" id="v6card">
+      <button id="v6toggle" class="card-head toggle" aria-expanded="false" aria-controls="v6body">
+        <span class="tag"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>IPv6</span><span id="v6note" class="note"></span>
+      </button>
+      <div class="row" id="v6body" hidden>
         <div id="v6" class="ip"><div class="skeleton"></div></div>
         <button class="icon-btn copy" data-target="v6" title="Copy IPv6" aria-label="Copy IPv6" disabled></button>
       </div>
     </section>
+
+    <section class="card">
+      <button id="moreBtn" class="card-head toggle" aria-expanded="false" aria-controls="info" disabled>
+        <span class="tag"><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>More info</span><span class="note">location &amp; provider</span>
+      </button>
+      <div id="info" class="info" hidden></div>
+    </section>
   </main>
 
-  <footer><span id="updated"></span><span id="history"></span></footer>
+  <footer><div><span id="updated"></span><span id="history"></span></div><span id="version"></span></footer>
 
   <script src="ip.js"></script>
   <script src="popup.js"></script>

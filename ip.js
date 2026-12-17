@@ -42,6 +42,62 @@ async function getIP(sources, isValid) {
 const getIPv4 = () => getIP(IPV4_SOURCES, isIPv4);
 const getIPv6 = () => getIP(IPV6_SOURCES, isIPv6);
 
+// "More info": location and internet provider of an IP.
+// Tried in order: ipwho.is first, ipinfo.io if it does not answer.
+const str = (v) => (typeof v === "string" ? v.trim() : "");
+const INFO_SOURCES = [
+  {
+    name: "ipwho.is",
+    url: (ip) => "https://ipwho.is/" + ip,
+    parse: (d) => {
+      if (d.success === false) throw new Error(str(d.message) || "failed");
+      return {
+        city: str(d.city), region: str(d.region), countryCode: str(d.country_code),
+        country: str(d.country), isp: str(d.connection && d.connection.isp),
+        timezone: str(d.timezone && d.timezone.id),
+      };
+    },
+  },
+  {
+    name: "ipinfo.io",
+    url: (ip) => "https://ipinfo.io/" + ip + "/json",
+    parse: (d) => {
+      if (d.bogon || d.error) throw new Error("failed");
+      return {
+        city: str(d.city), region: str(d.region), countryCode: str(d.country),
+        country: "", isp: str(d.org).replace(/^AS\d+\s+/, ""),
+        timezone: str(d.timezone),
+      };
+    },
+  },
+];
+
+async function getIPInfo(ip) {
+  if (!isIPv4(ip) && !isIPv6(ip)) throw new Error("Bad IP");
+  for (const src of INFO_SOURCES) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res = await fetch(src.url(ip), { signal: ctrl.signal, cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const info = src.parse(await res.json());
+      if (!info.country && /^[A-Z]{2}$/.test(info.countryCode)) {
+        try {
+          info.country = new Intl.DisplayNames(["en"], { type: "region" }).of(info.countryCode);
+        } catch (_) {
+          info.country = info.countryCode;
+        }
+      }
+      if (info.country || info.isp) return { ...info, source: src.name };
+    } catch (_) {
+      // try the next service
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error("All info services failed");
+}
+
 // Saves the IPv4 and marks a change if it differs from the last one seen.
 async function recordIPv4(ip) {
   const { lastIPv4 } = await chrome.storage.local.get("lastIPv4");
