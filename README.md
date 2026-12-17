@@ -4,7 +4,8 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 
 ## What it shows
 - English date, Tamil date (month + day), Tamil year (60-year cycle), valarpirai / theipirai, ayanam, ruthu
-- Tithi, nakshatra, yogam, karanam — with end times and what comes next
+- Tithi, nakshatra, nithya yogam, karanam — with end times and what comes next
+- Amirtha / Siddha / Marana yogam (weekday + nakshatra, via the 28 Anandadi yogas)
 - Sunrise, sunset, Rahu kalam, Yamagandam, Kuligai
 - Nazhigai (from sunrise) for each end time
 - Gowri nalla neram (day and night good slots, Pambu panchangam order)
@@ -30,6 +31,12 @@ different. Rahu kalam, Yamagandam and Kuligai use the fixed tables printed in Ta
 Planets use the JPL approximate orbital elements (good for 1800–2050); Rahu / Ketu use the mean node.
 Gowri slots, thiyajyam (BPHS table), nokku naal and the rasi palan rule are fixed tables inside the extension.
 Hijri date follows the Umm al-Qura calendar minus one day (usual Indian moon sighting).
+
+## Checked against
+17 Dec 2026, Chennai: tithi, nakshatra, nithya yogam, karanam and thiyajyam match Drik Panchang /
+Prokerala within 1 minute; all nine planets within 0.2°; Amirtha/Siddha/Marana yogam matched
+Prokerala on 18 days of Dec 2026. Printed Vakya calendars (e.g. daily sheet calendars) can differ by
+a few hours for tithi / nakshatra and by a sign for fast planets like Mercury.
 
 ## Use
 - ‹ › buttons or ← → keys: previous / next day. Date box: jump to any date. இன்று: back to today.

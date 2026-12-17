@@ -106,6 +106,18 @@ function gowriSlots(order, start, end) {
     .map((x) => `<span class="slot">${N.GOWRI_NAME[x.c]} <b>${clock(x.s)}-${clock(x.e)}</b></span>`).join('');
 }
 
+// Amirtha / Siddha / Marana yogam for each nakshatra part of the day (merged when the same).
+function tamilYoga(wd, naks, nextRise) {
+  const parts = [];
+  for (const s of naks) {
+    const n28 = s.idx <= 20 ? s.idx : s.idx + 1; // 28-star count (Abhijit after Uthiradam)
+    const c = TD.TY[(n28 - TD.TY_START[wd] + 28) % 28];
+    if (parts.length && parts[parts.length - 1].idx === c) parts[parts.length - 1].end = s.end;
+    else parts.push({ idx: c, end: s.end });
+  }
+  return short(parts, (c) => N.TY_NAME[c], nextRise);
+}
+
 // South Indian chart: rasi index -> [row, col]
 const CELL = [[1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1], [1, 1]];
 function chart(g, lagnaRasi) {
@@ -189,6 +201,7 @@ function render() {
   const chStars = [...new Set(p.nakshatra.map((s) => N.NAK[(s.idx + 13) % 27]))].join(', ');
 
   $('info').innerHTML = [
+    [t('tyogam'), tamilYoga(wd, p.nakshatra, nr)],
     [t('lagnam'), `<b>${N.RASI[lagRasi]}</b> · ${t('irruppu', { n: nazhigai(lagEnd, p.sunrise), t: strip(when(lagEnd)) })}`],
     [t('thyajyam'), thy],
     [t('chandra'), `<b>${chStars}</b> <small>(${strip(short(p.moonRasi, (i) => N.RASI[(i + 5) % 12], nr))})</small>`],

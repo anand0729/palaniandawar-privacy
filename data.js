@@ -47,7 +47,13 @@ const TD = {
   GOWRI_NAME: { U: 'உத்தி', A: 'அமிர்தம்', R: 'ரோகம்', L: 'லாபம்', D: 'தனம்', S: 'சுகம்', O: 'சோரம்', V: 'விஷம்' },
   GOWRI_GOOD: 'UALDS',
   GOWRI_DAY: ['UARLDSOV', 'AVRLDSOU', 'RLDSOUVA', 'LDSOVUAR', 'DSOUAVRL', 'SOUVARLD', 'OUVARLDS'],
-  GOWRI_NIGHT: ['DSOVUARL', 'SOUAVRLD', 'OUVARLDS', 'UARLDSOV', 'AVRLDSOU', 'RLDSOUVA', 'LDSOUVAR'],
+  GOWRI_NIGHT: ['DSOVUARL', 'SOUAVRLD', 'OUVARLDS', 'UARLDSOV', 'AVRLDSOU', 'RLDSOUVA', 'LDSOUVAO'], // Saturday night ends with Soram again, as in the Pambu table
+
+  // Amirtha / Siddha / Marana yogam: weekday + nakshatra, through the 28 Anandadi yogas.
+  // Start star per weekday (28-star count with Abhijit), then A/S/M for each of the 28 positions.
+  TY_START: [0, 4, 8, 12, 16, 20, 24],
+  TY: 'SMMSSMSSMMSAASMMMMASAMMAMMAS',
+  TY_NAME: { A: 'அமிர்த யோகம்', S: 'சித்த யோகம்', M: 'மரண யோகம்' },
 
   // Nokku naal by nakshatra: 0 மேல், 1 கீழ், 2 சம
   NOKKU: [2, 1, 1, 0, 2, 0, 2, 0, 1, 1, 1, 0, 2, 2, 2, 1, 2, 2, 1, 1, 0, 0, 0, 0, 1, 0, 2],
@@ -136,6 +142,7 @@ const TD_EN = {
   SEASON: ['Ilavenil', 'Muthuvenil', 'Kaar', 'Koothir', 'Munpani', 'Pinpani'],
   SOOLAM: [['West', 'Jaggery'], ['East', 'Curd'], ['North', 'Milk'], ['North', 'Milk'],
     ['South', 'Oil'], ['West', 'Jaggery'], ['East', 'Curd']],
+  TY_NAME: { A: 'Amirtha yogam', S: 'Siddha yogam', M: 'Marana yogam' },
   GOWRI_NAME: { U: 'Uthi', A: 'Amirtham', R: 'Rogam', L: 'Laabam', D: 'Dhanam', S: 'Sugam', O: 'Soram', V: 'Visham' },
   NOKKU_NAME: ['Mel nokku naal (upward)', 'Keezh nokku naal (downward)', 'Sama nokku naal (level)'],
   PALAN: ['Calm', 'Expense', 'Success', 'Worry', 'Delay', 'Victory', 'Joy', 'Caution', 'Fatigue', 'Benefit', 'Gain', 'Loss'],
@@ -155,7 +162,7 @@ const UI = {
   valar: ['வளர்பிறை', 'Valarpirai (waxing)'], theipirai: ['தேய்பிறை', 'Theipirai (waning)'],
   uttara: ['உத்தராயணம்', 'Uttarayanam'], dakshina: ['தட்சிணாயனம்', 'Dakshinayanam'],
   ruthuLine: ['{a} · {r} ருது · {s}க் காலம்', '{a} · {r} ruthu · {s} season'],
-  tithi: ['திதி', 'Tithi'], nakshatra: ['நட்சத்திரம்', 'Nakshatra'], yogam: ['யோகம்', 'Yogam'], karanam: ['கரணம்', 'Karanam'],
+  tithi: ['திதி', 'Tithi'], nakshatra: ['நட்சத்திரம்', 'Nakshatra'], yogam: ['நித்ய யோகம்', 'Nithya yogam'], tyogam: ['யோகம்', 'Yogam'], karanam: ['கரணம்', 'Karanam'],
   naz: ['நா.', 'Naz.'], allDay: ['நாள் முழுவதும்', 'all day'], till: ['{t} வரை', 'till {t}'], then: ['பின்பு', 'then'],
   sunrise: ['சூரிய உதயம்', 'Sunrise'], sunset: ['அஸ்தமனம்', 'Sunset'], rahu: ['இராகு காலம்', 'Rahu kalam'],
   yama: ['எமகண்டம்', 'Yamagandam'], kuli: ['குளிகை', 'Kuligai'],
