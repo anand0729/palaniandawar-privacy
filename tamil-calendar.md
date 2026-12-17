@@ -1,10 +1,10 @@
-# Privacy Policy -- Tamil Naatkaatti (தமிழ் நாள்காட்டி)
+# Privacy Policy -- Tamil Calendar (தமிழ் நாள்காட்டி)
 
 **Last updated:** December 17, 2026 (version 1.8.0)
 
 ## 1. About this extension
 
-Tamil Naatkaatti is a Chrome extension that shows a Tamil daily calendar
+Tamil Calendar is a Chrome extension that shows a Tamil daily calendar
 sheet when you click its toolbar icon: Tamil date, tithi, nakshatra,
 yogam, karanam, nalla neram, Rahu kalam, Gowri panchangam, planet chart,
 rasi palan, festivals and a Thirukkural for the day.
