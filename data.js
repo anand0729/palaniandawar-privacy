@@ -39,6 +39,12 @@ const TD = {
   RAHU: [[16.5, 18], [7.5, 9], [15, 16.5], [12, 13.5], [13.5, 15], [10.5, 12], [9, 10.5]],
   YAMA: [[12, 13.5], [10.5, 12], [9, 10.5], [7.5, 9], [6, 7.5], [15, 16.5], [13.5, 15]],
   KULI: [[15, 16.5], [13.5, 15], [12, 13.5], [10.5, 12], [9, 10.5], [7.5, 9], [6, 7.5]],
+  // Fixed weekday tables printed in Tamil daily sheet calendars (hours, 24h). Sun..Sat. null = none that day.
+  NALLA_AM: [[6, 7], [6.25, 7.25], [7.75, 8.75], null, [10.75, 11.75], [9.25, 10.25], [7.75, 8.75]],
+  NALLA_PM: [[15.25, 16.25], [16.75, 17.75], [16.75, 17.75], null, [12.25, 13.25], [16.75, 17.75], [16.75, 17.75]],
+  GNN_AM: [[10.75, 11.75], [9.25, 10.25], [10.75, 11.75], null, null, [12.25, 13.25], [10.5, 11]],
+  GNN_PM: [[13.5, 14.5], [19.5, 20.5], [19.5, 20.5], null, [18.5, 19.5], [18.5, 19.5], [21.5, 22.5]],
+  KARANA_T: [[10.5, 12], [9, 10.5], [7.5, 9], null, [15, 16.5], [13.5, 15], [12, 13.5]],
   SOOLAM: [['மேற்கு', 'வெல்லம்'], ['கிழக்கு', 'தயிர்'], ['வடக்கு', 'பால்'], ['வடக்கு', 'பால்'],
     ['தெற்கு', 'தைலம்'], ['மேற்கு', 'வெல்லம்'], ['கிழக்கு', 'தயிர்']],
 
@@ -60,8 +66,10 @@ const TD = {
   NOKKU_NAME: ['மேல் நோக்கு நாள்', 'கீழ் நோக்கு நாள்', 'சம நோக்கு நாள்'],
 
   // Day's word by the moon's house counted from one's rasi (1st..12th), as used in Tamil daily calendars.
-  PALAN: ['ஓய்வு', 'பக்தி', 'தடங்கல்', 'கவனம்', 'சிந்தனை', 'பரிசு', 'தனம்', 'குழப்பம்', 'பயணம்', 'புகழ்', 'முயற்சி', 'செலவு'],
-  PALAN_TONE: 'ngbbnggbngnb', // g good, b take care, n neutral
+  // Classical moon-transit (gochara) result by house 1st..12th from one's rasi.
+  // Printed calendars choose their own words each day, so no rule can copy them.
+  PALAN: ['நலம்', 'செலவு', 'வெற்றி', 'கவலை', 'தடை', 'ஜெயம்', 'மகிழ்ச்சி', 'கவனம்', 'சோர்வு', 'நன்மை', 'லாபம்', 'விரயம்'],
+  PALAN_TONE: 'gbgbbggbbggb', // g good, b take care
 
   GRAHA: [['sun', 'சூ'], ['moon', 'சந்'], ['mars', 'செவ்'], ['mercury', 'பு'], ['jupiter', 'கு'],
     ['venus', 'சுக்'], ['saturn', 'சனி'], ['rahu', 'ரா'], ['ketu', 'கே']],
@@ -145,7 +153,7 @@ const TD_EN = {
   TY_NAME: { A: 'Amirtha yogam', S: 'Siddha yogam', M: 'Marana yogam' },
   GOWRI_NAME: { U: 'Uthi', A: 'Amirtham', R: 'Rogam', L: 'Laabam', D: 'Dhanam', S: 'Sugam', O: 'Soram', V: 'Visham' },
   NOKKU_NAME: ['Mel nokku naal (upward)', 'Keezh nokku naal (downward)', 'Sama nokku naal (level)'],
-  PALAN: ['Rest', 'Devotion', 'Hurdles', 'Caution', 'Thinking', 'Gift', 'Wealth', 'Confusion', 'Travel', 'Fame', 'Effort', 'Expense'],
+  PALAN: ['Well-being', 'Expense', 'Success', 'Worry', 'Delay', 'Victory', 'Joy', 'Caution', 'Fatigue', 'Benefit', 'Gain', 'Loss'],
   GRAHA: [['sun', 'Su'], ['moon', 'Mo'], ['mars', 'Ma'], ['mercury', 'Me'], ['jupiter', 'Ju'],
     ['venus', 'Ve'], ['saturn', 'Sa'], ['rahu', 'Ra'], ['ketu', 'Ke']],
 };
@@ -168,7 +176,9 @@ const UI = {
   yama: ['எமகண்டம்', 'Yamagandam'], kuli: ['குளிகை', 'Kuligai'],
   abhijit: ['அபிஜித் முகூர்த்தம்', 'Abhijit muhurtham'], brahma: ['பிரம்ம முகூர்த்தம்', 'Brahma muhurtham'],
   view: ['தோற்றம்', 'View'], compact: ['நெருக்கம்', 'Compact'], comfort: ['விசாலம்', 'Comfortable'],
-  gowri: ['கௌரி நல்ல நேரம்', 'Gowri good times'], day: ['பகல்', 'Day'], night: ['இரவு', 'Night'],
+  gowri: ['கௌரி பஞ்சாங்கம்', 'Gowri panchangam'], nallaAm: ['நல்ல நேரம் காலை', 'Nalla neram (am)'],
+  nallaPm: ['நல்ல நேரம் மாலை', 'Nalla neram (pm)'], gnnAm: ['கௌரி ந.நே. காலை', 'Gowri neram (am)'],
+  gnnPm: ['கௌரி ந.நே. மாலை', 'Gowri neram (pm)'], karanaT: ['கரணம்', 'Karanam time'], day: ['பகல்', 'Day'], night: ['இரவு', 'Night'],
   info: ['இன்றைய குறிப்புகள்', "Today's notes"], lagnam: ['லக்னம்', 'Lagnam'],
   irruppu: ['இருப்பு நா. {n} ({t} வரை)', '{n} naz. left (till {t})'], thyajyam: ['தியாஜ்யம்', 'Thiyajyam'],
   chandra: ['சந்திராஷ்டமம்', 'Chandrashtamam'], moon: ['சந்திரன்', 'Moon'], soolam: ['சூலம்', 'Soolam'],

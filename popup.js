@@ -45,7 +45,7 @@ const cityName = (id) => CITIES[id][en() ? 3 : 2];
 function hm(h, mi) { return prefs.clock === 24 ? `${pad(h)}:${pad(mi)}` : `${h % 12 || 12}:${pad(mi)}`; }
 function clock(ms) { const p = istParts(Math.round(ms / 60000) * 60000); return hm(p.h, p.mi); }
 const hours = (h) => hm(Math.floor(h), Math.round((h % 1) * 60));
-const range = ([a, b]) => `${hours(a)} - ${hours(b)}`;
+const range = (r) => (r ? `${hours(r[0])} - ${hours(r[1])}` : '—');
 // Tamil: "நாளை அதிகாலை 2:10"; English: "tomorrow 2:10 am"
 function when(ms) {
   const p = istParts(Math.round(ms / 60000) * 60000);
@@ -185,6 +185,12 @@ function render() {
   $('rahu').textContent = range(TD.RAHU[wd]);
   $('yama').textContent = range(TD.YAMA[wd]);
   $('kuli').textContent = range(TD.KULI[wd]);
+  // Fixed weekday good times, as printed in Tamil sheet calendars.
+  $('nallaAm').textContent = range(TD.NALLA_AM[wd]);
+  $('nallaPm').textContent = range(TD.NALLA_PM[wd]);
+  $('gnnAm').textContent = range(TD.GNN_AM[wd]);
+  $('gnnPm').textContent = range(TD.GNN_PM[wd]);
+  $('karanaT').textContent = range(TD.KARANA_T[wd]);
   // Abhijit: 8th of the 15 day muhurthams. Brahma: 96 to 48 minutes before sunrise.
   const muh = (p.sunset - p.sunrise) / 15;
   $('abhijit').textContent = `${clock(p.sunrise + 7 * muh)} - ${clock(p.sunrise + 8 * muh)}`;

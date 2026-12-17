@@ -223,7 +223,7 @@ h3 { margin: 0 0 6px; font-size: 13px; color: var(--acc); display: flex; justify
 [data-view=compact] .tile .till { display: block; font-size: 11.5px; }
 [data-view=compact] .tile .then { font-size: 11px; }
 [data-view=compact] .times { grid-template-columns: repeat(4, 1fr); gap: 5px; }
-[data-view=compact][data-lay=xwide] .times { grid-template-columns: repeat(7, 1fr); }
+[data-view=compact][data-lay=xwide] .times { grid-template-columns: repeat(6, 1fr); }
 [data-view=compact] .t { padding: 3px 4px; border-radius: 7px; }
 [data-view=compact] .t span { font-size: 10px; }
 [data-view=compact] .t b { font-size: 12px; }

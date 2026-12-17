@@ -6,13 +6,16 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - English date, Tamil date (month + day), Tamil year (60-year cycle), valarpirai / theipirai, ayanam, ruthu
 - Tithi, nakshatra, nithya yogam, karanam — with end times and what comes next
 - Amirtha / Siddha / Marana yogam (weekday + nakshatra, via the 28 Anandadi yogas)
+- Nalla neram and Gowri nalla neram (morning / evening) and karanam time — the fixed weekday tables used by Tamil sheet calendars
 - Sunrise, sunset, Rahu kalam, Yamagandam, Kuligai, Abhijit muhurtham, Brahma muhurtham
 - Nazhigai (from sunrise) for each end time
-- Gowri nalla neram (day and night good slots, Pambu panchangam order)
+- Gowri panchangam (day and night good slots from sunrise, Pambu panchangam order)
 - Lagnam at sunrise with irruppu, thiyajyam, nokku naal (mel / keezh / sama)
 - Moon rasi, chandrashtamam (stars and rasi), soolam and parikaram
 - Planet chart (South Indian style) at sunrise: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu, lagnam
-- Rasi palan for all 12 rasis: one word by the moon's house (1st–12th) from each rasi, using the moon's rasi at midday
+- Rasi palan for all 12 rasis: classical moon-transit result by house (1st–12th), using the moon's rasi at midday.
+  Printed sheet calendars pick their own words each day (17 and 18 Dec 2026 have the moon in the same rasi but
+  different words), so those words cannot be calculated.
 - A Thirukkural for the day, with a short meaning in Tamil or English (our own simple wording)
 - Special days: Amavasai, Pournami, Ekadasi, Sashti, Pradosham, Sankatahara Chathurthi, Karthigai, Thiruvonam, month start, Pongal, Tamil New Year
 - Hijri and Saka dates, day of the year
