@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <title>தமிழ் நாள்காட்டி</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">த</span>தமிழ் நாள்காட்டி</div>
+    <div class="nav">
+      <button class="icon" id="prev" aria-label="முந்தைய நாள்">‹</button>
+      <input type="date" id="pick" aria-label="தேதியைத் தேர்ந்தெடு">
+      <button class="icon" id="next" aria-label="அடுத்த நாள்">›</button>
+      <button class="today" id="today">இன்று</button>
+      <select id="city" aria-label="ஊர்"></select>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="card date">
+        <div class="day" id="dnum"></div>
+        <div class="dmeta">
+          <div class="rel" id="rel"></div>
+          <div class="wday" id="wday"></div>
+          <div class="gmonth" id="gmonth"></div>
+          <div class="eng" id="eng"></div>
+        </div>
+      </div>
+      <div class="card tamil">
+        <div class="tlabel">தமிழ்த் தேதி</div>
+        <div class="tdate"><span id="tmonth"></span> <b id="tday"></b></div>
+        <div class="tyear" id="tyear"></div>
+        <div class="chips">
+          <span class="chip" id="paksha"></span>
+          <span class="chip" id="ruthu"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="special" id="special" hidden></div>
+
+    <section class="grid4" id="pan"></section>
+
+    <section class="times">
+      <div class="t sun"><span>சூரிய உதயம்</span><b id="rise"></b></div>
+      <div class="t sun"><span>அஸ்தமனம்</span><b id="set"></b></div>
+      <div class="t bad"><span>இராகு காலம்</span><b id="rahu"></b></div>
+      <div class="t warn"><span>எமகண்டம்</span><b id="yama"></b></div>
+      <div class="t mute"><span>குளிகை</span><b id="kuli"></b></div>
+    </section>
+
+    <section class="info" id="info"></section>
+  </main>
+
+  <footer class="foot">
+    <span id="other"></span>
+    <span>திருக்கணித முறை · இந்திய நேரம் · ← → விசைகள்</span>
+  </footer>
+
+  <script src="astro.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
