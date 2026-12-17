@@ -1,4 +1,4 @@
-# Tamil Naatkaatti – தமிழ் நாள்காட்டி (Chrome extension)
+# Tamil Calendar – தமிழ் நாள்காட்டி (Chrome extension)
 
 Click the toolbar icon to see a Tamil daily calendar for any date.
 
