@@ -35,6 +35,6 @@ SINGLE PURPOSE
 Show the user's public IP address and its approximate location and provider, let them copy it, and tell them when it changes.
 
 PERMISSION JUSTIFICATIONS
-storage: Saves the last seen IPv4 address on the user's computer so the extension can tell when it changes. Nothing leaves the device.
+storage: Saves the last seen IPv4 address on the user's computer so the extension can tell when it changes, and remembers whether the IPv6 box is open. The "More info" details are kept only until Chrome closes. Nothing leaves the device.
 alarms: Checks the public IPv4 address about every 30 minutes so the icon can show a "!" mark when it changes.
 Host permissions (api.ipify.org, api6.ipify.org, ipv4.icanhazip.com, ipv6.icanhazip.com, ipwho.is, ipinfo.io): ipify and icanhazip are needed to find the user's public IPv4 and IPv6 address; icanhazip is used only if ipify does not answer. ipwho.is and ipinfo.io are asked only when the user clicks "More info", to show the approximate location and internet provider of their IP address; ipinfo.io is used only if ipwho.is does not answer. No other site is accessed.
