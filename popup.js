@@ -31,8 +31,6 @@ const TMONTH = ['சித்திரை', 'வைகாசி', 'ஆனி', '
 const WEEK = ['ஞாயிறு', 'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி'];
 const WEEK_FULL = ['ஞாயிற்றுக்கிழமை', 'திங்கட்கிழமை', 'செவ்வாய்க்கிழமை', 'புதன்கிழமை', 'வியாழக்கிழமை',
   'வெள்ளிக்கிழமை', 'சனிக்கிழமை'];
-const WEEK_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const MON_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const YEARS = ['பிரபவ', 'விபவ', 'சுக்ல', 'பிரமோதூத', 'பிரசோற்பத்தி', 'ஆங்கீரஸ', 'ஸ்ரீமுக', 'பவ', 'யுவ',
   'தாது', 'ஈஸ்வர', 'வெகுதான்ய', 'பிரமாதி', 'விக்கிரம', 'விஷு', 'சித்திரபானு', 'சுபானு', 'தாரண',
   'பார்த்திப', 'விய', 'சர்வசித்து', 'சர்வதாரி', 'விரோதி', 'விக்ருதி', 'கர', 'நந்தன', 'விஜய', 'ஜய',
@@ -121,8 +119,8 @@ function render() {
   const noon = Date.UTC(y, m - 1, d, 6, 30);
   const nr = p.nextSunrise;
 
-  // Tamil year starts at Chithirai 1; Thai, Masi, Panguni in Jan–Apr belong to the previous year.
-  const tYearStart = (tm.month >= 9 && m <= 4) ? y - 1 : y;
+  // Tamil year starts at Chithirai 1; Margazhi to Panguni days in Jan–Apr belong to the previous year.
+  const tYearStart = (tm.month >= 8 && m <= 4) ? y - 1 : y;
   const tYear = YEARS[((tYearStart - 1987) % 60 + 60) % 60];
   const valar = p.tithi[0].idx < 15;
   const rIdx = Math.floor(tm.month / 2);
