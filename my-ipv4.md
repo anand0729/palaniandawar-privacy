@@ -1,12 +1,14 @@
 # Privacy Policy -- My IP – IPv4 & IPv6
 
-**Last updated:** December 12, 2026 (version 1.1.1)
+**Last updated:** December 17, 2026 (version 1.2.0)
 
 ## 1. About this extension
 
 My IP – IPv4 & IPv6 is a small Chrome extension. When you click its toolbar icon, it
 shows your public IPv4 and IPv6 addresses, with a button to copy each
-one. It also tells you when your public IPv4 address has changed.
+one. A "More info" button shows the approximate location and internet
+provider of your IP address. It also tells you when your public IPv4
+address has changed.
 
 ## 2. Information the extension accesses
 
@@ -21,21 +23,29 @@ minutes in the background to check whether your IPv4 address changed.
 Like any website, these services can see the IP address a request comes
 from. That address is the only information involved.
 
+Only when you click "More info", the extension sends your public IPv4
+address (or your IPv6 address if you have no IPv4) to ipwho.is
+(https://ipwho.is), or to ipinfo.io
+(https://ipinfo.io) if ipwho.is does not answer, to get its approximate
+city, region, country, internet provider and time zone.
+
 The extension does not read your browsing history, web pages, tabs,
 passwords, or any other personal information.
 
 ## 3. How information is used
 
 Your IP addresses are used only to show them in the popup, to copy them
-to your clipboard when you click a copy icon, and to tell you when your
-IPv4 address changes.
+to your clipboard when you click a copy icon, to show the "More info"
+details you asked for, and to tell you when your IPv4 address changes.
 
 ## 4. Storage and sharing
 
 The extension saves, on your own computer only (Chrome local storage):
 your latest IPv4 address, your previous IPv4 address, and the times it
 was last checked and last changed. This is needed to notice a change.
-Your IPv6 address is not saved. Removing the extension deletes this data.
+Your IPv6 address is not saved. The "More info" details are kept only in
+Chrome's session memory and are cleared when Chrome closes. Whether the
+IPv6 box is open is also saved. Removing the extension deletes this data.
 
 The extension has no server, database, analytics, or ads of its own.
 The developer never receives your IP address. No information is sold or
@@ -44,7 +54,9 @@ shared with anyone.
 ## 5. Third-party services
 
 IP addresses are fetched from ipify (https://www.ipify.org) and, as a
-backup, icanhazip (https://icanhazip.com). Their use is covered by each
+backup, icanhazip (https://icanhazip.com). "More info" details come
+from ipwho.is (https://ipwho.is) and, as a backup, ipinfo.io
+(https://ipinfo.io). Their use is covered by each
 service's own terms and privacy practices.
 
 ## 6. Changes to this policy
