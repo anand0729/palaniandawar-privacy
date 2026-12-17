@@ -17,7 +17,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="cal">
     <section class="hero">
       <div class="card date">
         <div class="day" id="dnum"></div>
@@ -34,16 +34,17 @@
         <div class="tyear" id="tyear"></div>
         <div class="chips">
           <span class="chip" id="paksha"></span>
+          <span class="chip" id="nokku"></span>
           <span class="chip" id="ruthu"></span>
         </div>
       </div>
     </section>
 
-    <div class="special" id="special" hidden></div>
+    <div class="special" id="sec-special" hidden></div>
 
-    <section class="grid4" id="pan"></section>
+    <section class="grid2" id="sec-pan"></section>
 
-    <section class="times">
+    <section class="times" id="sec-times">
       <div class="t sun"><span>சூரிய உதயம்</span><b id="rise"></b></div>
       <div class="t sun"><span>அஸ்தமனம்</span><b id="set"></b></div>
       <div class="t bad"><span>இராகு காலம்</span><b id="rahu"></b></div>
@@ -51,15 +52,84 @@
       <div class="t mute"><span>குளிகை</span><b id="kuli"></b></div>
     </section>
 
-    <section class="info" id="info"></section>
+    <section class="grid2">
+      <div class="card box" id="sec-gowri">
+        <h3>கௌரி நல்ல நேரம்</h3>
+        <div class="glbl">பகல்</div><div class="slots" id="gday"></div>
+        <div class="glbl">இரவு</div><div class="slots" id="gnight"></div>
+      </div>
+      <div class="card box" id="sec-info">
+        <h3>இன்றைய குறிப்புகள்</h3>
+        <dl class="kv" id="info"></dl>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card box" id="sec-chart">
+        <h3>கிரக நிலை <small id="chartAt"></small></h3>
+        <div class="chart" id="chart"></div>
+      </div>
+      <div class="card box" id="sec-palan">
+        <h3>இராசி பலன் <small>சந்திரன் சஞ்சாரப்படி</small></h3>
+        <ul class="palan" id="palan"></ul>
+      </div>
+    </section>
+
+    <section class="card kural" id="sec-kural"></section>
+
+    <footer class="foot" id="other"></footer>
   </main>
 
-  <footer class="foot">
-    <span id="other"></span>
-    <span>திருக்கணித முறை · இந்திய நேரம் · ← → விசைகள்</span>
-  </footer>
+  <section class="settings" id="settings" hidden>
+    <div class="sethead">
+      <h2>அமைப்புகள் <small>Settings</small></h2>
+      <button id="closeSet" class="close">✕ மூடு</button>
+    </div>
+
+    <div class="setgrid">
+      <div class="card box">
+        <h3>நிறம் <small>Colour theme</small></h3>
+        <div class="swatches" id="themes"></div>
+        <label class="row"><span class="lb">சொந்த நிறம்<small>Custom colour</small></span> <input type="color" id="accent"></label>
+        <label class="row"><span class="lb">இருண்ட தோற்றம்<small>Dark mode</small></span> <input type="checkbox" id="dark"></label>
+      </div>
+
+      <div class="card box">
+        <h3>அளவு <small>Size</small></h3>
+        <div class="row"><span class="lb">அகலம்<small>Width</small></span>
+          <div class="seg" id="width">
+            <button data-v="560">S</button><button data-v="640">M</button><button data-v="700">L</button><button data-v="780">XL</button>
+          </div>
+        </div>
+        <div class="row"><span class="lb">எழுத்து அளவு<small>Text size</small></span>
+          <div class="seg" id="scale">
+            <button data-v="90">90%</button><button data-v="100">100%</button><button data-v="110">110%</button><button data-v="120">120%</button>
+          </div>
+        </div>
+        <div class="row"><span class="lb">நேர முறை<small>Clock</small></span>
+          <div class="seg" id="clock"><button data-v="12">12 மணி</button><button data-v="24">24 மணி</button></div>
+        </div>
+        <label class="row"><span class="lb">ஊர்<small>City</small></span> <select id="setCity"></select></label>
+      </div>
+
+      <div class="card box wide">
+        <h3>காட்ட வேண்டியவை <small>Show sections</small></h3>
+        <div class="checks" id="shows"></div>
+      </div>
+    </div>
+
+    <div class="setfoot">
+      <button id="reset" class="ghost">இயல்பு நிலைக்கு மாற்று <small>Reset</small></button>
+      <span>எல்லாக் கணக்கும் இந்த நீட்சிக்குள்ளேயே செய்யப்படுகிறது — இணையம் தேவையில்லை.</span>
+    </div>
+  </section>
+
+  <button class="gear" id="gear" aria-label="அமைப்புகள்">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+  </button>
 
   <script src="astro.js"></script>
+  <script src="data.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

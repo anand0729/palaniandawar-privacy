@@ -6,15 +6,27 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - English date, Tamil date (month + day), Tamil year (60-year cycle), valarpirai / theipirai, ayanam, ruthu
 - Tithi, nakshatra, yogam, karanam — with end times and what comes next
 - Sunrise, sunset, Rahu kalam, Yamagandam, Kuligai
-- Moon rasi, chandrashtamam, soolam and parikaram
+- Nazhigai (from sunrise) for each end time
+- Gowri nalla neram (day and night good slots, Pambu panchangam order)
+- Lagnam at sunrise with irruppu, thiyajyam, nokku naal (mel / keezh / sama)
+- Moon rasi, chandrashtamam (stars and rasi), soolam and parikaram
+- Planet chart (South Indian style) at sunrise: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu, lagnam
+- Rasi palan for all 12 rasis, from the moon's transit (classical gochara rule)
+- A Thirukkural for the day
 - Special days: Amavasai, Pournami, Ekadasi, Sashti, Pradosham, Sankatahara Chathurthi, Karthigai, Thiruvonam, month start, Pongal, Tamil New Year
 - Hijri and Saka dates, day of the year
+
+## Settings (gear button, bottom right)
+Colour theme (7 presets or any custom colour), dark mode, popup width (S / M / L / XL),
+text size (90–120%), 12 / 24 hour clock, city, and which sections to show. Saved in Chrome sync storage.
 
 ## How the data is made
 Nothing is downloaded. Everything is calculated inside the extension from the date and your city:
 sun and moon positions (Jean Meeus, *Astronomical Algorithms*) with the Lahiri ayanamsa — the
 Thirukanitha (drik) method. Old-style Vakya calendars can show tithi / star end times a few hours
 different. Rahu kalam, Yamagandam and Kuligai use the fixed tables printed in Tamil calendars.
+Planets use the JPL approximate orbital elements (good for 1800–2050); Rahu / Ketu use the mean node.
+Gowri slots, thiyajyam (BPHS table), nokku naal and the rasi palan rule are fixed tables inside the extension.
 Hijri date follows the Umm al-Qura calendar minus one day (usual Indian moon sighting).
 
 ## Use
@@ -22,10 +34,10 @@ Hijri date follows the Umm al-Qura calendar minus one day (usual Indian moon sig
 - City list changes sunrise, sunset and end times. All times are Indian time (IST).
 
 ## Privacy
-No data leaves your computer. The only thing saved is your chosen city (Chrome sync storage).
+No data leaves your computer. The only thing saved is your settings (Chrome sync storage).
 No network calls, no tracking.
 
 ## Files
-`manifest.json`, `popup.html`, `popup.css`, `popup.js` (screen), `astro.js` (calculations), `icon*.png`.
+`manifest.json`, `popup.html`, `popup.css`, `popup.js` (screen + settings), `astro.js` (calculations), `data.js` (Tamil names and fixed tables), `icon*.png`.
 
 Load for testing: `chrome://extensions` → Developer mode → Load unpacked → pick this folder.

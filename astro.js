@@ -142,5 +142,69 @@
     };
   }
 
-  root.Astro = { panchangam, sunEvent, sunSid, moonSid, elong, IST, DAY };
+  // ---- Planets: JPL "Approximate Positions of the Planets" (valid 1800–2050), J2000 ecliptic.
+  // [a, e, I, L, long.peri, long.node] and their rates per century.
+  const KEPLER = {
+    mercury: [[0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593],
+      [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
+    venus: [[0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255],
+      [0.0000039, -0.00004107, -0.0007889, 58517.81538729, 0.00268329, -0.27769418]],
+    earth: [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0],
+      [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0]],
+    mars: [[1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891],
+      [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343]],
+    jupiter: [[5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909],
+      [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106]],
+    saturn: [[9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448],
+      [-0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]],
+  };
+  function helio(name, T) {
+    const [b, r] = KEPLER[name];
+    const [a, e, I, L, wb, O] = b.map((v, i) => v + r[i] * T);
+    const M = norm(L - wb) * R, w = (wb - O) * R, o = O * R, inc = I * R;
+    let E = M + e * Math.sin(M);
+    for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    const cw = Math.cos(w), sw = Math.sin(w), co = Math.cos(o), so = Math.sin(o), ci = Math.cos(inc);
+    return [(cw * co - sw * so * ci) * xp + (-sw * co - cw * so * ci) * yp,
+      (cw * so + sw * co * ci) * xp + (-sw * so + cw * co * ci) * yp];
+  }
+  // Sidereal longitudes of the nine grahas at time ms.
+  function grahas(ms) {
+    const T = cent(ms), ay = ayanamsa(ms), prec = 1.39689 * T;
+    const earth = helio('earth', T);
+    const geo = (n) => { const p = helio(n, T); return norm(Math.atan2(p[1] - earth[1], p[0] - earth[0]) / R + prec - ay); };
+    const rahu = norm(125.0445479 - 1934.1362891 * T + 0.0020754 * T * T - ay); // mean node
+    return { sun: sunSid(ms), moon: moonSid(ms), mars: geo('mars'), mercury: geo('mercury'),
+      jupiter: geo('jupiter'), venus: geo('venus'), saturn: geo('saturn'), rahu, ketu: norm(rahu + 180) };
+  }
+
+  // Sidereal ascendant (lagnam).
+  function lagna(ms, lat, lon) {
+    const T = cent(ms);
+    const ramc = norm(280.46061837 + 360.98564736629 * (jd(ms) - 2451545) + lon);
+    const eps = 23.439291 - 0.0130042 * T;
+    const asc = Math.atan2(cos(ramc), -(sin(ramc) * cos(eps) + Math.tan(lat * R) * sin(eps))) / R;
+    return norm(asc - ayanamsa(ms));
+  }
+
+  // Thiyajyam: 4 nazhigai window starting X/60 into each nakshatra (BPHS table).
+  const THYAJYA = [50, 24, 30, 40, 14, 11, 30, 20, 32, 30, 20, 18, 22, 20, 14, 14, 10, 14, 56, 24, 20, 10, 10, 18, 16, 24, 30];
+  function thyajyam(dayStart, dayEnd) {
+    const out = [];
+    let t = dayStart - 2 * DAY;
+    const first = Math.floor(moonSid(dayStart) / NAK_SPAN);
+    let idx = (first + 26) % 27; // start from the previous nakshatra
+    let start = crossing(moonSid, idx * NAK_SPAN, t);
+    for (let k = 0; k < 4; k++) {
+      const end = crossing(moonSid, norm((idx + 1) * NAK_SPAN), start + 1000);
+      const s = start + (THYAJYA[idx] / 60) * (end - start), e = s + (4 / 60) * (end - start);
+      if (e > dayStart && s < dayEnd) out.push({ idx, start: s, end: e });
+      if (end > dayEnd) break;
+      idx = (idx + 1) % 27; start = end;
+    }
+    return out;
+  }
+
+  root.Astro = { panchangam, sunEvent, sunSid, moonSid, elong, grahas, lagna, thyajyam, crossing, IST, DAY };
 })(typeof window !== 'undefined' ? window : globalThis);
