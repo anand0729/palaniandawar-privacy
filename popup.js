@@ -194,7 +194,8 @@ function render() {
     return `<li><span>${r}</span><span class="${cls}">${TD.PALAN[h]}</span></li>`;
   }).join('');
 
-  const k = TD.KURAL[Math.floor(Date.UTC(y, m - 1, d) / A.DAY) % TD.KURAL.length];
+  const kn = TD.KURAL.length;
+  const k = TD.KURAL[((Math.floor(Date.UTC(y, m - 1, d) / A.DAY) % kn) + kn) % kn]; // also safe before 1970
   $('sec-kural').innerHTML = `<p>${k[1]}<br>${k[2]}</p><small>திருக்குறள் ${k[0]}</small>`;
 
   $('other').textContent = `ஹிஜ்ரி: ${TD.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')} · சக ${num(saka, 'year')} ${TD.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')}`
