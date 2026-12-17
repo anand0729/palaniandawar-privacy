@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tamil Calendar - தமிழ் நாள்காட்டி",
-  "short_name": "நாள்காட்டி",
+  "short_name": "Tamil Calendar",
   "version": "1.8.0",
   "description": "Tamil daily calendar sheet: Tamil date, tithi, nakshatra, yogam, karanam, Rahu kalam, rasi palan, sunrise. Works offline too.",
   "action": {
