@@ -102,7 +102,7 @@
   function segments(fn, span, start, end) {
     const out = [];
     let t = start;
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 10; k++) {
       const idx = Math.floor(fn(t + 1000) / span);
       const endT = crossing(fn, norm((idx + 1) * span), t + 1000);
       out.push({ idx, end: endT });
@@ -190,21 +190,43 @@
 
   // Thiyajyam: 4 nazhigai window starting X/60 into each nakshatra (BPHS table).
   const THYAJYA = [50, 24, 30, 40, 14, 11, 30, 20, 32, 30, 20, 18, 22, 20, 14, 14, 10, 14, 56, 24, 20, 10, 10, 18, 16, 24, 30];
-  function thyajyam(dayStart, dayEnd) {
+  // map: turns a calculated nakshatra boundary into the printed (Vakya) one; default = calculated.
+  function thyajyam(dayStart, dayEnd, map = (x) => x) {
     const out = [];
-    let t = dayStart - 2 * DAY;
     const first = Math.floor(moonSid(dayStart) / NAK_SPAN);
-    let idx = (first + 26) % 27; // start from the previous nakshatra
-    let start = crossing(moonSid, idx * NAK_SPAN, t);
-    for (let k = 0; k < 4; k++) {
+    let idx = (first + 25) % 27; // two nakshatras back: printed times can differ by hours
+    let start = crossing(moonSid, idx * NAK_SPAN, dayStart - 4 * DAY);
+    for (let k = 0; k < 6; k++) {
       const end = crossing(moonSid, norm((idx + 1) * NAK_SPAN), start + 1000);
-      const s = start + (THYAJYA[idx] / 60) * (end - start), e = s + (4 / 60) * (end - start);
+      const S = map(start), E = map(end);
+      const s = S + (THYAJYA[idx] / 60) * (E - S), e = s + (4 / 60) * (E - S);
       if (e > dayStart && s < dayEnd) out.push({ idx, start: s, end: e });
-      if (end > dayEnd) break;
+      if (S > dayEnd) break;
       idx = (idx + 1) % 27; start = end;
     }
     return out;
   }
 
-  root.Astro = { panchangam, sunEvent, sunSid, moonSid, elong, grahas, lagna, thyajyam, crossing, IST, DAY };
+  // Printed (Vakya) calendars give their own end times. Their gap from the calculated time
+  // changes slowly, so a few known end times let us map every calculated time to the printed one.
+  const KIND = { tithi: [elong, TITHI_SPAN], nak: [moonSid, NAK_SPAN], karana: [elong, KARANA_SPAN], rasi: [moonSid, 30] };
+  // Gap (ms) between a printed end time `when` of part `idx` and its calculated end.
+  function offset(kind, idx, when) {
+    const [fn, span] = KIND[kind];
+    return when - crossing(fn, norm((idx + 1) * span), when - DAY);
+  }
+  // Parts from start to end, with each calculated end time passed through map.
+  function mapped(kind, start, end, map) {
+    const [fn, span] = KIND[kind];
+    const out = [];
+    for (const s of segments(fn, span, start - DAY / 2, end + DAY / 2)) {
+      const e = map(s.end);
+      if (e <= start) continue;
+      out.push({ idx: s.idx, end: e });
+      if (e >= end) break;
+    }
+    return out;
+  }
+
+  root.Astro = { offset, mapped, panchangam, sunEvent, sunSid, moonSid, elong, grahas, lagna, thyajyam, crossing, IST, DAY };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -202,8 +202,11 @@ const UI = {
   width: ['அகலம்', 'Width'], textSize: ['எழுத்து அளவு', 'Text size'], clock: ['நேர முறை', 'Clock'],
   h12: ['12 மணி', '12 hour'], h24: ['24 மணி', '24 hour'], city: ['ஊர்', 'City'], language: ['மொழி', 'Language'],
   show: ['காட்ட வேண்டியவை', 'Show sections'], reset: ['இயல்பு நிலைக்கு மாற்று', 'Reset to default'],
-  note: ['எல்லாக் கணக்கும் இந்த நீட்சிக்குள்ளேயே செய்யப்படுகிறது — இணையம் தேவையில்லை. திருக்கணித முறை, இந்திய நேரம்.',
-    'Everything is calculated inside this extension — no internet needed. Thirukanitha method, Indian time.'],
+  note: ['"அச்சு நாள்காட்டி நேரம்" இயக்கத்தில் இருந்தால் திதி, நட்சத்திர நேரம், யோகம், விழாக்கள், இன்றைய ராசிபலன் தினமலர் நாள்காட்டிப் பக்கத்திலிருந்து எடுக்கப்படும் (அச்சு நாள்காட்டிகளின் வாக்கிய நேரம்). அணைத்தால் அல்லது இணையம் இல்லையெனில் எல்லாம் இந்த நீட்சிக்குள்ளேயே திருக்கணித முறையில் கணிக்கப்படும்.',
+    'With "Printed calendar times" on, tithi and nakshatra times, yogam, festivals and today\'s rasi palan are read from Dinamalar\'s calendar page (the Vakya times printed calendars use). Off, or without internet, everything is calculated inside this extension (Thirukanitha).'],
+  online: ['அச்சு நாள்காட்டி நேரம் (இணையம்)', 'Printed calendar times (internet)'],
+  src: ['தகவல்: தினமலர்', 'Data: Dinamalar'], palanEst: ['பொதுக் கணிப்பு', 'general rule'],
+  kari: ['கரி நாள்', 'Kari naal'], muhurtham: ['சுப முகூர்த்த நாள்', 'Subha muhurtham day'], vaastu: ['வாஸ்து நாள்', 'Vaastu day'],
   secTimes: ['இராகு / எமகண்டம்', 'Rahu / Yamagandam'], secPan: ['பஞ்சாங்கம்', 'Panchangam'],
 };
 

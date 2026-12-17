@@ -22,6 +22,7 @@ const SECTIONS = [['special', 'special'], ['pan', 'secPan'], ['times', 'secTimes
   ['info', 'info'], ['chart', 'chart'], ['palan', 'palan'], ['kural', 'kural']];
 const DEFAULTS = {
   city: 'chennai', lang: 'ta', view: 'compact', theme: 'maroon', accent: '', dark: false, width: 700, scale: 100, clock: 12,
+  online: true,
   show: Object.fromEntries(SECTIONS.map(([k]) => [k, true])),
 };
 
@@ -118,6 +119,103 @@ function tamilYoga(wd, naks, nextRise) {
   return short(parts, (c) => N.TY_NAME[c], nextRise);
 }
 
+// ---------- printed calendar (Vakya) data ----------
+const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const H = 3600000;
+// Name -> index, including the other common spellings.
+const TITHI_IX = Object.assign(Object.fromEntries(TD.TITHI.map((n, i) => [n, i])),
+  { 'திரிதியை': 2, 'திரையோதசி': 12, 'பௌர்ணமி': 14, 'பவுர்ணமி': 14, 'பூரணை': 14, 'அமாவாசை': 29 });
+const NAK_IX = Object.assign(Object.fromEntries(TD.NAK.map((n, i) => [n, i])),
+  { 'அஸ்வினி': 0, 'கிருத்திகை': 2, 'மிருகசீரிடம்': 4, 'மிருகசீரிஷம்': 4, 'ஹஸ்தம்': 12, 'அனுசம்': 16, 'ஸ்வாதி': 14 });
+const TY_IX = { 'அமிர்த': 'A', 'சித்த': 'S', 'மரண': 'M' };
+const idxAt = (segs, ms) => (segs.find((s) => s.end > ms) || segs[segs.length - 1]).idx;
+
+// "மா" + "6.29" -> time. கா morning, ம midday, மா evening, இ night, அ.கா early hours (before sunrise) of the same date.
+function printedTime(pre, tm, c) {
+  const mt = /^(\d{1,2})[.:](\d{2})$/.exec(tm);
+  const w = pre.replace(/[\s.]/g, '');
+  if (w.startsWith('முழு')) return 'full';
+  if (!mt) return null;
+  const h12 = +mt[1] % 12;
+  let h;
+  if (/^(அ|வி)/.test(w)) h = h12;
+  else if (w.startsWith('கா')) h = +mt[1] === 12 ? 12 : h12;
+  else if (w.startsWith('இ')) h = +mt[1] === 12 ? 24 : h12 + 12;
+  else if (w.startsWith('ம')) h = h12 + 12;
+  else return null;
+  return Date.UTC(c.y, c.m - 1, c.d) - A.IST + h * H + +mt[2] * 60000;
+}
+
+// One printed end time -> { idx, at, gap }: the part that ends, when, and how far that is from the calculated end.
+function anchor(kind, e, c) {
+  const n = kind === 'tithi' ? 30 : 27;
+  const at = kind === 'tithi' ? printedTime(e.tp, e.tt, c) : printedTime(e.np, e.nt, c);
+  const j = kind === 'tithi' ? TITHI_IX[e.tn] : NAK_IX[e.nn];
+  if (j === undefined || !at) return null;
+  if (at === 'full') return { idx: j, full: true };
+  let k = j;
+  if (kind === 'tithi' && j !== 14 && j !== 29) { // same name in both pakshas: take the one near this time
+    const near = Math.floor(A.elong(at - 60000) / 12);
+    const dist = (a) => Math.min((a - near + n) % n, (near - a + n) % n);
+    k = dist(j) <= dist(j + 15) ? j : j + 15;
+  }
+  const gap = A.offset(kind, k, at);
+  return Math.abs(gap) < 12 * H ? { idx: k, at, gap } : null;
+}
+// Calculated time -> printed time, from the known gaps (straight line between them).
+function gapMap(list) {
+  const pts = list.filter((a) => a && !a.full).map((a) => [a.at - a.gap, a.gap]).sort((a, b) => a[0] - b[0]);
+  if (!pts.length) return null;
+  const gap = (x) => {
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) { const [x0, g0] = pts[i - 1], [x1, g1] = pts[i]; return g0 + ((x - x0) / (x1 - x0)) * (g1 - g0); }
+    }
+    return pts[pts.length - 1][1];
+  };
+  return (x) => x + gap(x);
+}
+
+// Replace calculated tithi / nakshatra (and what depends on them) with the printed calendar's.
+// days: printed data for the day before, the day, and the day after.
+function usePrinted(p, days, c) {
+  const q = { ...p, printed: true };
+  const rise = p.sunrise, nr = p.nextSunrise;
+  const dates = [shift(c, -1), c, shift(c, 1)];
+  for (const kind of ['tithi', 'nak']) {
+    const an = days.map((e, i) => e && anchor(kind, e, dates[i]));
+    const today = an[1], map = gapMap(an);
+    if (!today || !map) continue;
+    const n = kind === 'tithi' ? 30 : 27;
+    // An end time before sunrise means that part is already over; the next one rules the day.
+    const want = today.full || today.at > rise ? today.idx : (today.idx + 1) % n;
+    const segs = A.mapped(kind, rise, nr, map);
+    if (!segs.length || segs[0].idx !== want) continue;
+    if (today.full && segs[0].end < nr) continue;
+    if (kind === 'tithi') {
+      q.tithi = segs;
+      q.karana = A.mapped('karana', rise, nr, map);
+      q.tithiAtSunset = idxAt(segs, p.sunset);
+    } else {
+      q.nakshatra = segs;
+      q.moonRasi = A.mapped('rasi', rise, nr, map);
+      q.nakMap = map;
+    }
+  }
+  const dm = days[1];
+  const mo = TD.TMONTH.indexOf(dm.mo);
+  if (mo >= 0 && dm.md >= 1 && dm.md <= 32) { q.tamilMonth = mo; q.tamilDay = dm.md; }
+  const ty = dm.yg.split('-').map((w) => TY_IX[w.trim()]);
+  if (ty.length && ty.length <= 2 && ty.every(Boolean)) q.tyParts = ty;
+  return q;
+}
+
+const PALAN_BAD = ['செலவு', 'கவலை', 'தடை', 'தடங்கல்', 'குழப்பம்', 'சோர்வு', 'விரயம்', 'பயம்', 'அலைச்சல்', 'வருத்தம்',
+  'போட்டி', 'பகை', 'இழப்பு', 'நஷ்டம்', 'தொல்லை', 'சலனம்', 'ஏமாற்றம்', 'கோபம்', 'சங்கடம்', 'பிரச்னை', 'மறதி',
+  'அசதி', 'நோய்', 'சிக்கல்', 'தாமதம்', 'எதிர்ப்பு', 'பதட்டம்', 'உடல்நலக்குறைவு', 'வீண்பழி', 'கலக்கம்', 'தாமதம்'];
+const PALAN_WARN = ['கவனம்', 'பொறுமை', 'நிதானம்', 'எச்சரிக்கை', 'ஓய்வு', 'அமைதி'];
+const palanTone = (w) => (PALAN_BAD.includes(w) ? 'b' : PALAN_WARN.includes(w) ? 'n' : 'g');
+
 // South Indian chart: rasi index -> [row, col]
 const CELL = [[1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1], [1, 1]];
 function chart(g, lagnaRasi) {
@@ -132,7 +230,9 @@ function chart(g, lagnaRasi) {
 function render() {
   const { y, m, d } = cur;
   const [lat, lon] = CITIES[prefs.city];
-  const p = A.panchangam(y, m, d, { lat, lon });
+  const pr = prefs.online ? Printed.get(cur) : {};
+  const calc = A.panchangam(y, m, d, { lat, lon });
+  const p = pr.day ? usePrinted(calc, [Printed.get(shift(cur, -1)).day, pr.day, Printed.get(shift(cur, 1)).day], cur) : calc;
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const tm = { month: p.tamilMonth, day: p.tamilDay };
   const noon = Date.UTC(y, m - 1, d, 6, 30);
@@ -171,7 +271,15 @@ function render() {
   $('nokku').textContent = N.NOKKU_NAME[TD.NOKKU[p.nakshatra[0].idx]];
   $('ruthu').textContent = t('ruthuLine', { a: ayanam, r: N.RUTHU[rIdx], s: N.SEASON[rIdx] });
 
-  const sp = specialDays(p, tm);
+  let sp;
+  if (pr.day && !en()) { // printed calendar's own list
+    sp = tm.day === 1 ? specialDays(p, tm).slice(0, 1) : [];
+    sp.push(...pr.day.sp, ...pr.day.imp);
+  } else sp = specialDays(p, tm).concat(pr.day ? pr.day.imp : []);
+  if (pr.day?.kari) sp.push(t('kari'));
+  if (pr.day?.muh) sp.push(`${t('muhurtham')} ${pr.day.muh}`.trim());
+  if (pr.day?.vas) sp.push(`${t('vaastu')} ${pr.day.vas}`.trim());
+  sp = [...new Set(sp.map(esc))];
   $('sec-special').dataset.empty = sp.length ? '' : '1';
   $('sec-special').innerHTML = sp.map((s) => `<span>${s}</span>`).join('');
 
@@ -207,11 +315,12 @@ function render() {
     lagRasi = (lagRasi + 1) % 12;
     lagEnd = A.crossing(lagFn, ((lagRasi + 1) % 12) * 30, lagEnd + 60000);
   }
-  const thy = A.thyajyam(p.sunrise, nr).map((x) => `${strip(when(x.start))} - ${clock(x.end)}`).join(', ') || '—';
+  const thy = A.thyajyam(p.sunrise, nr, p.nakMap).map((x) => `${strip(when(x.start))} - ${clock(x.end)}`).join(', ') || '—';
   const chStars = [...new Set(p.nakshatra.map((s) => N.NAK[(s.idx + 13) % 27]))].join(', ');
 
   $('info').innerHTML = [
-    [t('tyogam'), tamilYoga(wd, p.nakshatra, nr)],
+    [t('tyogam'), p.tyParts ? short(p.tyParts.map((c, i) => ({ idx: c, end: i ? nr : p.nakshatra[0].end })), (c) => N.TY_NAME[c], nr)
+      : tamilYoga(wd, p.nakshatra, nr)],
     [t('lagnam'), `<b>${N.RASI[lagRasi]}</b> · ${t('irruppu', { n: nazhigai(lagEnd, p.sunrise), t: strip(when(lagEnd)) })}`],
     [t('thyajyam'), thy],
     [t('chandra'), `<b>${chStars}</b> <small>(${strip(short(p.moonRasi, (i) => N.RASI[(i + 5) % 12], nr))})</small>`],
@@ -223,12 +332,13 @@ function render() {
   $('chartAt').textContent = t('chartAt', { t: clock(p.sunrise) });
 
   // Palan uses the moon's rasi at midday: the sign it holds for most of the day.
-  const moonR = Math.floor(A.moonSid((p.sunrise + p.sunset) / 2) / 30);
-  $('palanSub').textContent = t('palanSub', { r: N.RASI[moonR] });
+  const moonR = idxAt(p.moonRasi, (p.sunrise + p.sunset) / 2);
+  $('palanSub').textContent = t('palanSub', { r: N.RASI[moonR] }) + (pr.rasi ? '' : ` · ${t('palanEst')}`);
   $('palan').innerHTML = N.RASI.map((r, i) => {
     const h = (moonR - i + 12) % 12;
-    const cls = h === 7 ? 'c' : TD.PALAN_TONE[h];
-    return `<li><span>${r}</span><span class="${cls}">${N.PALAN[h]}</span></li>`;
+    // Printed calendar's words when we have them (only the day it is published); else the classical rule.
+    const [cls, word] = pr.rasi ? [h === 7 ? 'c' : palanTone(pr.rasi[i]), esc(pr.rasi[i])] : [h === 7 ? 'c' : TD.PALAN_TONE[h], N.PALAN[h]];
+    return `<li><span>${r}</span><span class="${cls}">${word}</span></li>`;
   }).join('');
 
   const kn = TD.KURAL.length;
@@ -237,13 +347,27 @@ function render() {
   $('sec-kural').innerHTML = `<div class="kv2"><p>${k[1]}<br>${k[2]}</p><small>${t('kural')} ${k[0]}</small></div>`
     + `<div class="km"><span>${t('meaning')}</span>${mean[en() ? 1 : 0]}</div>`;
 
-  $('other').textContent = `${t('hijri')}: ${N.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')} · `
-    + `${t('saka')} ${num(saka, 'year')} ${N.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')} · ${t('doy', { n: doy, m: yearLen - doy })}`;
+  const hIx = pr.day ? TD.HIJRI.indexOf(pr.day.hm) : -1;
+  const hijText = hIx >= 0 && pr.day.hd ? `${N.HIJRI[hIx]} ${pr.day.hd}` : pr.day?.hm && !en() && pr.day.hd ? `${pr.day.hm} ${pr.day.hd}`
+    : `${N.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')}`;
+  $('other').textContent = `${t('hijri')}: ${hijText} · `
+    + `${t('saka')} ${num(saka, 'year')} ${N.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')} · ${t('doy', { n: doy, m: yearLen - doy })}`
+    + (p.printed ? ` · ${t('src')}` : '');
   $('pick').value = `${y}-${pad(m)}-${pad(d)}`;
   applyShow();
+  // Fetch the printed calendar's data for this date once; draw again when it arrives.
+  if (prefs.online) {
+    const shown = Printed.keyOf(cur);
+    Promise.all([0, -1, 1].map((n) => Printed.need(shift(cur, n), t0)))
+      .then((got) => { if (got.some(Boolean) && Printed.keyOf(cur) === shown && prefs.online) render(); });
+  }
 }
 
-function go(c) { cur = c; render(); }
+function go(c) {
+  cur = c;
+  if (prefs.online) Promise.all([0, -1, 1].map((n) => Printed.load(shift(c, n)))).then(() => { if (cur === c) render(); });
+  else render();
+}
 
 // ---------- settings ----------
 function darken(hex, f) {
@@ -296,6 +420,7 @@ function applyPrefs() {
   document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', !prefs.accent && b.dataset.v === prefs.theme));
   $('accent').value = acc;
   $('dark').checked = prefs.dark;
+  $('online').checked = prefs.online;
   $('langBtn').textContent = en() ? 'தமிழ்' : 'EN'; // shows the language you can switch to
   for (const id of ['width', 'scale', 'clock', 'lang', 'view']) {
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(prefs[id])));
@@ -322,6 +447,7 @@ function buildSettings() {
   $('themes').onclick = (e) => { const v = e.target.dataset.v; if (v) update({ theme: v, accent: '' }); };
   $('accent').oninput = (e) => update({ accent: e.target.value });
   $('dark').onchange = (e) => update({ dark: e.target.checked });
+  $('online').onchange = (e) => update({ online: e.target.checked });
   for (const id of ['width', 'scale', 'clock']) {
     $(id).onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) update({ [id]: +v }); };
   }
@@ -363,7 +489,7 @@ function init() {
     if (!['ta', 'en'].includes(prefs.lang)) prefs.lang = DEFAULTS.lang;
     if (!['compact', 'comfort'].includes(prefs.view)) prefs.view = DEFAULTS.view;
     applyPrefs();
-    render();
+    go(cur);
   });
 }
 init();
