@@ -13,7 +13,7 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - Moon rasi, chandrashtamam (stars and rasi), soolam and parikaram
 - Planet chart (South Indian style) at sunrise: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu, lagnam
 - Rasi palan for all 12 rasis, from the moon's rasi at midday (classical gochara rule)
-- A Thirukkural for the day
+- A Thirukkural for the day, with a short meaning in Tamil or English (our own simple wording)
 - Special days: Amavasai, Pournami, Ekadasi, Sashti, Pradosham, Sankatahara Chathurthi, Karthigai, Thiruvonam, month start, Pongal, Tamil New Year
 - Hijri and Saka dates, day of the year
 

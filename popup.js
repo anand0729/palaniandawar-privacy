@@ -227,7 +227,9 @@ function render() {
 
   const kn = TD.KURAL.length;
   const k = TD.KURAL[((Math.floor(Date.UTC(y, m - 1, d) / A.DAY) % kn) + kn) % kn]; // also safe before 1970
-  $('sec-kural').innerHTML = `<p>${k[1]}<br>${k[2]}</p><small>${t('kural')} ${k[0]}</small>`;
+  const mean = TD.KURAL_MEAN[k[0]];
+  $('sec-kural').innerHTML = `<div class="kv2"><p>${k[1]}<br>${k[2]}</p><small>${t('kural')} ${k[0]}</small></div>`
+    + `<div class="km"><span>${t('meaning')}</span>${mean[en() ? 1 : 0]}</div>`;
 
   $('other').textContent = `${t('hijri')}: ${N.HIJRI[num(hij, 'month') - 1]} ${num(hij, 'day')} · `
     + `${t('saka')} ${num(saka, 'year')} ${N.SAKA[num(saka, 'month') - 1]} ${num(saka, 'day')} · ${t('doy', { n: doy, m: yearLen - doy })}`;
