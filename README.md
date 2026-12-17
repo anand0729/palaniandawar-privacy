@@ -12,7 +12,7 @@ Click the toolbar icon to see a Tamil daily calendar for any date.
 - Lagnam at sunrise with irruppu, thiyajyam, nokku naal (mel / keezh / sama)
 - Moon rasi, chandrashtamam (stars and rasi), soolam and parikaram
 - Planet chart (South Indian style) at sunrise: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu, lagnam
-- Rasi palan for all 12 rasis, from the moon's transit (classical gochara rule)
+- Rasi palan for all 12 rasis, from the moon's rasi at midday (classical gochara rule)
 - A Thirukkural for the day
 - Special days: Amavasai, Pournami, Ekadasi, Sashti, Pradosham, Sankatahara Chathurthi, Karthigai, Thiruvonam, month start, Pongal, Tamil New Year
 - Hijri and Saka dates, day of the year
@@ -39,7 +39,7 @@ Prokerala on 18 days of Dec 2026. Printed Vakya calendars (e.g. daily sheet cale
 a few hours for tithi / nakshatra and by a sign for fast planets like Mercury.
 
 ## Use
-- ‹ › buttons or ← → keys: previous / next day. Date box: jump to any date. இன்று: back to today.
+- ‹ › buttons or ← → keys: previous / next day. EN / தமிழ் button in the top bar: switch language. Date box: jump to any date. இன்று: back to today.
 - City list changes sunrise, sunset and end times. All times are Indian time (IST).
 
 ## Privacy

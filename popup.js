@@ -216,7 +216,9 @@ function render() {
   $('chart').innerHTML = chart(A.grahas(p.sunrise), lagRasi);
   $('chartAt').textContent = t('chartAt', { t: clock(p.sunrise) });
 
-  const moonR = p.moonRasi[0].idx;
+  // Palan uses the moon's rasi at midday: the sign it holds for most of the day.
+  const moonR = Math.floor(A.moonSid((p.sunrise + p.sunset) / 2) / 30);
+  $('palanSub').textContent = t('palanSub', { r: N.RASI[moonR] });
   $('palan').innerHTML = N.RASI.map((r, i) => {
     const h = (moonR - i + 12) % 12;
     const cls = h === 7 ? 'c' : TD.PALAN_GOOD[h] ? 'g' : 'b';
@@ -286,6 +288,7 @@ function applyPrefs() {
   document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', !prefs.accent && b.dataset.v === prefs.theme));
   $('accent').value = acc;
   $('dark').checked = prefs.dark;
+  $('langBtn').textContent = en() ? 'தமிழ்' : 'EN'; // shows the language you can switch to
   for (const id of ['width', 'scale', 'clock', 'lang', 'view']) {
     $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(prefs[id])));
   }
@@ -333,6 +336,7 @@ function init() {
     if (yy) go({ y: yy, m: mm, d: dd });
   };
   $('city').onchange = (e) => update({ city: e.target.value });
+  $('langBtn').onclick = () => update({ lang: en() ? 'ta' : 'en' });
   document.addEventListener('keydown', (e) => {
     if (!$('settings').hidden || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') go(shift(cur, -1));

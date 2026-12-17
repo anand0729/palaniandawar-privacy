@@ -39,6 +39,7 @@ button { font-family: inherit; }
 .nav button:hover, .nav select:hover, .nav input:hover { background: rgba(255,255,255,.22); }
 .nav .today { background: var(--gold); border-color: var(--gold); color: var(--acc-dk); }
 .nav .today[disabled] { opacity: .55; cursor: default; }
+.nav .lang { min-width: 34px; padding: 0 8px; font-family: var(--tamil); }
 
 main { padding: 10px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }

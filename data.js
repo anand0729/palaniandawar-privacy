@@ -175,7 +175,7 @@ const UI = {
   parikaram: ['பரிகாரம்', 'remedy'],
   chart: ['கிரக நிலை', 'Planet positions'], chartAt: ['{t} மணிக்கு', 'at {t}'], rasiBox: ['இராசி', 'Rasi'],
   atSunrise: ['சூரிய உதய நேரம்', 'at sunrise'], asc: ['ல', 'Asc'],
-  palan: ['இராசி பலன்', 'Rasi palan'], palanSub: ['சந்திரன் சஞ்சாரப்படி', 'by moon transit'],
+  palan: ['இராசி பலன்', 'Rasi palan'], palanSub: ['சந்திரன் {r} ராசியில்', 'Moon in {r}'],
   kural: ['திருக்குறள்', 'Thirukkural'], special: ['சிறப்பு நாள்', 'Special day'],
   hijri: ['ஹிஜ்ரி', 'Hijri'], saka: ['சக', 'Saka'], doy: ['ஆண்டின் {n}-வது நாள் (மீதம் {m})', 'Day {n} of year ({m} left)'],
   newYear: ['தமிழ்ப் புத்தாண்டு', 'Tamil New Year'], pongal: ['தைப் பொங்கல்', 'Thai Pongal'],
