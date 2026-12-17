@@ -4,14 +4,6 @@
   "version": "1.2.0",
   "description": "See your public IPv4 and IPv6, copy them in one click, see your location and provider, and get alerted when your IP changes.",
   "permissions": ["storage", "alarms"],
-  "host_permissions": [
-    "https://api.ipify.org/*",
-    "https://api6.ipify.org/*",
-    "https://ipv4.icanhazip.com/*",
-    "https://ipv6.icanhazip.com/*",
-    "https://ipwho.is/*",
-    "https://ipinfo.io/*"
-  ],
   "background": {
     "service_worker": "background.js"
   },
