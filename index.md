@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 15, 2026
+**Last updated:** December 17, 2026
 
 ## 1. About this extension
 
