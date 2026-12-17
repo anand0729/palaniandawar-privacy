@@ -59,9 +59,9 @@ const TD = {
   NOKKU: [2, 1, 1, 0, 2, 0, 2, 0, 1, 1, 1, 0, 2, 2, 2, 1, 2, 2, 1, 1, 0, 0, 0, 0, 1, 0, 2],
   NOKKU_NAME: ['மேல் நோக்கு நாள்', 'கீழ் நோக்கு நாள்', 'சம நோக்கு நாள்'],
 
-  // Moon transit result by house counted from one's rasi (classical gochara).
-  PALAN: ['அமைதி', 'செலவு', 'வெற்றி', 'கவலை', 'தடை', 'ஜெயம்', 'மகிழ்ச்சி', 'கவனம்', 'சோர்வு', 'நன்மை', 'லாபம்', 'விரயம்'],
-  PALAN_GOOD: [1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0],
+  // Day's word by the moon's house counted from one's rasi (1st..12th), as used in Tamil daily calendars.
+  PALAN: ['ஓய்வு', 'பக்தி', 'தடங்கல்', 'கவனம்', 'சிந்தனை', 'பரிசு', 'தனம்', 'குழப்பம்', 'பயணம்', 'புகழ்', 'முயற்சி', 'செலவு'],
+  PALAN_TONE: 'ngbbnggbngnb', // g good, b take care, n neutral
 
   GRAHA: [['sun', 'சூ'], ['moon', 'சந்'], ['mars', 'செவ்'], ['mercury', 'பு'], ['jupiter', 'கு'],
     ['venus', 'சுக்'], ['saturn', 'சனி'], ['rahu', 'ரா'], ['ketu', 'கே']],
@@ -145,7 +145,7 @@ const TD_EN = {
   TY_NAME: { A: 'Amirtha yogam', S: 'Siddha yogam', M: 'Marana yogam' },
   GOWRI_NAME: { U: 'Uthi', A: 'Amirtham', R: 'Rogam', L: 'Laabam', D: 'Dhanam', S: 'Sugam', O: 'Soram', V: 'Visham' },
   NOKKU_NAME: ['Mel nokku naal (upward)', 'Keezh nokku naal (downward)', 'Sama nokku naal (level)'],
-  PALAN: ['Calm', 'Expense', 'Success', 'Worry', 'Delay', 'Victory', 'Joy', 'Caution', 'Fatigue', 'Benefit', 'Gain', 'Loss'],
+  PALAN: ['Rest', 'Devotion', 'Hurdles', 'Caution', 'Thinking', 'Gift', 'Wealth', 'Confusion', 'Travel', 'Fame', 'Effort', 'Expense'],
   GRAHA: [['sun', 'Su'], ['moon', 'Mo'], ['mars', 'Ma'], ['mercury', 'Me'], ['jupiter', 'Ju'],
     ['venus', 'Ve'], ['saturn', 'Sa'], ['rahu', 'Ra'], ['ketu', 'Ke']],
 };

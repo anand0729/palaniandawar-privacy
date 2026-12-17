@@ -221,7 +221,7 @@ function render() {
   $('palanSub').textContent = t('palanSub', { r: N.RASI[moonR] });
   $('palan').innerHTML = N.RASI.map((r, i) => {
     const h = (moonR - i + 12) % 12;
-    const cls = h === 7 ? 'c' : TD.PALAN_GOOD[h] ? 'g' : 'b';
+    const cls = h === 7 ? 'c' : TD.PALAN_TONE[h];
     return `<li><span>${r}</span><span class="${cls}">${N.PALAN[h]}</span></li>`;
   }).join('');
 

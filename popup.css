@@ -124,6 +124,7 @@ h3 { margin: 0 0 6px; font-size: 13px; color: var(--acc); display: flex; justify
 .palan li { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--line); padding: 1px 0; }
 .palan .g { color: var(--good); font-weight: 600; }
 .palan .b { color: var(--bad); }
+.palan .n { color: var(--text); }
 .palan .c { color: #fff; background: var(--bad); border-radius: 4px; padding: 0 4px; font-weight: 700; }
 
 /* kural */
