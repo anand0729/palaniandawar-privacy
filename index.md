@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 17, 2026
+**Last updated:** December 18, 2026
 
 ## 1. About this extension
 
@@ -8,7 +8,8 @@ PalaniAndawar is a private Chrome extension built and used only by its
 developer, for the developer's own trading. It is not offered to the
 public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
-Interest panel, optional Open Interest bars, price lines and futures
+Interest panel, optional Open Interest bars (with the added or removed
+Open Interest marked on them), price lines and futures
 volume bars drawn on the Kite index chart, sound alerts, and a small share-averaging calculator
 window.
 
