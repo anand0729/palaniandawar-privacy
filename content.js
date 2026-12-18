@@ -901,9 +901,9 @@
     .ob i{position:absolute;left:0;top:0;bottom:0;box-sizing:border-box;border-right:1px solid rgba(255,255,255,.9);background:repeating-linear-gradient(45deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
     .od{position:absolute;box-sizing:border-box;border:1px dashed;border-right:none}.od.oc{background:none;border-color:#ff7b73}.od.op{background:none;border-color:#5fe082}
     .ln{position:absolute;height:0;border-top:1px dashed #e0a82e}.ln.or{border-top-color:#4fa3ff}
-    .ln b{position:absolute;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
+    .ln b{position:absolute;z-index:1;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
-    .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{left:250px;background:#7c4dcc}
+    .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{background:#7c4dcc}.ln.mp.sh b{left:250px}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
     .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
@@ -1129,7 +1129,9 @@
       html += `<div class="ln ${cls}" style="left:${left}px;top:${y.toFixed(1)}px;width:${width}px"><b>${name} ${price}</b></div>`;
     }
     const mp = ui.chartOi ? lastSnap.maxPain : null, ymp = mp != null ? yOf(mp) : NaN;
-    if (ymp >= top && ymp <= top + height) html += `<div class="ln mp" style="left:${left}px;top:${ymp.toFixed(1)}px;width:${width}px"><b>Max pain ${mp}</b></div>`;
+    // label at the left edge; moved right only when a Prev H / Prev L label sits at the same height
+    const mpHit = levelLines().some(([cls, , p]) => cls === "pd" && Math.abs(yOf(p) - ymp) < 16);
+    if (ymp >= top && ymp <= top + height) html += `<div class="ln mp${mpHit ? " sh" : ""}" style="left:${left}px;top:${ymp.toFixed(1)}px;width:${width}px"><b>Max pain ${mp}</b></div>`;
     for (const r of ui.chartOi ? rows : []) {
       const y = yOf(r.strike);
       if (y - bh < top || y + bh > top + height) continue; // outside the visible price range
