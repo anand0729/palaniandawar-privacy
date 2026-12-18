@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 18, 2026
+**Last updated:** December 19, 2026
 
 ## 1. About this extension
 
@@ -89,6 +89,11 @@ From Fyers (using the user's own Fyers API app and login):
     live price from the Fyers live data stream (a WebSocket connection to
     Fyers' own data server, logged in with a key contained in the daily
     Fyers access token), used to build the new candles
+-   When the scalp alert is on (a switch in the settings page, off unless
+    the user turns it on), in market hours: the 1-minute price candles of
+    the index shown in the panel and the 1-minute volume candles of its
+    futures, fetched from the Fyers history API when it starts and then
+    kept up to date from the Fyers live data stream; kept in memory only
 -   While the support / resistance alert, the 15-min breakout alert or
     the Signal window is on, in market hours on a visible Kite tab: the
     index's live price, and while the Signal window is open, the live
@@ -96,7 +101,7 @@ From Fyers (using the user's own Fyers API app and login):
     from the option chain already fetched), both from the Fyers live
     data stream; kept in memory only
 
-The Volume button, the gap alert and these live prices share one live
+The Volume button, the gap alert, the scalp alert and these live prices share one live
 data stream: the extension never opens more than one connection to
 Fyers' data server.
 
@@ -135,7 +140,7 @@ The extension uses the accessed information only to:
     on the Kite index chart, when switched on
 -   Play a sound and show a message when a new candle of the index
     chart in Kite opens above or below the previous candle's close by
-    at least the points the user set, and draw a box on that chart
+    at least the points or percentage the user set, and draw a box on that chart
     over each such gap until the price comes back to the previous close
     (gap alert, off unless the user switches it on). The candles come
     from Fyers; the extension reads only the chart's timeframe, its
@@ -147,6 +152,11 @@ The extension uses the accessed information only to:
     settings page). It uses the same first-15-minutes high/low, fetched
     from Fyers even when the line is not drawn, and the live index price
     from the Fyers live data stream
+-   Play a sound and show a message when the index price goes past the
+    last 5 one-minute candles' high or low with high futures volume and
+    the Open Interest bias agrees, naming an option strike and an exit
+    level (scalp alert, off unless the user switches it on); it never
+    places an order
 -   Draw the index's futures volume along the bottom of the Kite index
     chart, one bar under each candle, updated live during market hours,
     when the Volume button is switched on (it is off unless the user
@@ -192,7 +202,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and gap alerts are on, the smallest gap size chosen for the gap alert (in points), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -210,7 +220,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the alert sound, the panel
-opacity, whether the panel is shown, and the support / resistance, 15-min breakout and gap alert switches and gap size), the salted password hash, and the
+opacity, whether the panel is shown, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
@@ -250,8 +260,11 @@ only while the user is logged in, and only when:
     stream to Fyers stays open while such a chart is open, and closes
     about 20 seconds after it is closed, the Volume button is turned off,
     the market closes, or the user logs out of Fyers
+-   the scalp alert is on, in market hours: up to two requests for past
+    candles and two symbol lookups when Kite is opened or the index
+    changes
 -   in market hours, the one live data stream to Fyers stays open while
-    the Volume button, the gap alert, the support / resistance alert,
+    the Volume button, the gap alert, the scalp alert, the support / resistance alert,
     the 15-min breakout alert or the Signal window needs it, and closes
     about 20 seconds after none does, the market closes, or the user
     logs out of Fyers; prices from the stream make no API requests
