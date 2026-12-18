@@ -35,6 +35,15 @@
   h2{font-size:14px;margin:0 0 8px 2px}
   h3{font-size:12.5px;font-weight:600;color:var(--mut);margin:0;padding:16px 0 4px;border-top:1px solid var(--line)}
   section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 20px;margin-bottom:26px}
+  summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 28px;min-height:56px;padding:9px 0;list-style:none;cursor:pointer;border-radius:6px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"";width:8px;height:8px;margin:0 6px 4px auto;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  details[open]>summary::after{margin-bottom:-4px;transform:rotate(225deg)}
+  details[open]>summary{border-bottom:1px solid var(--line);border-radius:0}
+  .st{display:flex;align-items:center;gap:8px;font-weight:500}
+  .st i{width:8px;height:8px;border-radius:50%;background:var(--fline)}
+  .st span{color:var(--mut);font-weight:400;font-size:13px}
+  .st.on i{background:var(--ok)}.st.off i{background:#e0a82e}
   .row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:58px;padding:9px 0}
   .row+.row{border-top:1px solid var(--line)}
   .row>label,.lb{font-weight:500;font-size:14px}
@@ -50,7 +59,7 @@
   #save{background:var(--acc);border-color:var(--acc);color:#fff;padding:0 22px}
   #save:hover{filter:brightness(1.08)}
   #save:disabled{opacity:.45;cursor:default;filter:none}
-  :is(input,select,button):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  :is(input,select,button,summary):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   .sw{appearance:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--fline);position:relative;cursor:pointer;flex:none;transition:background .15s}
   .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
   .sw:checked{background:var(--acc)}
@@ -79,7 +88,8 @@
 <div class="top" hidden><div><img src="icon128.png" alt=""><h1>PalaniAndawar Settings</h1><span id="ver"></span><span id="saved" role="status"></span><button id="save" type="button" disabled>Save</button></div></div>
 <main hidden>
   <h2>Connections</h2>
-  <section>
+  <section><details id="conn" open>
+    <summary><span class="st" id="stF"><i></i>Fyers <span></span></span><span class="st" id="stK"><i></i>Kite Connect <span></span></span></summary>
     <div class="row"><span class="lb">Redirect URL</span><div class="ctl"><code id="redir">…</code><button id="copy" type="button">Copy</button></div></div>
     <h3>Fyers</h3>
     <div class="row"><label for="appId">App ID</label><div class="ctl"><input id="appId" placeholder="ABCD1234EF-100" autocomplete="off" spellcheck="false"></div></div>
@@ -87,7 +97,7 @@
     <h3>Kite Connect</h3>
     <div class="row"><label for="kiteKey">API key</label><div class="ctl"><input id="kiteKey" autocomplete="off" spellcheck="false"></div></div>
     <div class="row"><label for="kiteSecret">API secret</label><div class="ctl"><input id="kiteSecret" type="password" autocomplete="off" spellcheck="false"><button id="eye2" type="button">Show</button></div></div>
-  </section>
+  </details></section>
 
   <h2>Market data</h2>
   <section>

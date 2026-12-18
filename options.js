@@ -43,6 +43,20 @@ async function load() {
   for (const k of KEYS) put(k, v[k]);
   for (const k of KEYS) base[k] = read(k);
   loaded = true;
+  $("conn").open = !setUp();
+  status();
+}
+
+// ---------- connections: folded to one status line once the keys are saved ----------
+const has = (a, b) => !!base[a] + !!base[b]; // 0 = not set up, 1 = half filled, 2 = saved
+const setUp = () => has("appId", "secret") === 2 && has("kiteKey", "kiteSecret") !== 1; // Kite Connect is optional
+async function status() {
+  const v = await chrome.storage.local.get(["token", "tokenDate", "kiteToken", "kiteDate"]);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  for (const [id, n, on] of [["stF", has("appId", "secret"), v.token && v.tokenDate === today], ["stK", has("kiteKey", "kiteSecret"), v.kiteToken && v.kiteDate === today]]) {
+    $(id).className = "st" + (n < 2 ? "" : on ? " on" : " off");
+    $(id).lastElementChild.textContent = n < 2 ? "Not set up" : on ? "Connected" : "Not logged in";
+  }
 }
 
 $("save").onclick = async () => {
@@ -61,6 +75,8 @@ $("save").onclick = async () => {
     await chrome.storage.local.set(changed);
     base = vals;
     check();
+    if (SECRETS.some((k) => k in changed) && setUp()) $("conn").open = false;
+    status();
     if ((await pushSync()) && !dirty()) { note("Saved ✓", "ok"); timer = setTimeout(check, 2500); }
   } catch (e) { note("Could not save: " + (e.message || e), "err"); }
 };
@@ -76,6 +92,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
     base[k] = read(k);
     if (!untouched) put(k, mine);
   }
+  if (["token", "kiteToken", ...SECRETS].some((k) => k in ch)) status();
   if (dirty() || !$("saved").className) check();
   else $("save").disabled = true; // leaves "Saved ✓" showing
 });
