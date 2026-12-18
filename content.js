@@ -897,8 +897,9 @@
   ovRoot.innerHTML = `<style>
     :host{all:initial}
     .ob{position:absolute;border-radius:2px 0 0 2px;overflow:hidden}
-    .oc{background:rgba(229,83,75,.5)}.op{background:rgba(70,199,104,.5)}
-    .ob i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.28)}
+    .oc{background:rgba(229,83,75,.65)}.op{background:rgba(70,199,104,.65)}
+    .ob i{position:absolute;left:0;top:0;bottom:0;box-sizing:border-box;border-right:1px solid rgba(255,255,255,.9);background:repeating-linear-gradient(45deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
+    .od{position:absolute;box-sizing:border-box;border:1px dashed;border-right:none}.od.oc{background:none;border-color:#ff7b73}.od.op{background:none;border-color:#5fe082}
     .ln{position:absolute;height:0;border-top:1px dashed #e0a82e}.ln.or{border-top-color:#4fa3ff}
     .ln b{position:absolute;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
@@ -1118,7 +1119,7 @@
     const rows = lastSnap.rows;
     const step = rows.length > 1 ? Math.abs(rows[0].strike - rows[1].strike) : 50;
     const band = Math.abs(yOf(rows[0]?.strike || 0) - yOf((rows[0]?.strike || 0) - step));
-    const bh = Math.max(2, Math.min(7, band * 0.18)); // thin bars: Call just above the strike price, Put just below
+    const bh = Math.max(2, Math.min(12, band * 0.3)); // thick enough to see the stripes: Call just above the strike price, Put just below
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     const maxW = width * 0.4, right = left + width;
     let html = "";
@@ -1134,9 +1135,12 @@
       if (y - bh < top || y + bh > top + height) continue; // outside the visible price range
       const bar = (cls, oi, d, y0) => {
         const w = Math.max(1, (oi / max) * maxW);
-        const inc = d > 0 && oi > 0 ? Math.min(100, (d / oi) * 100) : 0; // OI added in the chosen window (darker part)
+        const inc = d > 0 && oi > 0 ? Math.min(100, (d / oi) * 100) : 0; // striped tip = OI added in the chosen window
+        // dashed box beyond the tip = OI removed (same limit as the panel, and never past the chart's left edge)
+        const dw = d < 0 ? Math.min((-d / max) * maxW, w * 2, width - w) : 0;
+        const gone = dw >= 1 ? `<div class="od ${cls}" style="left:${(right - w - dw).toFixed(1)}px;top:${y0.toFixed(1)}px;width:${dw.toFixed(1)}px;height:${bh.toFixed(1)}px"></div>` : "";
         return `<div class="ob ${cls}" style="left:${(right - w).toFixed(1)}px;top:${y0.toFixed(1)}px;width:${w.toFixed(1)}px;height:${bh.toFixed(1)}px">` +
-               (inc ? `<i style="width:${inc.toFixed(1)}%"></i>` : "") + `</div>`;
+               (inc ? `<i style="width:${inc.toFixed(1)}%"></i>` : "") + `</div>` + gone;
       };
       const src = lastSrc || {};
       html += bar("oc", r.ce?.oi || 0, delta(src, r, "ce"), y - bh) + bar("op", r.pe?.oi || 0, delta(src, r, "pe"), y);
