@@ -905,7 +905,7 @@
     .ln.or b{left:130px;background:#2563b0}
     .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{background:#7c4dcc}.ln.mp.sh b{left:250px}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
-    .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}
+    .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}.gf.gs{opacity:.9}
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
         font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:3px}
     .gx:hover{background:#e5534b}.gb.sm .gx{top:-17px}
@@ -1271,12 +1271,9 @@
     const xs = list.map(([t, x]) => [volKeyOf(+t + sh, res), x]);
     const xOf = new Map(xs), first = xs[0][0], half = (g.spacing || 6) / 2, L = g.left, Rt = g.left + g.width;
     let html = "";
-    for (const gap of gapList().slice(-40)) {
+    for (const gap of gapList()) { // every gap of the day; those off screen are skipped below
       const hk = `${gp.want}|${gap.k}`;
       if (gapHidden.has(hk)) continue;
-      // Filled inside the same candle it opened in: usually just a tick where Fyers' price differs a little from
-      // Kite's (thin options), not a real gap on Kite's chart, so no box (the alert may still have rung at the open)
-      if (gap.fill === gap.k) continue;
       let x0 = xOf.get(gap.k);
       if (x0 == null) { if (gap.k < first) x0 = L; else continue; } else x0 -= half; // started left of the screen: from the edge
       let x1 = gap.fill == null ? Rt : xOf.get(gap.fill);
@@ -1285,8 +1282,11 @@
       let y0 = yOf(Math.max(gap.o, gap.pc)), y1 = yOf(Math.min(gap.o, gap.pc));
       if (x1 <= x0 || y1 < top || y0 > top + height) continue;
       y0 = Math.max(top, y0); y1 = Math.min(top + height, y1);
-      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
-              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px"><span class="gx" data-k="${hk}">×</span></div>`;
+      // Filled inside the candle it opened in: a box one candle wide; its × shows only when there is room for it
+      const same = gap.fill === gap.k;
+      const cross = same && x1 - x0 < 17 ? "" : `<span class="gx" data-k="${hk}">×</span>`;
+      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${same ? " gs" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
+              `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px">${cross}</div>`;
     }
     gpEl.innerHTML = html;
   }
