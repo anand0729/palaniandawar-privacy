@@ -135,7 +135,7 @@ The extension uses the accessed information only to:
     on the Kite index chart, when switched on
 -   Play a sound and show a message when a new candle of the index
     chart in Kite opens above or below the previous candle's close by
-    at least the percentage the user set, and draw a box on that chart
+    at least the points or percentage the user set, and draw a box on that chart
     over each such gap until the price comes back to the previous close
     (gap alert, off unless the user switches it on). The candles come
     from Fyers; the extension reads only the chart's timeframe, its
