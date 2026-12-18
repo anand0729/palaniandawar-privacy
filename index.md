@@ -135,7 +135,7 @@ The extension uses the accessed information only to:
     on the Kite index chart, when switched on
 -   Play a sound and show a message when a new candle of the index
     chart in Kite opens above or below the previous candle's close by
-    at least the points or percentage the user set, and draw a box on that chart
+    at least the points the user set, and draw a box on that chart
     over each such gap until the price comes back to the previous close
     (gap alert, off unless the user switches it on). The candles come
     from Fyers; the extension reads only the chart's timeframe, its
@@ -192,7 +192,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and gap alerts are on, the smallest gap sizes chosen for the gap alert (in % or points), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout and gap alerts are on, the smallest gap size chosen for the gap alert (in points), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -210,7 +210,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the alert sound, the panel
-opacity, the OI change window and the support / resistance, 15-min breakout and gap alert switches and gap sizes), the salted password hash, and the
+opacity, whether the panel is shown, and the support / resistance, 15-min breakout and gap alert switches and gap size), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
