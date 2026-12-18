@@ -466,7 +466,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPts", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -477,8 +477,10 @@
     ui.chartVol = !!v.chartVol; // off unless switched on
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
+    ui.scalpAlert = !!v.scalpAlert; // off unless switched on (it makes Fyers calls)
     ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
-    ui.gapPts = +v.gapPts || 10; // smallest gap, in points
+    ui.gapUnit = v.gapUnit === "pct" ? "pct" : "pts"; // smallest gap: in points or in %
+    ui.gapPts = +v.gapPts || 10; ui.gapPct = +v.gapPct || 0.02;
     ui.gapBoxIdx = v.gapBoxIdx !== false; // gap boxes shown unless switched off
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
@@ -976,19 +978,25 @@
     const day = Math.floor((t + 19800) / 86400) * 86400 - 19800, open = day + 555 * 60, step = res * 60;
     return t < open ? open : open + Math.floor((t - open) / step) * step;
   }
+  // Kite's candle times are normally real UTC, so as soon as one candle matches ours there is no shift. Only when none
+  // does, try times shifted to IST. (Not "the most matches wins": a candle we don't have, or the empty space right of the
+  // last one, would make the wrong shift win.) Times before 9:15 don't count: volKeyOf moves them to the 9:15 candle.
+  function timeShift(list, has, res) { // null = can't tell yet
+    for (const sh of [0, -19800, 19800]) if (list.some(([t]) => {
+      const x = (t > 1e12 ? Math.floor(t / 1000) : +t) + sh, k = volKeyOf(x, res);
+      return k <= x && has(k);
+    })) return sh;
+    return null;
+  }
   // Where each visible candle is on screen. Best: the chart's own positions (from the bridge).
   // Fallback: spread our candles evenly over the visible time range.
   function volCandles(res) {
     if (geo.bars?.length) {
       const list = geo.bars.filter((b) => b[0] != null);
-      // Kite's times should be real UTC; if they were shifted to IST, the shift that matches our candles wins (checked once)
       if (vol.shiftFor !== vol.want && vol.bars.size && res !== "D") {
-        let best = 0, hits = -1;
-        for (const sh of [0, -19800, 19800]) {
-          const n = list.reduce((a, b) => a + (vol.bars.has(volKeyOf(+b[0] + sh, res)) ? 1 : 0), 0);
-          if (n > hits) { hits = n; best = sh; }
-        }
-        vol.shift = best; vol.shiftFor = vol.want;
+        const sh = timeShift(list, (k) => vol.bars.has(k), res);
+        vol.shift = sh ?? 0;
+        if (sh != null) vol.shiftFor = vol.want;
       }
       const sh = res === "D" ? 0 : vol.shift;
       return { w: geo.spacing || 6, list: list.map(([t, x]) => [volKeyOf(+t + sh, res), x]) };
@@ -1151,7 +1159,7 @@
 
   // =====================================================================
   // Gap alert (Settings → Alerts, off by default): a new candle of the index (spot) chart opens away from the
-  // previous candle's close by at least the points set there. Index charts only, no options.
+  // previous candle's close by at least the points or % set there. Index charts only, no options.
   //   Candles: background gapfeed.js, from the user's own Fyers login (one history call per chart, then the live
   //   stream; nothing read from Kite's prices).
   //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
@@ -1215,12 +1223,12 @@
   // Every gap in the candles we have: [key, open, high, low, close] rows, oldest first
   function gapList() {
     const b = gp.bars, out = [];
-    const min = Math.max(0.5, +ui.gapPts || 10);
+    const inPct = ui.gapUnit === "pct", min = inPct ? Math.max(0.001, +ui.gapPct || 0.02) : Math.max(0.5, +ui.gapPts || 10);
     for (let i = 1; i < b.length; i++) {
       const pc = b[i - 1][4], o = b[i][1];
       if (!(pc > 0) || !(o > 0) || o === pc) continue;
-      if (Math.abs(o - pc) < min) continue;
       const pct = (Math.abs(o - pc) / pc) * 100;
+      if ((inPct ? pct : Math.abs(o - pc)) < min) continue;
       const up = o > pc;
       let fill = null; // first candle that trades back to the previous close
       for (let j = i; j < b.length; j++) if (up ? b[j][3] <= pc : b[j][2] >= pc) { fill = b[j][0]; break; }
@@ -1239,7 +1247,7 @@
       const fresh = res === "D" ? g.k === istDate() : Date.now() / 1000 - g.k < res * 60 + 120;
       if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
       const name = gp.name;
-      fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(2)}%)`, g.up,
+      fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(3)}%)`, g.up,
         `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}; the one before closed at ${g.pc.toFixed(2)}`);
     }
   }
@@ -1256,15 +1264,11 @@
     const { from, to, top, height } = g, Lg = Math.log;
     const yOf = g.mode === 1 && from > 0 ? (p) => top + ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => top + ((to - p) / (to - from)) * height;
     const list = g.bars.filter((b) => b[0] != null);
-    // Kite's times should be real UTC; if they were shifted to IST, the shift that matches our candles wins (checked once)
+    if (!list.length) { gpEl.innerHTML = ""; return; } // only empty space on screen
     if (gp.shiftFor !== gp.want && res !== "D") {
-      const have = new Set(gp.bars.map((b) => b[0]));
-      let best = 0, hits = 0;
-      for (const sh of [0, -19800, 19800]) {
-        const n = list.reduce((a, b) => a + (have.has(volKeyOf(+b[0] + sh, res)) ? 1 : 0), 0);
-        if (n > hits) { hits = n; best = sh; }
-      }
-      if (hits) { gp.shift = best; gp.shiftFor = gp.want; }
+      const have = new Set(gp.bars.map((b) => b[0])), sh = timeShift(list, (k) => have.has(k), res);
+      gp.shift = sh ?? 0;
+      if (sh != null) gp.shiftFor = gp.want;
     }
     const sh = res === "D" ? 0 : gp.shift;
     const xs = list.map(([t, x]) => [volKeyOf(+t + sh, res), x]);
@@ -1711,13 +1715,13 @@
     setTimeout(() => el.remove(), 10000);
   }
   const alertsLive = () => ui.loggedIn && !document.hidden && host.style.display !== "none";
-  // Two Kite windows may both see the same event: only the first one within a minute speaks
-  function fire(key, text, up, why) {
+  // Two Kite windows may both see the same event: only the first one within a minute (quiet) speaks
+  function fire(key, text, up, why, quiet = 60000) {
     navigator.locks.request("palani-alert", async () => {
       const { lastAlerts = {} } = await chrome.storage.local.get("lastAlerts");
       const now = Date.now();
-      if (now - (lastAlerts[key] || 0) < 60000) return;
-      const keep = Object.fromEntries(Object.entries(lastAlerts).filter(([, t]) => now - t < 60000));
+      if (now - (lastAlerts[key] || 0) < quiet) return;
+      const keep = Object.fromEntries(Object.entries(lastAlerts).filter(([, t]) => now - t < 10 * 60000));
       await chrome.storage.local.set({ lastAlerts: { ...keep, [key]: now } });
       if (gone) return;
       beep(up); toast(text, up ? "up" : "dn", why);
@@ -1813,6 +1817,75 @@
     const lv = up ? levels.orh : levels.orl;
     fire(`${key}|${today}`, `${up ? "▲" : "▼"} ${u} ${p.toFixed(2)} broke the 15-min ${up ? "high" : "low"} ${lv} · look for ${up ? "CE" : "PE"}`, up,
       `Why: price went ${up ? "above" : "below"} the first 15 minutes' ${up ? "high" : "low"} (${lv}) and OI ${up ? "▲ bullish" : "▼ bearish"} agrees`);
+  }
+  // =====================================================================
+  // Scalp alert (Settings → Alerts, off by default): a fast move may be starting on the panel's index. On 1-min candles,
+  // whatever chart is open, all of these at the same moment:
+  //   price goes past the highest high (or lowest low) of the 5 candles before this one,
+  //   this minute's futures volume is already 2× the average of the 20 candles before it (today's only, so from 9:35),
+  //   the OI bias points the same way, and the panel's Scalp pick has a strike on that side (busy, small buy-sell gap).
+  // Once per side in 5 minutes, until 15:20. The exit level is the lowest low (highest high) of the last 3 candles.
+  // Candles: the same background feeds as Gap and Volume (two history calls when it starts, then the live stream).
+  // =====================================================================
+  const SC_BREAK = 5, SC_VOL = 20, SC_X = 2, SC_QUIET = 5 * 60000;
+  const sc = { u: "", gap: null, vol: null, bars: [], vols: new Map(), rang: {} };
+  function scalpFeed(name, want, onMsg) { // one port to a background feed; asks again if the background restarts
+    if (sc[name] || !sc.u || !alive()) return;
+    let port;
+    try { port = X.runtime.connect({ name }); port.postMessage({ want }); } catch (e) { return; }
+    sc[name] = port;
+    port.onMessage.addListener((m) => { if (m && sc[name] === port) { onMsg(m); scalpCheck(); } });
+    port.onDisconnect.addListener(() => { if (sc[name] === port) sc[name] = null; }); // the next second's sync reconnects
+  }
+  function syncScalp() { // kept while the tab is hidden, so coming back costs no new history call
+    const u = ui.scalpAlert && ui.loggedIn && !marketClosed && host.style.display !== "none" && sessionOpen() && lastSnap ? lastSnap.underlying : "";
+    if (u !== sc.u) {
+      for (const n of ["gap", "vol"]) { const p = sc[n]; sc[n] = null; if (p) try { p.disconnect(); } catch (e) { /* gone */ } }
+      Object.assign(sc, { u, bars: [], vols: new Map(), rang: {} });
+    }
+    if (!u) return;
+    const fy = FY_INDEX[KITE_IDX[u]];
+    scalpFeed("gap", { fy, res: "1" }, (m) => {
+      if (m.fy !== fy || +m.res !== 1) return;
+      const last = sc.bars[sc.bars.length - 1];
+      if (m.t === "gap") sc.bars = Array.isArray(m.bars) ? m.bars : [];
+      else if (m.t === "gapBar" && Array.isArray(m.bar)) {
+        if (last && last[0] === m.bar[0]) sc.bars[sc.bars.length - 1] = m.bar;
+        else if (!last || m.bar[0] > last[0]) sc.bars.push(m.bar);
+      }
+    });
+    scalpFeed("vol", { u, res: "1" }, (m) => {
+      if (m.u !== u || +m.res !== 1) return;
+      if (m.t === "full") sc.vols = new Map(m.bars.map((b) => [b[0], b[1]]));
+      else if (m.t === "bars") for (const b of m.bars) sc.vols.set(b[0], b[1]);
+    });
+  }
+  setInterval(() => { for (const n of ["gap", "vol"]) if (sc[n]) try { sc[n].postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
+  // { up, px, level, x, exit } when the candles and volume say a fast move may be starting, else null
+  function scalpMove(bars, vols, now) {
+    const i = bars.length - 1, k = volKeyOf(now, 1), open = volKeyOf(Math.floor((now + 19800) / 86400) * 86400 - 19800, 1); // 9:15 today
+    if (i < SC_BREAK || bars[i][0] !== k || k < open + SC_VOL * 60 || k >= open + 365 * 60) return null; // 9:35 to 15:20
+    const prev = bars.slice(i - SC_BREAK, i);
+    if (prev[0][0] !== k - SC_BREAK * 60) return null; // a minute is missing (stream was down)
+    let sum = 0, n = 0;
+    for (let j = 1; j <= SC_VOL; j++) { const v = vols.get(k - j * 60); if (v != null) { sum += v; n++; } } // no trade in a minute = 0
+    const avg = sum / SC_VOL, x = (vols.get(k) || 0) / avg;
+    if (n < SC_VOL * 0.75 || !(avg > 0) || x < SC_X) return null;
+    const px = bars[i][4], hi = Math.max(...prev.map((b) => b[2])), lo = Math.min(...prev.map((b) => b[3]));
+    if (!(px > hi) && !(px < lo)) return null;
+    const up = px > hi, last3 = bars.slice(i - 2);
+    return { up, px, x, level: up ? hi : lo, exit: up ? Math.min(...last3.map((b) => b[3])) : Math.max(...last3.map((b) => b[2])) };
+  }
+  function scalpCheck() {
+    if (!sc.u || !alertsLive() || !sessionOpen() || lastSnap?.underlying !== sc.u) return;
+    const m = scalpMove(sc.bars, sc.vols, Date.now() / 1000);
+    if (!m || Date.now() - (sc.rang[m.up] || 0) < SC_QUIET) return;
+    if (!oiBias || oiBias.u !== sc.u || oiBias.dir !== (m.up ? 1 : -1) || Date.now() - oiBias.at > 6 * 60000) return;
+    const pick = Date.now() - lastSnap.at < 6 * 60000 ? scalpPick(lastSnap, m.up ? "ce" : "pe") : null;
+    if (!pick) return; // no strike that is easy to get out of
+    sc.rang[m.up] = Date.now();
+    fire(`scalp|${sc.u}|${m.up ? "up" : "dn"}`, `${m.up ? "▲" : "▼"} Scalp: look at ${pick.k} ${m.up ? "CE" : "PE"} · exit if ${sc.u} goes ${m.up ? "below" : "above"} ${m.exit.toFixed(2)}`, m.up,
+      `Why: ${sc.u} ${m.px.toFixed(2)} went ${m.up ? "above the high" : "below the low"} of the last ${SC_BREAK} min (${m.level.toFixed(2)}), volume ${m.x.toFixed(1)}× the average, OI ${m.up ? "▲ bullish" : "▼ bearish"}. A hint, not advice.`, SC_QUIET);
   }
   // =====================================================================
   // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy / Exit.
@@ -2007,10 +2080,13 @@
     if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
+    if (ch.scalpAlert) { ui.scalpAlert = !!ch.scalpAlert.newValue; syncScalp(); }
     if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; applyLook(); }
     if (ch.gapBoxIdx) { ui.gapBoxIdx = ch.gapBoxIdx.newValue !== false; applyLook(); }
-    if (ch.gapPts) {
-      ui.gapPts = +ch.gapPts.newValue || 10;
+    if (ch.gapUnit || ch.gapPts || ch.gapPct) {
+      if (ch.gapUnit) ui.gapUnit = ch.gapUnit.newValue === "pct" ? "pct" : "pts";
+      if (ch.gapPts) ui.gapPts = +ch.gapPts.newValue || 10;
+      if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0.02;
       gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
     }
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
@@ -2037,6 +2113,7 @@
     syncLive();
     priceAlert();
     orbAlert();
+    syncScalp();
     if (Date.now() >= nextAt) {
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {

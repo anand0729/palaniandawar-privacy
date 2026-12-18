@@ -66,7 +66,7 @@
   .sw:checked::after{left:20px}
   .ctl input[type=range]{margin:0;accent-color:var(--acc)}
   #opv{width:42px;text-align:right;font-variant-numeric:tabular-nums}
-  .unit{color:var(--mut);font-size:13px}
+  .ctl #gapUnit{flex:none;width:90px}
   .ctl #play{width:38px;display:flex;align-items:center;justify-content:center}
   @media (max-width:640px){.row:not(.keep){flex-direction:column;align-items:stretch;gap:6px}.ctl,.ctl.s{width:100%}}
 </style>
@@ -117,8 +117,9 @@
   <section>
     <div class="row keep"><label for="srAlert">Support / resistance</label><input id="srAlert" type="checkbox" role="switch" class="sw"></div>
     <div class="row keep"><label for="orbAlert">15-min breakout</label><input id="orbAlert" type="checkbox" role="switch" class="sw"></div>
+    <div class="row keep"><label for="scalpAlert">Scalp</label><input id="scalpAlert" type="checkbox" role="switch" class="sw"></div>
     <div class="row keep"><label for="gapAlert">Gap</label><input id="gapAlert" type="checkbox" role="switch" class="sw"></div>
-    <div class="row" id="gapRow"><label for="gapPts">Smallest gap</label><div class="ctl s"><input id="gapPts" type="number" min="0.5" max="1000" step="0.5"><span class="unit">points</span></div></div>
+    <div class="row" id="gapRow"><span class="lb">Smallest gap</span><div class="ctl s"><input id="gapPts" type="number" min="0.5" max="1000" step="0.5" aria-label="Smallest gap in points"><input id="gapPct" type="number" min="0.001" max="10" step="0.001" aria-label="Smallest gap in percent"><select id="gapUnit" aria-label="Points or percent"><option value="pts">points</option><option value="pct">%</option></select></div></div>
     <div class="row"><label for="alertSound">Sound</label><div class="ctl"><select id="alertSound"></select><select id="alertSecs" aria-label="Seconds"></select><button id="play" type="button"></button></div></div>
   </section>
 

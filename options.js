@@ -2,10 +2,10 @@ const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "",
   underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, enabled: true, opacity: 96,
-  srAlert: true, orbAlert: true, gapAlert: false, gapPts: 10, alertSound: "beep", alertSecs: 5,
+  srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02, alertSound: "beep", alertSecs: 5,
 };
 const KEYS = Object.keys(DEF); // nothing is stored until Save is pressed
-const NUM = { strikeCount: [1, 50, 1], gapPts: [0.5, 1000, 0.01] }; // number boxes: smallest, largest, rounded to
+const NUM = { strikeCount: [1, 50, 1], gapPts: [0.5, 1000, 0.01], gapPct: [0.001, 10, 0.001] }; // number boxes: smallest, largest, rounded to
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
 for (const n of PalaniSound.LENGTHS) $("alertSecs").add(new Option(n + " sec", n));
@@ -14,7 +14,7 @@ const isBox = (k) => $(k).type === "checkbox";
 const read = (k) => (isBox(k) ? $(k).checked : $(k).value);
 function put(k, v) {
   v = v ?? DEF[k];
-  if (k === "gapPts" && !(+v > 0)) v = DEF[k]; // 0 used to mean "use the %", which is gone
+  if (k in NUM && !(+v > 0)) v = DEF[k];
   if (isBox(k)) $(k).checked = v;
   else $(k).value = v;
   shown(k);
@@ -22,6 +22,7 @@ function put(k, v) {
 function shown(k) { // what depends on a value
   if (k === "opacity") $("opv").textContent = $(k).value + "%";
   if (k === "gapAlert") $("gapRow").hidden = !$(k).checked;
+  if (k === "gapUnit") { $("gapPts").hidden = $(k).value !== "pts"; $("gapPct").hidden = $(k).value !== "pct"; }
 }
 
 // ---------- unsaved changes ----------
@@ -64,7 +65,7 @@ $("save").onclick = async () => {
   for (const k of SECRETS) $(k).value = $(k).value.trim();
   for (const [k, [lo, hi, step]] of Object.entries(NUM)) { // empty: back to the saved number
     const n = parseFloat($(k).value);
-    $(k).value = isFinite(n) ? Math.min(hi, Math.max(lo, +(Math.round(n / step) * step).toFixed(2))) : base[k];
+    $(k).value = isFinite(n) ? Math.min(hi, Math.max(lo, +(Math.round(n / step) * step).toFixed(3))) : base[k];
   }
   const vals = Object.fromEntries(KEYS.map((k) => [k, read(k)]));
   try {
