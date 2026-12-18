@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
-  appId: "", secret: "", kiteKey: "", kiteSecret: "", underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, alertSound: "beep", alertSecs: 5, // need Save
-  enabled: true, opacity: 96, deltaMode: "3", srAlert: true, orbAlert: true, gapAlert: false, gapPct: 0.1, gapPts: 10, // apply at once
+  appId: "", secret: "", kiteKey: "", kiteSecret: "",
+  underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, enabled: true, opacity: 96,
+  srAlert: true, orbAlert: true, gapAlert: false, gapPts: 10, alertSound: "beep", alertSecs: 5,
 };
-const LIVE = ["enabled", "opacity", "deltaMode", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPts"];
-const NUM = { gapPct: 10, gapPts: 1000 }; // number boxes: 0 to this
-const SAVED = Object.keys(DEF).filter((k) => !LIVE.includes(k));
+const KEYS = Object.keys(DEF); // nothing is stored until Save is pressed
+const NUM = { strikeCount: [1, 50, 1], gapPts: [0.5, 1000, 0.01] }; // number boxes: smallest, largest, rounded to
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
 for (const n of PalaniSound.LENGTHS) $("alertSecs").add(new Option(n + " sec", n));
@@ -14,14 +14,19 @@ const isBox = (k) => $(k).type === "checkbox";
 const read = (k) => (isBox(k) ? $(k).checked : $(k).value);
 function put(k, v) {
   v = v ?? DEF[k];
+  if (k === "gapPts" && !(+v > 0)) v = DEF[k]; // 0 used to mean "use the %", which is gone
   if (isBox(k)) $(k).checked = v;
   else $(k).value = v;
+  shown(k);
+}
+function shown(k) { // what depends on a value
   if (k === "opacity") $("opv").textContent = $(k).value + "%";
+  if (k === "gapAlert") $("gapRow").hidden = !$(k).checked;
 }
 
 // ---------- unsaved changes ----------
 let base = {}, loaded = false, timer;
-const dirty = () => SAVED.some((k) => read(k) !== base[k]);
+const dirty = () => KEYS.some((k) => read(k) !== base[k]);
 function note(text, cls = "") { clearTimeout(timer); $("saved").textContent = text; $("saved").className = cls; }
 function check() {
   if (!loaded) return;
@@ -29,59 +34,50 @@ function check() {
   $("save").disabled = !d;
   note(d ? "Unsaved changes" : "");
 }
-for (const k of SAVED) $(k).addEventListener("input", check);
+for (const k of KEYS) $(k).addEventListener("input", () => { shown(k); check(); });
 addEventListener("beforeunload", (e) => { if (loaded && dirty()) e.preventDefault(); });
 
 // Values are put on the page only after the password is right.
 async function load() {
-  const v = await chrome.storage.local.get(Object.keys(DEF));
-  for (const k of Object.keys(DEF)) put(k, v[k]);
-  for (const k of SAVED) base[k] = read(k);
+  const v = await chrome.storage.local.get(KEYS);
+  for (const k of KEYS) put(k, v[k]);
+  for (const k of KEYS) base[k] = read(k);
   loaded = true;
 }
 
 $("save").onclick = async () => {
   if (!lock && !(await askNew(true))) return; // first Save: choose the password
-  for (const k of ["appId", "secret", "kiteKey", "kiteSecret"]) $(k).value = $(k).value.trim();
-  $("strikeCount").value = Math.min(50, Math.max(1, parseInt($("strikeCount").value, 10) || 5));
-  const vals = Object.fromEntries(SAVED.map((k) => [k, read(k)]));
+  for (const k of SECRETS) $(k).value = $(k).value.trim();
+  for (const [k, [lo, hi, step]] of Object.entries(NUM)) { // empty: back to the saved number
+    const n = parseFloat($(k).value);
+    $(k).value = isFinite(n) ? Math.min(hi, Math.max(lo, +(Math.round(n / step) * step).toFixed(2))) : base[k];
+  }
+  const vals = Object.fromEntries(KEYS.map((k) => [k, read(k)]));
   try {
     // Only what changed here, so a pick made in the panel meanwhile isn't undone.
-    const changed = Object.fromEntries(SAVED.filter((k) => vals[k] !== base[k]).map((k) =>
-      [k, ["strikeCount", "intervalSec", "alertSecs"].includes(k) ? +vals[k] : vals[k]]));
+    const changed = Object.fromEntries(KEYS.filter((k) => vals[k] !== base[k]).map((k) =>
+      [k, typeof DEF[k] === "number" ? +vals[k] : vals[k]]));
     if (changed.underlying) changed.expiryTs = ""; // the old index's expiry doesn't fit the new one
     await chrome.storage.local.set(changed);
     base = vals;
     check();
-    await pushSync();
-    if (!dirty()) { note("Saved ✓", "ok"); timer = setTimeout(() => note(""), 2500); }
+    if ((await pushSync()) && !dirty()) { note("Saved ✓", "ok"); timer = setTimeout(check, 2500); }
   } catch (e) { note("Could not save: " + (e.message || e), "err"); }
 };
 
-// ---------- settings that apply at once ----------
-let liveSync = 0;
-for (const k of LIVE) {
-  $(k).addEventListener("input", () => {
-    if (k === "opacity") $("opv").textContent = $(k).value + "%";
-    if (k in NUM && $(k).value === "") return; // still typing
-    chrome.storage.local.set({ [k]: k === "opacity" ? +$(k).value : k in NUM ? Math.min(NUM[k], Math.max(0, +$(k).value || 0)) : read(k) });
-    clearTimeout(liveSync); liveSync = setTimeout(pushSync, 2000);
-  });
-}
-// Changed in the panel while this page is open: show it here too, unless it is being edited here.
+// Changed in the panel while this page is open: show it here too, unless it was edited here (Save decides).
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local" || !loaded) return;
-  for (const k of Object.keys(DEF)) {
-    if (!ch[k] || (LIVE.includes(k) && document.activeElement === $(k))) continue;
-    if (LIVE.includes(k)) { put(k, ch[k].newValue); continue; }
+  for (const k of KEYS) {
+    if (!ch[k]) continue;
     const untouched = read(k) === base[k];
     const mine = read(k);
     put(k, ch[k].newValue);
     base[k] = read(k);
     if (!untouched) put(k, mine);
   }
-  if (dirty()) check();
-  else $("save").disabled = true;
+  if (dirty() || !$("saved").className) check();
+  else $("save").disabled = true; // leaves "Saved ✓" showing
 });
 
 // ---------- password ----------
@@ -96,7 +92,7 @@ async function hash(pw, salt, iter) {
 }
 function setPage(open) {
   $("gate").hidden = open;
-  document.querySelector("main").hidden = document.querySelector(".bar").hidden = !open;
+  document.querySelector("main").hidden = document.querySelector(".top").hidden = !open;
   $("chg").textContent = lock ? "Change" : "Set";
 }
 function gate(m, canCancel = false) {
@@ -213,7 +209,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && loc
 // password (AES-GCM, key made from the password with PBKDF2), so Google only stores scrambled text. On another computer,
 // opening Settings and typing the password once fills everything in. Login tokens never sync: each computer logs in itself.
 const SECRETS = ["appId", "secret", "kiteKey", "kiteSecret"];
-const PLAIN = Object.keys(DEF).filter((k) => !SECRETS.includes(k));
+const PLAIN = KEYS.filter((k) => !SECRETS.includes(k));
 const SYNC_KEYS = [LOCK, "syncSecrets", "syncSettings", "syncAt"];
 let encKey = null; // only in this page's memory, while it is unlocked
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -225,9 +221,9 @@ async function deriveKey(pw, l) {
     base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 async function pushSync() {
-  if (!encKey || !lock) return;
+  if (!encKey || !lock) return true; // no password yet: kept on this computer only
   try {
-    const v = await chrome.storage.local.get(Object.keys(DEF));
+    const v = await chrome.storage.local.get(KEYS);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const secret = JSON.stringify(Object.fromEntries(SECRETS.map((k) => [k, v[k] ?? ""])));
     const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, encKey, new TextEncoder().encode(secret));
@@ -235,7 +231,8 @@ async function pushSync() {
     await chrome.storage.sync.set({ [LOCK]: lock, syncSecrets: { iv: b64(iv), data: b64(data) },
       syncSettings: Object.fromEntries(PLAIN.map((k) => [k, v[k] ?? DEF[k]])), syncAt: at });
     await chrome.storage.local.set({ syncAt: at });
-  } catch (e) { note("Saved here, but not synced: " + (e.message || e), "err"); }
+    return true;
+  } catch (e) { note("Saved here, but not synced: " + (e.message || e), "err"); return false; }
 }
 // true = sync holds settings (applied here if newer); false = nothing synced yet
 async function pullSync() {
@@ -275,17 +272,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) stopS
 playIcon();
 
 // ---------- small helpers ----------
-$("ver").textContent = "· v" + chrome.runtime.getManifest().version;
+$("ver").textContent = "v" + chrome.runtime.getManifest().version;
 chrome.runtime.sendMessage({ type: "redirectUrl" }).then(
-  (r) => { $("redir").textContent = $("redir2").textContent = r?.url || "?"; },
-  () => { $("redir").textContent = $("redir2").textContent = "?"; });
-for (const [code, btn] of [["redir", "copy"], ["redir2", "copy2"]]) {
-  $(btn).onclick = async () => {
-    try { await navigator.clipboard.writeText($(code).textContent); $(btn).textContent = "Copied"; }
-    catch (e) { $(btn).textContent = "Failed"; }
-    setTimeout(() => ($(btn).textContent = "Copy"), 1500);
-  };
-}
+  (r) => { $("redir").textContent = r?.url || "?"; },
+  () => { $("redir").textContent = "?"; });
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("redir").textContent); $("copy").textContent = "Copied"; }
+  catch (e) { $("copy").textContent = "Failed"; }
+  setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+};
 for (const [field, btn] of [["secret", "eye"], ["kiteSecret", "eye2"]]) {
   $(btn).onclick = () => {
     const show = $(field).type === "password";

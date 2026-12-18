@@ -466,7 +466,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPct", "gapPts", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "gapAlert", "gapPts", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -478,8 +478,7 @@
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
     ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
-    ui.gapPct = v.gapPct ?? 0.1;
-    ui.gapPts = v.gapPts ?? 10; // above 0: smallest gap in points, used instead of %
+    ui.gapPts = +v.gapPts || 10; // smallest gap, in points
     ui.gapBoxIdx = v.gapBoxIdx !== false; // gap boxes shown unless switched off
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
@@ -1151,8 +1150,8 @@
   }
 
   // =====================================================================
-  // Gap alert (Settings → Panel, off by default): a new candle of the index (spot) chart opens away from the
-  // previous candle's close by at least the % set there. Index charts only, no options.
+  // Gap alert (Settings → Alerts, off by default): a new candle of the index (spot) chart opens away from the
+  // previous candle's close by at least the points set there. Index charts only, no options.
   //   Candles: background gapfeed.js, from the user's own Fyers login (one history call per chart, then the live
   //   stream; nothing read from Kite's prices).
   //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
@@ -1160,7 +1159,7 @@
   // =====================================================================
   const FY_INDEX = { "NIFTY 50": "NSE:NIFTY50-INDEX", "NIFTY BANK": "NSE:NIFTYBANK-INDEX", "SENSEX": "BSE:SENSEX-INDEX",
                      "NIFTY FIN SERVICE": "NSE:FINNIFTY-INDEX", "NIFTY MID SELECT": "NSE:MIDCPNIFTY-INDEX" };
-  // Gap boxes and alerts are for the index (spot) chart only: option prices jump too much for a % gap to mean the
+  // Gap boxes and alerts are for the index (spot) chart only: option prices jump too much for a gap size to mean the
   // same thing. Index = the selected chart if it is an index, else the panel's index (its chart in a split layout).
   const KITE_IDX = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
   function gapTarget() {
@@ -1216,12 +1215,12 @@
   // Every gap in the candles we have: [key, open, high, low, close] rows, oldest first
   function gapList() {
     const b = gp.bars, out = [];
-    const min = Math.max(0, +ui.gapPct || 0), minPts = Math.max(0, +ui.gapPts || 0);
+    const min = Math.max(0.5, +ui.gapPts || 10);
     for (let i = 1; i < b.length; i++) {
       const pc = b[i - 1][4], o = b[i][1];
       if (!(pc > 0) || !(o > 0) || o === pc) continue;
+      if (Math.abs(o - pc) < min) continue;
       const pct = (Math.abs(o - pc) / pc) * 100;
-      if (minPts > 0 ? Math.abs(o - pc) < minPts : pct < min) continue;
       const up = o > pc;
       let fill = null; // first candle that trades back to the previous close
       for (let j = i; j < b.length; j++) if (up ? b[j][3] <= pc : b[j][2] >= pc) { fill = b[j][0]; break; }
@@ -2010,9 +2009,8 @@
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
     if (ch.gapAlert) { ui.gapAlert = !!ch.gapAlert.newValue; applyLook(); }
     if (ch.gapBoxIdx) { ui.gapBoxIdx = ch.gapBoxIdx.newValue !== false; applyLook(); }
-    if (ch.gapPct || ch.gapPts) {
-      if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0;
-      if (ch.gapPts) ui.gapPts = +(ch.gapPts.newValue ?? 10) || 0;
+    if (ch.gapPts) {
+      ui.gapPts = +ch.gapPts.newValue || 10;
       gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
     }
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};

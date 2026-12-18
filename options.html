@@ -23,23 +23,27 @@
   #gate button.ln.warn{color:var(--err)}
   #gErr{min-height:20px;margin:0 0 8px!important;color:var(--err)!important}
   body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
-  main{max-width:720px;margin:0 auto;padding:32px 20px 24px}
-  header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-  header img{width:44px;height:44px;border-radius:10px}
-  h1{font-size:21px;line-height:1.2;margin:0}
-  header p{margin:3px 0 0;color:var(--mut);font-size:13px}
-  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 20px;margin-bottom:16px}
-  h2{font-size:15px;margin:0;padding:12px 0 10px}
-  .f{padding:14px 0;border-top:1px solid var(--line)}
-  .f.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .f.side{display:flex;align-items:center;justify-content:space-between;gap:20px}
-  label,.lb{display:block;font-weight:600;font-size:13px}
-  .hint{color:var(--mut);font-size:12px;margin:4px 0 0}
-  .ctl{display:flex;gap:8px;margin-top:6px}
-  input:not([type=checkbox]):not([type=range]),select{width:100%;height:38px;padding:0 10px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:inherit}
-  .f.two input,.f.two select{margin-top:6px}
-  .f.side select{width:250px;flex:none}
-  code{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  .top{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
+  .top div{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px}
+  .top img{width:32px;height:32px;border-radius:8px}
+  h1{font-size:16px;line-height:1.2;margin:0}
+  #ver{color:var(--mut);font-size:12.5px}
+  #saved{margin-left:auto;font-size:13px;color:var(--mut);text-align:right}
+  #saved.ok{color:var(--ok)}
+  #saved.err{color:var(--err)}
+  main{max-width:760px;margin:0 auto;padding:24px 20px 48px}
+  h2{font-size:14px;margin:0 0 8px 2px}
+  h3{font-size:12.5px;font-weight:600;color:var(--mut);margin:0;padding:16px 0 4px;border-top:1px solid var(--line)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 20px;margin-bottom:26px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:58px;padding:9px 0}
+  .row+.row{border-top:1px solid var(--line)}
+  .row>label,.lb{font-weight:500;font-size:14px}
+  .ctl{display:flex;align-items:center;gap:8px;width:400px;flex:none}
+  .ctl.s{width:220px}
+  input:not([type=checkbox]):not([type=range]),select{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:inherit}
+  .ctl>*{min-width:0}
+  .ctl input,.ctl select{flex:1}
+  code{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
   button{height:38px;padding:0 14px;border:1px solid var(--fline);border-radius:8px;background:var(--field);color:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;flex:none}
   button:hover{border-color:var(--acc)}
   .ctl button{width:76px;padding:0}
@@ -51,18 +55,11 @@
   .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
   .sw:checked{background:var(--acc)}
   .sw:checked::after{left:20px}
-  .rng{display:flex;align-items:center;gap:12px;width:250px;flex:none}
-  .rng input{flex:1;min-width:0;margin:0;accent-color:var(--acc)}
-  .rng span{width:42px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-  .snd{display:flex;gap:8px;width:290px;flex:none}
-  .f.side .snd select{width:auto;flex:1;min-width:0}
-  .snd button{width:38px;padding:0;display:flex;align-items:center;justify-content:center}
-  .bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line)}
-  .bar div{max-width:720px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
-  #saved{font-size:13px;color:var(--mut)}
-  #saved.ok{color:var(--ok)}
-  #saved.err{color:var(--err)}
-  @media (max-width:560px){.f.two{grid-template-columns:1fr}.f.side:not(.keep){flex-direction:column;align-items:stretch;gap:8px}.f.side select,.rng,.snd{width:100%}}
+  .ctl input[type=range]{margin:0;accent-color:var(--acc)}
+  #opv{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+  .unit{color:var(--mut);font-size:13px}
+  .ctl #play{width:38px;display:flex;align-items:center;justify-content:center}
+  @media (max-width:640px){.row:not(.keep){flex-direction:column;align-items:stretch;gap:6px}.ctl,.ctl.s{width:100%}}
 </style>
 </head>
 <body>
@@ -79,128 +76,47 @@
     <button id="gForgot" type="button" class="ln">Forgot password?</button>
   </form>
 </div>
+<div class="top" hidden><div><img src="icon128.png" alt=""><h1>PalaniAndawar Settings</h1><span id="ver"></span><span id="saved" role="status"></span><button id="save" type="button" disabled>Save</button></div></div>
 <main hidden>
-  <header>
-    <img src="icon128.png" alt="">
-    <div><h1>PalaniAndawar</h1><p>Settings <span id="ver"></span></p></div>
-  </header>
-
+  <h2>Connections</h2>
   <section>
-    <h2>Fyers connection</h2>
-    <div class="f">
-      <span class="lb">Redirect URL</span>
-      <div class="ctl"><code id="redir">…</code><button id="copy" type="button">Copy</button></div>
-      <p class="hint">Paste this into your app at myapi.fyers.in. It must match exactly.</p>
-    </div>
-    <div class="f">
-      <label for="appId">App ID</label>
-      <div class="ctl"><input id="appId" placeholder="e.g. ABCD1234EF-100" autocomplete="off" spellcheck="false"></div>
-    </div>
-    <div class="f">
-      <label for="secret">Secret ID</label>
-      <div class="ctl"><input id="secret" type="password" autocomplete="off" spellcheck="false"><button id="eye" type="button">Show</button></div>
-      <p class="hint">Saved only in this browser. Sent to Fyers only as part of a scrambled code when you log in.</p>
-    </div>
+    <div class="row"><span class="lb">Redirect URL</span><div class="ctl"><code id="redir">…</code><button id="copy" type="button">Copy</button></div></div>
+    <h3>Fyers</h3>
+    <div class="row"><label for="appId">App ID</label><div class="ctl"><input id="appId" placeholder="ABCD1234EF-100" autocomplete="off" spellcheck="false"></div></div>
+    <div class="row"><label for="secret">Secret ID</label><div class="ctl"><input id="secret" type="password" autocomplete="off" spellcheck="false"><button id="eye" type="button">Show</button></div></div>
+    <h3>Kite Connect</h3>
+    <div class="row"><label for="kiteKey">API key</label><div class="ctl"><input id="kiteKey" autocomplete="off" spellcheck="false"></div></div>
+    <div class="row"><label for="kiteSecret">API secret</label><div class="ctl"><input id="kiteSecret" type="password" autocomplete="off" spellcheck="false"><button id="eye2" type="button">Show</button></div></div>
   </section>
 
+  <h2>Market data</h2>
   <section>
-    <h2>Kite Connect (for AVG)</h2>
-    <div class="f">
-      <span class="lb">Redirect URL</span>
-      <div class="ctl"><code id="redir2">…</code><button id="copy2" type="button">Copy</button></div>
-      <p class="hint">Paste this as the Redirect URL of your app at developers.kite.trade (the free Personal type is enough). It is the same as the Fyers one.</p>
-    </div>
-    <div class="f">
-      <label for="kiteKey">API key</label>
-      <div class="ctl"><input id="kiteKey" autocomplete="off" spellcheck="false"></div>
-    </div>
-    <div class="f">
-      <label for="kiteSecret">API secret</label>
-      <div class="ctl"><input id="kiteSecret" type="password" autocomplete="off" spellcheck="false"><button id="eye2" type="button">Show</button></div>
-      <p class="hint">Saved only in this browser. Sent to Kite only as part of a scrambled code when you log in (Kite login button in the AVG window). AVG then reads your positions, holdings and open orders; it never places orders.</p>
-    </div>
+    <div class="row keep"><label for="autoDetect">Follow the Kite chart</label><input id="autoDetect" type="checkbox" role="switch" class="sw"></div>
+    <div class="row"><label for="underlying">Default index</label><div class="ctl s"><select id="underlying"><option>NIFTY</option><option>BANKNIFTY</option><option>SENSEX</option></select></div></div>
+    <div class="row"><label for="strikeCount">Strikes above and below ATM</label><div class="ctl s"><input id="strikeCount" type="number" min="1" max="50"></div></div>
+    <div class="row"><label for="intervalSec">Refresh every</label><div class="ctl s"><select id="intervalSec"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></div></div>
   </section>
 
+  <h2>Panel</h2>
   <section>
-    <h2>Privacy</h2>
-    <div class="f side keep">
-      <div><span class="lb">Settings password</span><p class="hint">Asked every time Settings is opened. Your settings sync to your other computers through Chrome sync (same Google account); the App ID, keys and secrets are scrambled with this password first. On another computer, open Settings and type it once.</p></div>
-      <button id="chg" type="button">Set</button>
-    </div>
+    <div class="row keep"><label for="enabled">Show panel on Kite</label><input id="enabled" type="checkbox" role="switch" class="sw"></div>
+    <div class="row"><label for="opacity">Opacity</label><div class="ctl s"><input id="opacity" type="range" min="20" max="100" step="1"><span id="opv"></span></div></div>
   </section>
 
+  <h2>Alerts</h2>
   <section>
-    <h2>Market data</h2>
-    <div class="f side keep">
-      <div><label for="autoDetect">Follow the Kite chart</label><p class="hint">Picks the index from the chart you are viewing.</p></div>
-      <input id="autoDetect" type="checkbox" role="switch" class="sw">
-    </div>
-    <div class="f side">
-      <div><label for="underlying">Default index</label></div>
-      <select id="underlying">
-        <option>NIFTY</option><option>BANKNIFTY</option><option>SENSEX</option>
-      </select>
-    </div>
-    <div class="f two">
-      <div>
-        <label for="strikeCount">Strikes above and below ATM</label>
-        <input id="strikeCount" type="number" min="1" max="50">
-        <p class="hint">From 1 to 50.</p>
-      </div>
-      <div>
-        <label for="intervalSec">Auto refresh every</label>
-        <select id="intervalSec">
-          <option value="30">30 seconds</option><option value="60">1 minute</option>
-          <option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
-        </select>
-        <p class="hint">Mon–Fri 9:15–15:30 IST, on a visible Kite tab, while logged in. Trending OI also refreshes once a minute in the background.</p>
-      </div>
-    </div>
+    <div class="row keep"><label for="srAlert">Support / resistance</label><input id="srAlert" type="checkbox" role="switch" class="sw"></div>
+    <div class="row keep"><label for="orbAlert">15-min breakout</label><input id="orbAlert" type="checkbox" role="switch" class="sw"></div>
+    <div class="row keep"><label for="gapAlert">Gap</label><input id="gapAlert" type="checkbox" role="switch" class="sw"></div>
+    <div class="row" id="gapRow"><label for="gapPts">Smallest gap</label><div class="ctl s"><input id="gapPts" type="number" min="0.5" max="1000" step="0.5"><span class="unit">points</span></div></div>
+    <div class="row"><label for="alertSound">Sound</label><div class="ctl"><select id="alertSound"></select><select id="alertSecs" aria-label="Seconds"></select><button id="play" type="button"></button></div></div>
   </section>
 
+  <h2>Security</h2>
   <section>
-    <h2>Panel</h2>
-    <div class="f side keep">
-      <div><label for="enabled">Show panel on Kite</label><p class="hint">Applies at once, without Save.</p></div>
-      <input id="enabled" type="checkbox" role="switch" class="sw">
-    </div>
-    <div class="f side">
-      <div><label for="opacity">Opacity</label><p class="hint">Applies at once, without Save.</p></div>
-      <div class="rng"><input id="opacity" type="range" min="20" max="100" step="1"><span id="opv"></span></div>
-    </div>
-    <div class="f side">
-      <div><label for="deltaMode">OI change window</label><p class="hint">Striped or dashed part of the bars. Applies at once; also in the panel.</p></div>
-      <select id="deltaMode">
-        <option value="3">Last 3 mins</option><option value="5">Last 5 mins</option><option value="10">Last 10 mins</option><option value="15">Last 15 mins</option>
-        <option value="30">Last 30 mins</option><option value="60">Last 1 hr</option>
-        <option value="prev">Full day</option>
-      </select>
-    </div>
-    <div class="f side keep">
-      <div><label for="srAlert">Support / resistance alert</label><p class="hint">Sound + message when the index price reaches the highest Put OI strike (support) or the highest Call OI strike (resistance). Market hours, while logged in. Applies at once, without Save.</p></div>
-      <input id="srAlert" type="checkbox" role="switch" class="sw">
-    </div>
-    <div class="f side keep">
-      <div><label for="orbAlert">15-min breakout alert</label><p class="hint">Sound + message when the index goes above the first 15 minutes' high with OI bullish (look for CE), or below its low with OI bearish (look for PE). Once per side a day, after 9:31. Applies at once, without Save.</p></div>
-      <input id="orbAlert" type="checkbox" role="switch" class="sw">
-    </div>
-    <div class="f side keep">
-      <div><label for="gapAlert">Gap alert</label><p class="hint">Sound + message when a new candle of the index (spot) chart opens away from the previous candle's close, plus a box on that chart until price comes back to that close (then dashed). Index charts only (NIFTY / BANKNIFTY / SENSEX, FINNIFTY, MIDCPNIFTY): on an option chart it follows the panel's index chart in a split layout; options themselves get no gap boxes. Any minute or day timeframe. Candles come from your own Fyers login: one call when the chart opens or its timeframe changes, then Fyers' live stream (no API call per candle). Alerts in market hours, while logged in. Off unless switched on. Applies at once, without Save.</p></div>
-      <input id="gapAlert" type="checkbox" role="switch" class="sw">
-    </div>
-    <div class="f">
-      <div><label for="gapPct">Smallest gap: index (%)</label><input id="gapPct" type="number" min="0" max="10" step="0.01"><p class="hint">Open vs previous close. 0.02% ≈ 5 points, 0.1% ≈ 26 points on NIFTY. Used only when the points box below is 0. Applies at once.</p></div>
-    </div>
-    <div class="f">
-      <div><label for="gapPts">Smallest gap: index (points)</label><input id="gapPts" type="number" min="0" max="1000" step="1"><p class="hint">Open vs previous close, in index points (10 = alert when the gap is 10 points or more). Above 0, this is used instead of the % box; 0 = use the %. Same points for every index. Applies at once.</p></div>
-    </div>
-    <div class="f side">
-      <div><label for="alertSound">Alert sound</label><p class="hint">▶ plays the up sound, then the down sound. Press Save to keep it.</p></div>
-      <div class="snd"><select id="alertSound"></select><select id="alertSecs" aria-label="Seconds"></select><button id="play" type="button"></button></div>
-    </div>
+    <div class="row keep"><span class="lb">Settings password</span><button id="chg" type="button">Set</button></div>
   </section>
 </main>
-<div class="bar" hidden><div><span id="saved" role="status"></span><button id="save" type="button" disabled>Save</button></div></div>
 <script src="sounds.js"></script>
 <script src="options.js"></script>
 </body>
