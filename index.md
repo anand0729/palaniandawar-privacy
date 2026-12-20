@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 19, 2026
+**Last updated:** December 20, 2026
 
 ## 1. About this extension
 
@@ -10,7 +10,7 @@ public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
 Interest panel, optional Open Interest bars (with the added or removed
 Open Interest marked on them), price lines and futures
-volume bars drawn on the Kite index chart, sound alerts, and a small share-averaging calculator
+volume bars and a VWAP line drawn on the Kite index chart, sound alerts, and a small share-averaging calculator
 window.
 
 The extension is an independent utility. It is not affiliated with,
@@ -29,10 +29,10 @@ From the open Zerodha Kite page, read inside the browser only:
 -   The visible price range and on-screen position of the Kite chart,
     read only to line up the Open Interest bars and price lines with the
     chart's price levels
--   When the Volume button or the gap alert is on, the chart's timeframe,
+-   When the Volume button, the VWAP button or the gap alert is on, the chart's timeframe,
     its visible time range and the on-screen position of each visible
-    candle, read only to draw one volume bar under each candle and to
-    place the gap boxes
+    candle, read only to draw one volume bar under each candle, to draw
+    the VWAP line and to place the gap boxes
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
 
@@ -74,11 +74,13 @@ From Fyers (using the user's own Fyers API app and login):
     prices, volume, and Greeks such as delta), including each option's
     symbol and identification number, and the India VIX value that comes
     with it
--   Index price candles used to work out the price lines
--   When the Volume button is on: the name and Fyers identification number
+-   Index price candles used to work out the price lines and, when
+    needed, the price gap between the futures and the index for the VWAP
+    line
+-   When the Volume button or the VWAP button is on: the name and Fyers identification number
     of the index's current-month futures contract, its past price and
-    volume candles, and its live price and day's traded volume from the
-    Fyers live data stream (a WebSocket connection to Fyers' own data
+    volume candles, and its live price and day's traded volume, and the
+    index's live price, from the Fyers live data stream (a WebSocket connection to Fyers' own data
     server, logged in with a key contained in the daily Fyers access
     token)
 -   When the gap alert is on (a switch in the settings page, off unless
@@ -101,7 +103,7 @@ From Fyers (using the user's own Fyers API app and login):
     from the option chain already fetched), both from the Fyers live
     data stream; kept in memory only
 
-The Volume button, the gap alert, the scalp alert and these live prices share one live
+The Volume and VWAP buttons, the gap alert, the scalp alert and these live prices share one live
 data stream: the extension never opens more than one connection to
 Fyers' data server.
 
@@ -161,6 +163,11 @@ The extension uses the accessed information only to:
     chart, one bar under each candle, updated live during market hours,
     when the Volume button is switched on (it is off unless the user
     turns it on)
+-   Draw the day's VWAP (volume weighted average price) as a line on the
+    Kite index chart, when the VWAP button is switched on (it is off
+    unless the user turns it on; turning it on also turns the Volume
+    button on). It is worked out in the browser from the same futures
+    candles, moved by the price gap between the futures and the index
 -   Play a sound and show a message when the index price reaches a support
     or resistance level, using the live index price from the Fyers live
     data stream. These alerts are on unless switched off in the settings
@@ -202,7 +209,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars, whether the Volume button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether the Volume button, the VWAP button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -232,7 +239,7 @@ synced. Chrome sync is a Google service and is subject to Google's terms
 and privacy policy.
 Chart position information is used on the page as it changes and is not
 stored. Futures volume candles are kept only in the extension's memory
-while a Kite index chart with volume is open, and are not stored. Gap
+while a Kite index chart with volume or the VWAP line is open, and are not stored. Gap
 alert candles are kept only in the extension's memory while that chart
 is open, and are not stored.
 
@@ -254,17 +261,17 @@ only while the user is logged in, and only when:
     last minute
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
--   the Volume button is on and a Kite index chart is open: one request
+-   the Volume or VWAP button is on and a Kite index chart is open: one request
     for the day's futures contract, and one for past candles when the
     chart opens or its timeframe changes; during market hours a live data
     stream to Fyers stays open while such a chart is open, and closes
-    about 20 seconds after it is closed, the Volume button is turned off,
+    about 20 seconds after it is closed, both buttons are turned off,
     the market closes, or the user logs out of Fyers
 -   the scalp alert is on, in market hours: up to two requests for past
     candles and two symbol lookups when Kite is opened or the index
     changes
 -   in market hours, the one live data stream to Fyers stays open while
-    the Volume button, the gap alert, the scalp alert, the support / resistance alert,
+    the Volume or VWAP button, the gap alert, the scalp alert, the support / resistance alert,
     the 15-min breakout alert or the Signal window needs it, and closes
     about 20 seconds after none does, the market closes, or the user
     logs out of Fyers; prices from the stream make no API requests
@@ -312,8 +319,8 @@ data and price lines, closes the live data stream, drops the futures
 volume candles and the gap alert candles, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
 App ID and Secret ID, the settings password hash, the times of the
-latest alerts, calculator inputs, and window positions and sizes are
-kept. If the user resets a forgotten settings password, the extension
+latest alerts, calculator inputs, window positions and sizes, and the last
+measured futures price gaps are kept. If the user resets a forgotten settings password, the extension
 logs out of Fyers and Kite Connect and also erases the Fyers App ID,
 Secret ID, the Kite Connect API key and secret, and the password hash
 in this browser, and removes the synced copy from Chrome sync. Other
