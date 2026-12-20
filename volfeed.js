@@ -4,9 +4,11 @@
 //   The candle being formed: Fyers' live data stream (WebSocket); each trade is added the moment it happens.
 //   The stream is the extension's one shared Fyers stream (fystream.js); it is not a REST call, so it doesn't use the
 //   per-minute / per-day API limit.
-// Runs only while a Kite tab asks for it (Volume on, index chart open); the stream only in market hours.
+// VWAP uses the same candles: their prices come with the same history call. Futures trade a little above or below the
+// index, so the stream also follows the index price, to measure that gap (index stream names are fixed: no REST call).
+// Runs only while a Kite tab asks for it (Volume or VWAP on, index chart open); the stream only in market hours.
 // Loaded by background.js after fystream.js, so it uses their API, get, set, settings, istParts, marketOpen, tokenValid
-// and fyUser, fyWant, fyIsLive, FY_SEG, FY_NONE.
+// and fyUser, fyWant, fyIsLive, FY_SEG, FY_NONE (and, once running, LIVE_INDEX from livefeed.js).
 
 const VOL_ROOT = { NIFTY: "NSE:NIFTY", BANKNIFTY: "NSE:BANKNIFTY", SENSEX: "BSE:SENSEX" };
 const VOL_MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -14,10 +16,12 @@ const VOL_DAYS = (res) => (res === "D" ? 365 : res <= 1 ? 4 : res <= 5 ? 8 : res
 
 const vol = {
   ports: new Map(),   // Kite tab port → { u, res } it wants
-  series: new Map(),  // "NIFTY|5" → { u, res, sym, bars: Map(key → { v, o, c }), state, since, pending, err }
+  series: new Map(),  // "NIFTY|5" → { u, res, sym, bars: Map(key → { v, o, h, l, c }), state, since, pending, err }
   u: null,            // the index whose futures the stream follows
   topic: null,        // its stream topic (once looked up)
   cum: null, ltp: null, // today's total volume and last price, as last seen on the stream
+  ltpAt: 0,           // when the futures last traded (ms)
+  gap: null, gapDate: "", gapSavedAt: 0, // futures price − index price, smoothed, and the day it was measured
   closeTimer: null, sendTimer: null,
   dirty: new Set(),
 };
@@ -88,9 +92,10 @@ async function volLoad(sr) {
     const j = await r.json().catch(() => ({}));
     if (j.s !== "ok") throw new Error(j.message || `Fyers history failed (HTTP ${r.status})`);
     const bars = new Map();
-    for (const [t, o, , , c, v] of j.candles || []) {
+    for (const [t, o, h, l, c, v] of j.candles || []) {
       const k = volKey(t, sr.res), b = bars.get(k);
-      if (b) { b.v += v || 0; b.c = c; } else bars.set(k, { v: v || 0, o, c });
+      if (b) { b.v += v || 0; b.c = c; b.h = Math.max(b.h, h); b.l = Math.min(b.l, l); }
+      else bars.set(k, { v: v || 0, o, h, l, c });
     }
     Object.assign(sr, { sym, bars, since, state: "ready" });
     for (const p of sr.pending) if (p.at >= since) volAdd(sr, p); // trades that came in while this was loading
@@ -106,20 +111,24 @@ async function volLoad(sr) {
 async function volFollow(u) {
   if (u !== vol.u) {
     if (vol.u) vol.statusBy = { ...(vol.statusBy || {}), [vol.u]: "" }; // no longer "live"
-    Object.assign(vol, { u, topic: null, cum: null, ltp: null });
+    Object.assign(vol, { u, topic: null, cum: null, ltp: null, ltpAt: 0, gap: null, gapDate: "", gapSavedAt: 0 });
     fyWant("vol", []);
   }
-  if (!u || vol.topic) return fyWant("vol", vol.topic ? [vol.topic] : []);
+  if (!u || vol.topic) return fyWant("vol", vol.topic ? [vol.topic, LIVE_INDEX[u]] : []);
   if (!(await tokenValid())) return;
   try {
     const { topic } = await volFutures(u);
     if (vol.u !== u) return; // asked for something else meanwhile
     Object.assign(vol, { topic, cum: null });
-    fyWant("vol", [topic]);
+    fyWant("vol", [topic, LIVE_INDEX[u]]);
   } catch (e) { if (vol.u === u) volStatus(u, String(e.message || e)); } // tried again at the next sync (a minute at most)
 }
 fyUser("vol", {
-  tick(topic, vals, mult, prec) { if (vol.u && topic === vol.topic) volTick(vals[0], vals[1], vals[2], mult, prec); },
+  tick(topic, vals, mult, prec) {
+    if (!vol.u) return;
+    if (topic === vol.topic) volTick(vals[0], vals[1], vals[2], mult, prec);
+    else if (topic.toLowerCase() === LIVE_INDEX[vol.u].toLowerCase() && vals[0] !== FY_NONE) volGapTick(vals[0] / (10 ** prec * mult));
+  },
   subscribed(topic, ok) {
     if (!vol.u || topic !== vol.topic) return;
     vol.cum = null; // a fresh start on the stream: its first total is just the starting point
@@ -143,6 +152,7 @@ function volTick(ltpRaw, cumRaw, lttRaw, mult, prec) {
   if (f.cum == null || cumRaw < f.cum) { f.cum = cumRaw; return; } // first value (or a new day): just the starting point
   const d = cumRaw - f.cum;
   f.cum = cumRaw;
+  if (d > 0) f.ltpAt = Date.now();
   if (d <= 0 && f.ltp == null) return;
   const p = { t, d, ltp: f.ltp, at: Date.now() };
   for (const sr of vol.series.values()) {
@@ -155,18 +165,52 @@ function volTick(ltpRaw, cumRaw, lttRaw, mult, prec) {
 function volAdd(sr, { t, d, ltp }) {
   const k = volKey(t, sr.res);
   let b = sr.bars.get(k);
-  if (!b) sr.bars.set(k, (b = { v: 0, o: ltp, c: ltp }));
+  if (!b) sr.bars.set(k, (b = { v: 0, o: ltp, h: ltp, l: ltp, c: ltp }));
   b.v += Math.max(0, d);
-  if (ltp != null) { b.c = ltp; if (b.o == null) b.o = ltp; }
+  if (ltp != null) {
+    b.c = ltp;
+    if (b.o == null) b.o = b.h = b.l = ltp;
+    b.h = Math.max(b.h, ltp); b.l = Math.min(b.l, ltp);
+  }
   sr.last = k;
 }
 
+// ---------- futures price − index price (moves the futures VWAP onto the index chart) ----------
+// Measured from the stream at each index price, while the futures traded in the last 30 s; smoothed over ~20 prices.
+// The day's last value is saved (once a minute at most), so the line also fits after the market closes.
+function volGapTick(idx) {
+  const { date, mins } = istParts();
+  if (!(idx > 0) || vol.ltp == null || Date.now() - vol.ltpAt > 30000 || mins < 555 || mins >= 930) return;
+  const g = vol.ltp - idx;
+  if (Math.abs(g) > idx * 0.03) return; // not a real gap (a bad price)
+  vol.gap = vol.gap == null || vol.gapDate !== date ? g : vol.gap + (g - vol.gap) * 0.05;
+  vol.gapDate = date;
+  if (Date.now() - vol.gapSavedAt < 60000) return;
+  vol.gapSavedAt = Date.now();
+  volGapSave(vol.u, { date, gap: vol.gap }).catch(() => {});
+}
+async function volGapSave(u, g) {
+  const { volGap } = await get("volGap");
+  await set({ volGap: { ...(volGap || {}), [u]: g } });
+}
+const volLastKey = (sr) => { let last = null; for (const k of sr.bars.keys()) if (last == null || k > last) last = k; return last; };
+// The gap of the day the last candle belongs to; null = not measured that day (the tab then works it out from the day's 15-min index candles)
+async function volGapOf(sr) {
+  const k = volLastKey(sr);
+  if (k == null || sr.res === "D") return null;
+  const day = volIstDate(k);
+  if (vol.u === sr.u && vol.gap != null && vol.gapDate === day) return vol.gap;
+  try { const g = (await get("volGap")).volGap?.[sr.u]; return g?.date === day && isFinite(g.gap) ? g.gap : null; } catch (e) { return null; }
+}
+
 // ---------- talking to the Kite tabs ----------
-const volRow = (k, b) => [k, b.v, b.c == null || b.o == null || b.c >= b.o ? 1 : 0];
-function volSendFull(sr) {
+// [candle, volume, up?, typical price (high + low + close) ÷ 3, close]
+const volRow = (k, b) => [k, b.v, b.c == null || b.o == null || b.c >= b.o ? 1 : 0, b.c == null ? null : (b.h + b.l + b.c) / 3, b.c];
+async function volSendFull(sr) {
+  const gap = await volGapOf(sr); // before the candles are read, so they are the newest
   const bars = [...sr.bars].map(([k, b]) => volRow(k, b));
   for (const [port, w] of vol.ports) if (w?.u === sr.u && w.res === sr.res) {
-    try { port.postMessage({ t: "full", u: sr.u, res: sr.res, sym: sr.sym || "", bars, err: sr.err || "", status: volStatusOf(sr.u) }); } catch (e) { /* tab gone */ }
+    try { port.postMessage({ t: "full", u: sr.u, res: sr.res, sym: sr.sym || "", bars, gap, err: sr.err || "", status: volStatusOf(sr.u) }); } catch (e) { /* tab gone */ }
   }
 }
 function volSendDirty() {
@@ -176,7 +220,7 @@ function volSendDirty() {
     const at = keys.indexOf(sr.last);
     const rows = keys.slice(Math.max(0, at - 1), at + 1).map((k) => volRow(k, sr.bars.get(k))); // this candle and the one before
     for (const [port, w] of vol.ports) if (w?.u === sr.u && w.res === sr.res) {
-      try { port.postMessage({ t: "bars", u: sr.u, res: sr.res, bars: rows }); } catch (e) { /* tab gone */ }
+      try { port.postMessage({ t: "bars", u: sr.u, res: sr.res, bars: rows, gap: vol.gapDate === istParts().date ? vol.gap : null }); } catch (e) { /* tab gone */ }
     }
   }
   vol.dirty.clear();

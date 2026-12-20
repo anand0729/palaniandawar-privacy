@@ -431,12 +431,16 @@ function computeLevels(candles, now = istParts()) { // candles = 15-min
   const list = candles.map((c) => ({ ...istParts(new Date(c[0] * 1000)), h: c[2], l: c[3] }));
   const prevDate = list.filter((c) => c.date < now.date).at(-1)?.date;
   const prev = list.filter((c) => c.date === prevDate);
+  // Finished candles of the latest session, [end time, close]: they tell the futures − index gap for the VWAP line when
+  // it wasn't measured live (the official closing price can be far from the last traded one, so that can't be used)
+  const lastDate = list.at(-1)?.date, sec = Date.now() / 1000;
+  const closes = candles.filter((c, i) => list[i].date === lastDate && c[0] + 900 <= sec).slice(-4).map((c) => [c[0] + 900, c[4]]);
   const or = now.mins >= OR_READY ? list.find((c) => c.date === now.date && c.mins === 9 * 60 + 15) : null;
   return {
     date: now.date, prevDate: prevDate || "",
     pdh: prev.length ? Math.max(...prev.map((c) => c.h)) : null,
     pdl: prev.length ? Math.min(...prev.map((c) => c.l)) : null,
-    orh: or ? or.h : null, orl: or ? or.l : null,
+    orh: or ? or.h : null, orl: or ? or.l : null, closes,
   };
 }
 // Normally two Fyers calls a day per index: one before 9:31 (previous day) and one after it (first 15 minutes).
@@ -445,7 +449,7 @@ async function levelsDue() {
   const now = istParts();
   const { levels, levelsTry } = await get(["levels", "levelsTry"]);
   const key = `${s.underlying}|${now.date}`;
-  const have = levels && levels.underlying === s.underlying && levels.date === now.date;
+  const have = levels && levels.underlying === s.underlying && levels.date === now.date && levels.closes; // no closes: saved by a version before 3.23
   const since = levelsTry?.key === key ? Date.now() - levelsTry.at : Infinity;
   if (since < 60000) return false;
   if (!have) return true;

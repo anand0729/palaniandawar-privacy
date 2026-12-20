@@ -126,7 +126,7 @@
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .ce{background:#e5534b}.pe{background:#46c768}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -251,6 +251,7 @@
           <button id="lpd" class="tab">Prev Day</button>
           <button id="l15" class="tab">15 Min</button>
           <button id="lvo" class="tab">Volume</button>
+          <button id="lvw" class="tab">VWAP</button>
           <button id="gbI" class="tab" hidden>Gap</button>
         </div>
       </div>
@@ -395,6 +396,7 @@
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     $("lvo").classList.toggle("on", ui.chartVol);
+    $("lvw").classList.toggle("on", ui.chartVwap);
     $("gbI").hidden = !ui.gapAlert;
     $("gbI").classList.toggle("on", ui.gapBoxIdx);
     syncOverlay();
@@ -466,7 +468,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -475,6 +477,7 @@
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
     ui.line15 = v.line15 ?? (v.chartLines !== false);
     ui.chartVol = !!v.chartVol; // off unless switched on
+    ui.chartVwap = !!v.chartVwap; // same
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
     ui.scalpAlert = !!v.scalpAlert; // off unless switched on (it makes Fyers calls)
@@ -588,6 +591,14 @@
   };
   $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
   $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
+  // Switching VWAP on switches Volume on too; after that each button works on its own
+  $("lvw").onclick = () => {
+    ui.chartVwap = !ui.chartVwap;
+    if (ui.chartVwap) ui.chartVol = true;
+    chrome.storage.local.set(ui.chartVwap ? { chartVwap: true, chartVol: true } : { chartVwap: false });
+    applyLook();
+    if (ui.chartVwap && ovWanted) send("levels"); // normally already here: then no call
+  };
   // Gap boxes on the index chart on/off (the alert still rings)
   $("gbI").onclick = () => { ui.gapBoxIdx = !ui.gapBoxIdx; chrome.storage.local.set({ gapBoxIdx: ui.gapBoxIdx }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
@@ -910,8 +921,9 @@
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
         font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:3px}
     .gx:hover{background:#e5534b}.gb.sm .gx{top:-17px}
-  </style><div id="ov"></div><div id="gp"></div>`;
-  const ovEl = ovRoot.getElementById("ov"), gpEl = ovRoot.getElementById("gp");
+    #vw{position:absolute;overflow:hidden;display:none}#vw text{font:600 10px -apple-system,Segoe UI,Roboto,sans-serif;fill:#ff5fa8;stroke:rgba(0,0,0,.75);stroke-width:3px;paint-order:stroke}
+  </style><div id="ov"></div><div id="gp"></div><svg id="vw"></svg>`;
+  const ovEl = ovRoot.getElementById("ov"), gpEl = ovRoot.getElementById("gp"), vwEl = ovRoot.getElementById("vw");
   // Gap boxes the user closed with × ("symbol|timeframe|candle"), kept so they stay gone after a page reload
   let gapHidden = new Set();
   chrome.storage.local.get("gapHidden").then((v) => { gapHidden = new Set(v.gapHidden || []); drawOverlay(); });
@@ -933,16 +945,17 @@
   const volCv = document.createElement("canvas");
   volCv.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;display:none";
   ovRoot.appendChild(volCv);
-  const vol = { port: null, want: "", bars: new Map(), sym: "", status: "", err: "", note: "", shift: 0, shiftFor: "" };
+  const vol = { port: null, want: "", bars: new Map(), sym: "", status: "", err: "", note: "", gap: null, shift: 0, shiftFor: "" };
+  const volFeedOn = () => ui.chartVol || ui.chartVwap; // both use the same futures candles
   const VOL_H = 0.18; // share of the pane's height
   function volWantNow() {
-    if (!ui.chartVol || !ovWanted || !geo?.ok || !geo.res) return "";
+    if (!volFeedOn() || !ovWanted || !geo?.ok || !geo.res) return "";
     return `${ovWanted}|${geo.res}`;
   }
   function syncVol() {
     const w = volWantNow();
     if (w === vol.want) return;
-    vol.want = w; vol.bars = new Map(); vol.sym = ""; vol.err = ""; vol.status = ""; vol.shiftFor = "";
+    vol.want = w; vol.bars = new Map(); vol.sym = ""; vol.err = ""; vol.status = ""; vol.note = ""; vol.gap = null; vol.shiftFor = "";
     if (!w) { if (vol.port) { try { vol.port.disconnect(); } catch (e) { /* gone */ } vol.port = null; } return; }
     volPost();
   }
@@ -965,8 +978,8 @@
     if (!m || m.u !== u) return;
     if (m.t === "status") vol.status = m.status || "";
     else if (String(m.res) !== String(volResKey(res))) return;
-    else if (m.t === "full") { vol.bars = new Map(m.bars.map((b) => [b[0], b])); vol.sym = m.sym || ""; vol.err = m.err || ""; vol.status = m.status ?? vol.status; vol.shiftFor = ""; }
-    else if (m.t === "bars") for (const b of m.bars) vol.bars.set(b[0], b);
+    else if (m.t === "full") { vol.bars = new Map(m.bars.map((b) => [b[0], b])); vol.sym = m.sym || ""; vol.err = m.err || ""; vol.status = m.status ?? vol.status; vol.gap = m.gap ?? null; vol.shiftFor = ""; }
+    else if (m.t === "bars") { for (const b of m.bars) vol.bars.set(b[0], b); vol.gap = m.gap ?? vol.gap; }
     vol.note = vol.err || (vol.status && vol.status !== "live" ? vol.status : "");
     drawOverlay();
   }
@@ -1065,17 +1078,70 @@
     }
   }
 
+  // ---- VWAP line: session VWAP of the same futures candles (no extra call), moved by the futures − index price gap ----
+  // Like Kite's: from 9:15, each candle's (high + low + close) ÷ 3 weighted by its volume. Latest session only, as the
+  // gap is known for that one. So price is above the line when the futures are above their own VWAP.
+  function vwapGap(list, open, res) { // list = our candles, oldest first; open = 9:15 of the latest session
+    if (vol.gap != null) return vol.gap; // measured live by the background
+    const end = (k) => Math.min(k + res * 60, open + 375 * 60), last = list[list.length - 1];
+    // Not measured that day: compare with the index's 15-min candles of that day (already here for the 15 Min / Prev Day lines)
+    const gaps = [];
+    for (const [t, c] of (levels?.underlying === ovWanted && levels.closes) || []) {
+      const b = list.findLast((x) => x[0] < t);
+      if (b && b[0] >= open && b[4] != null && end(b[0]) >= t && end(b[0]) - t < 300) gaps.push(b[4] - c);
+    }
+    if (gaps.length) return gaps.reduce((a, g) => a + g, 0) / gaps.length;
+    // Else the index price of an OI refresh made during the last candle, in market hours
+    const s = lastSnap, at = s ? s.at / 1000 : 0;
+    return last[4] != null && s?.spot > 0 && s.underlying === ovWanted && at >= Math.max(open, last[0]) && at < end(last[0]) ? last[4] - s.spot : null;
+  }
+  function vwapPoints() { // candle key → VWAP on the index chart's scale
+    const out = new Map(), list = [...vol.bars.values()].sort((a, b) => a[0] - b[0]);
+    if (!list.length) return out;
+    const last = list[list.length - 1][0], open = volKeyOf(Math.floor((last + 19800) / 86400) * 86400 - 19800, 1); // 9:15 that day
+    const gap = vwapGap(list, open, volResKey(geo.res));
+    if (gap == null) return out;
+    let pv = 0, v = 0;
+    for (const b of list) {
+      if (b[0] < open || b[3] == null) continue;
+      pv += b[3] * b[1]; v += b[1];
+      if (v > 0) out.set(b[0], pv / v - gap);
+    }
+    return out;
+  }
+  function vwapNote() { // why there is no line, if there is something to say
+    if (!ui.chartVwap || !geo?.ok) return "";
+    if (volResKey(geo.res) === "D") return " · VWAP: minute chart only";
+    if (!ui.chartVol && vol.note && vol.note !== "market closed") return ` · VWAP: ${vol.note}`;
+    return vol.bars.size && !vwapPoints().size ? " · VWAP: waiting for the index price" : "";
+  }
+  function drawVwap() {
+    const g = geo, res = g && volResKey(g.res);
+    const show = ui.chartVwap && ovWanted && g?.ok && vol.want && vol.bars.size && res != null && res !== "D" && g.mode !== 2 && g.mode !== 3 && g.to !== g.from;
+    const cand = show && volCandles(res), vw = cand && vwapPoints();
+    if (!vw?.size) { vwEl.style.display = "none"; return; }
+    const Lg = Math.log, { from, to, height } = g;
+    const yOf = g.mode === 1 && from > 0 ? (p) => ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => ((to - p) / (to - from)) * height;
+    const pts = cand.list.filter(([k]) => vw.has(k)).map(([k, x]) => [x - g.left, yOf(vw.get(k)), vw.get(k)]);
+    if (!pts.length) { vwEl.style.display = "none"; return; }
+    Object.assign(vwEl.style, { display: "block", left: g.left + "px", top: g.top + "px", width: g.width + "px", height: height + "px" });
+    const [x, y, p] = pts[pts.length - 1], tx = Math.max(90, Math.min(g.width - 4, x));
+    vwEl.innerHTML = `<polyline fill="none" stroke="#ff5fa8" stroke-width="1.6" stroke-linejoin="round" points="${pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ")}"/>` +
+      `<text x="${tx.toFixed(1)}" y="${(y < 16 ? y + 14 : y - 6).toFixed(1)}" text-anchor="end">VWAP ${p.toFixed(2)}</text>`;
+  }
+
   const linesOn = () => ui.linePd || ui.line15;
+  const levelsOn = () => linesOn() || ui.chartVwap; // the VWAP line uses the same 15-min index candles
   function overlayWanted() {
     // independent of the AVG window, so the chart keeps its OI levels
     // any chart page will do: the bridge finds the index chart, even when another chart of a split layout is selected
-    return ui.loggedIn && (ui.chartOi || linesOn() || ui.chartVol) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
+    return ui.loggedIn && (ui.chartOi || linesOn() || volFeedOn()) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
   }
   let ovVol = false;
   function syncOverlay() {
-    const w = overlayWanted(), wv = !!(w && ui.chartVol);
+    const w = overlayWanted(), wv = !!(w && volFeedOn());
     if (w !== ovWanted || wv !== ovVol) {
-      if (w !== ovWanted && w && linesOn()) send("levels");
+      if (w !== ovWanted && w && levelsOn()) send("levels");
       ovWanted = w; ovVol = wv; geo = null;
       window.postMessage({ source: "palani-cs", want: w, vol: wv }, location.origin);
     }
@@ -1111,12 +1177,13 @@
   function drawOverlay() {
     const note = $("ovl");
     drawVol();
+    drawVwap();
     drawGap();
     if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = gapNote(); return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
     const why = !g || ok ? "" : g.ok ? "use normal/log scale" : g.reason; // only say something when it can't draw
-    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + gapNote();
+    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + vwapNote() + gapNote();
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
@@ -2077,7 +2144,11 @@
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
-    if (ch.chartVol) { ui.chartVol = !!ch.chartVol.newValue; applyLook(); }
+    if (ch.chartVol || ch.chartVwap) {
+      if (ch.chartVol) ui.chartVol = !!ch.chartVol.newValue;
+      if (ch.chartVwap) ui.chartVwap = !!ch.chartVwap.newValue;
+      applyLook();
+    }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
     if (ch.scalpAlert) { ui.scalpAlert = !!ch.scalpAlert.newValue; syncScalp(); }
@@ -2118,7 +2189,7 @@
       nextAt = Date.now() + ui.intervalSec * 1000;
       if (!document.hidden && host.style.display !== "none") {
         if (ui.loggedIn) send("tick"); // OI every interval, also while minimised: alerts need fresh support / resistance
-        if (linesOn() && ui.loggedIn && ovWanted && geo?.ok) send("levels");
+        if (levelsOn() && ui.loggedIn && ovWanted && geo?.ok) send("levels");
       }
     }
   }, 1000);

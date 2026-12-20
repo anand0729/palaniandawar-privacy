@@ -12,7 +12,7 @@
   // Index chart to look for, as Kite names it. In a split layout it need not be the selected chart.
   const NAMES = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
   let idx = null;                        // underlying asked for by the content script
-  let volOn = false;                     // also report where each candle is (for the volume bars)
+  let volOn = false;                     // also report where each candle is (for the volume bars and the VWAP line)
   const known = {};                      // underlying → chart symbol, learned when the name itself isn't readable
   let urlSig = "", urlSince = 0;
 
