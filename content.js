@@ -938,7 +938,7 @@
   });
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
   // Gap alert state (see "Gap alert" below): candles from the background, the selected chart's position from the bridge
-  const gp = { on: false, name: "", port: null, want: "", res: null, geo: null, bars: [], err: "", status: "", seen: null, shift: 0, shiftFor: "" };
+  const gp = { on: false, name: "", port: null, want: "", res: null, geo: null, bars: [], kite: null, err: "", status: "", seen: null, seenSrc: "", shift: 0, shiftFor: "" };
 
   // ---- Volume bars: the index's futures volume (background volfeed.js: Fyers history + live stream) ----
   // Drawn on a canvas along the bottom of the index chart's price pane, one bar under each candle.
@@ -1161,6 +1161,12 @@
       syncGap();
       return;
     }
+    if (e.data.gapOhlc) { // the index chart's own candles: boxes then match exactly what is on screen
+      const k = e.data.gapOhlc;
+      gp.kite = Array.isArray(k.rows) ? { sym: String(k.sym || ""), res: String(k.res || ""), rows: k.rows } : null;
+      if (gp.want) { gapCheck(); drawOverlay(); }
+      return;
+    }
     if (e.data.opened === false) return; // answer to a strike click, handled there
     if (e.data.idx !== ovWanted) return; // late answer for another index
     geo = e.data;
@@ -1227,8 +1233,8 @@
   // =====================================================================
   // Gap alert (Settings → Alerts, off by default): a new candle of the index (spot) chart opens away from the
   // previous candle's close by at least the points or % set there. Index charts only, no options.
-  //   Candles: background gapfeed.js, from the user's own Fyers login (one history call per chart, then the live
-  //   stream; nothing read from Kite's prices).
+  //   Candles: the index chart's own (chartbridge.js, read only), so boxes match what is on screen; as a backup the
+  //   background gapfeed.js ones, from the user's own Fyers login (one history call per chart, then the live stream).
   //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
   //   previous close (filled: dashed and faded). The alert rings once, for the candle that just started, in market hours.
   // =====================================================================
@@ -1256,7 +1262,7 @@
     const fy = tg?.fy || null;
     const w = fy && gapResOk(gp.res) ? `${fy}|${gp.res}` : "";
     if (w !== gp.want) {
-      Object.assign(gp, { want: w, bars: [], err: "", status: "", seen: null, shiftFor: "" });
+      Object.assign(gp, { want: w, bars: [], kite: null, err: "", status: "", seen: null, shiftFor: "" });
       if (w) gapPost();
       else if (gp.port) { try { gp.port.disconnect(); } catch (e) { /* gone */ } gp.port = null; }
     }
@@ -1288,8 +1294,14 @@
     drawOverlay();
   }
   // Every gap in the candles we have: [key, open, high, low, close] rows, oldest first
+  // Candles to look at: the chart's own (Kite) when the bridge can read them, else the Fyers ones
+  function gapBars() {
+    const k = gp.kite, g = gp.geo;
+    if (k && g?.ok && k.sym === g.sym && k.res === String(g.res) && k.rows.length >= 2) return { rows: k.rows, kite: true };
+    return { rows: gp.bars, kite: false };
+  }
   function gapList() {
-    const b = gp.bars, out = [];
+    const b = gapBars().rows, out = [];
     const inPct = ui.gapUnit === "pct", min = inPct ? Math.max(0.001, +ui.gapPct || 0.02) : Math.max(0.5, +ui.gapPts || 10);
     for (let i = 1; i < b.length; i++) {
       const pc = b[i - 1][4], o = b[i][1];
@@ -1305,13 +1317,16 @@
   }
   const gapSeed = () => { if (gp.seen) for (const g of gapList()) gp.seen.add(g.k); };
   function gapCheck() {
-    if (!gp.bars.length) return;
-    const list = gapList(), last = gp.bars[gp.bars.length - 1][0], res = gp.res;
+    const src = gapBars(), b = src.rows;
+    if (!b.length) return;
+    const list = gapList(), last = b[b.length - 1][0], res = gp.res;
+    if (gp.seenSrc !== String(src.kite)) { gp.seenSrc = String(src.kite); gp.seen = null; } // other candles: start again
     if (!gp.seen) { gp.seen = new Set(list.map((g) => g.k)); return; } // first look: gaps already there don't ring
     for (const g of list) {
       if (gp.seen.has(g.k)) continue;
       gp.seen.add(g.k);
-      const fresh = res === "D" ? g.k === istDate() : Date.now() / 1000 - g.k < res * 60 + 120;
+      const now = Date.now() / 1000; // Kite's times may be shifted to IST
+      const fresh = res === "D" ? src.kite || g.k === istDate() : [0, -19800, 19800].some((sh) => Math.abs(now - (g.k + (src.kite ? sh : 0)) - res * 30) < res * 30 + 120);
       if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
       const name = gp.name;
       fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(3)}%)`, g.up,
@@ -1327,18 +1342,20 @@
   function drawGap() {
     const g = gp.geo, res = gp.res;
     if (!ui.gapBoxIdx) { gpEl.innerHTML = ""; return; } // switched off from the panel
-    if (!gp.want || !g?.ok || !gp.bars.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
+    const src = gapBars();
+    if (!gp.want || !g?.ok || !src.rows.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
     const { from, to, top, height } = g, Lg = Math.log;
     const yOf = g.mode === 1 && from > 0 ? (p) => top + ((Lg(to) - Lg(p)) / (Lg(to) - Lg(from))) * height : (p) => top + ((to - p) / (to - from)) * height;
     const list = g.bars.filter((b) => b[0] != null);
     if (!list.length) { gpEl.innerHTML = ""; return; } // only empty space on screen
-    if (gp.shiftFor !== gp.want && res !== "D") {
+    if (!src.kite && gp.shiftFor !== gp.want && res !== "D") {
       const have = new Set(gp.bars.map((b) => b[0])), sh = timeShift(list, (k) => have.has(k), res);
       gp.shift = sh ?? 0;
       if (sh != null) gp.shiftFor = gp.want;
     }
     const sh = res === "D" ? 0 : gp.shift;
-    const xs = list.map(([t, x]) => [volKeyOf(+t + sh, res), x]);
+    // Kite's own candles share the chart's times; Fyers candles need the same key as the background
+    const xs = list.map(([t, x]) => [src.kite ? (t > 1e12 ? Math.floor(t / 1000) : +t) : volKeyOf(+t + sh, res), x]);
     const xOf = new Map(xs), first = xs[0][0], half = (g.spacing || 6) / 2, L = g.left, Rt = g.left + g.width;
     let html = "";
     for (const gap of gapList()) { // every gap of the day; those off screen are skipped below

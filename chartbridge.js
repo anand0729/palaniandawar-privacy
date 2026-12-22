@@ -210,7 +210,7 @@
 
   // Gap alert (index / spot charts only): where the index chart is on screen, its timeframe and the screen x of each
   // visible candle, so the content script can draw the gap boxes. In a split layout the index chart is used even when
-  // an option chart is the selected one. Only positions and times: the prices come from Fyers, not from this chart.
+  // an option chart is the selected one. Also its own candles (read only), so the boxes match the chart exactly.
   let gapOn = false, gapLast = "", gapName = "";
   function gapChart(charts, boxes) {
     const act = (i) => charts.length < 2 || !!boxes[i]?.classList.contains("active");
@@ -249,10 +249,46 @@
     } catch (e) { hit = null; out = { ok: false, reason: "chart error" }; }
     const sig = JSON.stringify(out);
     if (sig !== gapLast) { gapLast = sig; post({ gapGeo: out }); }
+    if (out.ok) gapCandles(hit.api, out); else gapOhlcLast = "";
+  }
+  // The index chart's own candles (open, high, low, close), read once a second, so the gap boxes match exactly the
+  // candles on screen. Read only, nothing on the page is changed. Latest session plus the candle before it (day chart:
+  // last 30). If Kite's chart can't give them, the content script keeps using the Fyers candles.
+  let gapOhlcAt = 0, gapOhlcBusy = false, gapOhlcLast = "";
+  function gapCandles(api, g) {
+    if (gapOhlcBusy || Date.now() - gapOhlcAt < 1000) return;
+    const charts = allCharts(api);
+    const chart = charts.find((c) => sym(c) === g.sym && (() => { try { return String(c.resolution()) === g.res; } catch (e) { return false; } })());
+    if (!chart || typeof chart.exportData !== "function") return;
+    gapOhlcAt = Date.now(); gapOhlcBusy = true;
+    const day = /^(D|1D)$/i.test(g.res), from = Math.floor(Date.now() / 1000) - (day ? 90 : 6) * 86400;
+    let p;
+    try { p = Promise.resolve(chart.exportData({ includeTime: true, includeSeries: true, includedStudies: [], from })); }
+    catch (e) { gapOhlcBusy = false; return; }
+    p.then((d) => {
+      const at = {};
+      (d?.schema || []).forEach((s, i) => { if (s.type === "time") at.t = i; else if (s.sourceType === "series" && s.plotTitle) at[String(s.plotTitle).toLowerCase()] = i; });
+      if (at.t == null || at.open == null || at.high == null || at.low == null || at.close == null) return;
+      let rows = [];
+      for (const r of d.data || []) {
+        const t = r[at.t] > 1e12 ? Math.floor(r[at.t] / 1000) : r[at.t]; // seconds
+        const row = [t, r[at.open], r[at.high], r[at.low], r[at.close]];
+        if (row.every((v) => isFinite(v)) && row[1] > 0) rows.push(row);
+      }
+      rows.sort((a, b) => a[0] - b[0]);
+      if (day) rows = rows.slice(-30);
+      else { // a pause of 3 hours or more = a new session
+        let i = rows.length - 1;
+        while (i > 0 && rows[i][0] - rows[i - 1][0] < 3 * 3600) i--;
+        rows = rows.slice(Math.max(0, i - 1));
+      }
+      const sig = `${g.sym}|${g.res}|${rows.length}|${rows[rows.length - 1]}`;
+      if (sig !== gapOhlcLast) { gapOhlcLast = sig; post({ gapOhlc: { sym: g.sym, res: g.res, rows } }); }
+    }).catch(() => {}).finally(() => { gapOhlcBusy = false; });
   }
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.source !== "palani-gap") return;
-    gapOn = !!e.data.on; gapName = String(e.data.name || "").toUpperCase(); gapLast = "";
+    gapOn = !!e.data.on; gapName = String(e.data.name || "").toUpperCase(); gapLast = ""; gapOhlcLast = "";
     runTimer();
   });
   post({ hello: true });
