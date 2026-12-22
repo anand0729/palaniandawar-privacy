@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 20, 2026
+**Last updated:** December 22, 2026
 
 ## 1. About this extension
 
@@ -33,6 +33,11 @@ From the open Zerodha Kite page, read inside the browser only:
     its visible time range and the on-screen position of each visible
     candle, read only to draw one volume bar under each candle, to draw
     the VWAP line and to place the gap boxes
+-   When the gap alert is on, the open, high, low and close prices of the
+    candles of the Kite index chart on screen (the latest session, or the
+    last 30 day candles), read about once a second only to find the gaps
+    and draw the gap boxes exactly where the chart shows them; they are not
+    stored or sent anywhere
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
 
@@ -144,10 +149,9 @@ The extension uses the accessed information only to:
     chart in Kite opens above or below the previous candle's close by
     at least the points or percentage the user set, and draw a box on that chart
     over each such gap until the price comes back to the previous close
-    (gap alert, off unless the user switches it on). The candles come
-    from Fyers; the extension reads only the chart's timeframe, its
-    on-screen position and the screen position of each visible candle
-    from the Kite page, not its prices
+    (gap alert, off unless the user switches it on). The candles are
+    read from the Kite chart on screen (kept in memory only); the Fyers
+    candles above are used only if the chart can't give them
 -   Play a sound and show a message when the index price goes above the
     first 15 minutes' high (or below its low) and the Open Interest bias
     agrees, once per side a day (15-min breakout alert, a switch in the
