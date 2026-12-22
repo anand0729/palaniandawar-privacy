@@ -137,7 +137,7 @@
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .ce{background:#df5a53}.pe{background:#3fb867}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p.out #thm,.p.out .tools,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -154,6 +154,7 @@
 
     .sum{color:#aaa;font-size:11px;line-height:1.5}
     .sum b{color:#e6e6e6;font-weight:600}
+    .vel{display:inline-block;vertical-align:-3px;margin-right:5px}
     .nw{white-space:nowrap;margin-right:10px} /* S, R, MP: each stays whole, spaced instead of " · " so no dot hangs at a line end */
 
     /* OI vertical */
@@ -443,16 +444,19 @@
   // ---- views ----
   const isMin = () => $("p").classList.contains("min");
   const istDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  // Logged out: the name with a small golden vel (like the toolbar icon), drawn in code
+  const VEL = `<svg class="vel" width="9" height="16" viewBox="0 0 12 24" aria-hidden="true"><path d="M6 1C10.5 6 10.5 11 6 14.5C1.5 11 1.5 6 6 1Z" fill="#e0a82e"/>` +
+    `<circle cx="6" cy="9" r="1.5" fill="#e5534b"/><rect x="5.3" y="14" width="1.4" height="9.5" rx=".7" fill="#e0a82e"/><rect x="3.8" y="15.2" width="4.4" height="1.3" rx=".6" fill="#e0a82e"/></svg>`;
   function setTitle() {
-    const t = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : ui.loginErr ? "⚠ " + ui.loginErr : "Logged out";
-    $("title").textContent = t;
+    if (!ui.loggedIn && !ui.loggingIn && !ui.loginErr) { $("title").innerHTML = VEL + "Palani Andawar"; return; }
+    $("title").textContent = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : "⚠ " + ui.loginErr;
   }
   function applyLook() {
     const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
     host.classList.toggle("lt", ui.light);
     $("thm").innerHTML = ui.light ? ICON.moon : ICON.sun; // shows the look you switch to
     root.querySelectorAll(".p").forEach((el) => (el.style.background = `rgba(${ui.light ? "255,255,255" : "24,24,27"},${op})`));
-    // Logged out: only a small header with AVG and the login icon (opens up while logging in)
+    // Logged out: only a small header with the login icon (opens up while logging in)
     const shut = !ui.loggedIn && !ui.loggingIn;
     p.classList.toggle("out", !ui.loggedIn);
     p.classList.toggle("min", ui.loggedIn ? ui.min : shut);
@@ -463,7 +467,7 @@
     p.style.height = h ? h + "px" : "";
     p.classList.toggle("sized", !!h);
     $("mode").value = ui.mode;
-    $("wAV").hidden = !ui.avgOpen;
+    $("wAV").hidden = !ui.avgOpen || !ui.loggedIn; // logged out: only the name and the login icon
     $("tAV").classList.toggle("on", ui.avgOpen);
     $("wTO").hidden = !ui.toOpen || !ui.loggedIn;
     $("tTO").classList.toggle("on", ui.toOpen);
@@ -1638,7 +1642,7 @@
   const afmt = (n, d = 2) => isFinite(n) ? n.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
   const afmtQty = (n) => (isFinite(n) ? n.toLocaleString("en-IN") : "—");
   const avgSave = () => { try { chrome.storage.local.set({ [AVG_KEY]: av }); } catch (e) {} };
-  const avgVisible = () => ui.avgOpen && host.style.display !== "none";
+  const avgVisible = () => ui.avgOpen && ui.loggedIn && host.style.display !== "none"; // hidden while logged out: no Kite calls then
 
   function titleLtp() {
     const m = document.title.match(/^(.*?)\s+([\d,]+(?:\.\d+)?)\s*-\s*Kite/i);
