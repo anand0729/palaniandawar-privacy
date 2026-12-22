@@ -231,7 +231,7 @@ quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
 profit or loss, kept until the user deletes it) and the paper trade box's
 position and whether it is switched on, calculator inputs (including which open orders the user chose to count in
-the average), and panel and window positions and sizes are stored
+the average), panel and window positions and sizes, and whether the panel is shown light or dark are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
 a salted hash of it is kept, in the same local storage. The password
