@@ -189,7 +189,8 @@ The extension uses the accessed information only to:
     a spot price in the panel's Alert window. When the live index price
     reaches or crosses that price, the extension plays the chosen sound
     and shows a message, once. Until then, each alert price is shown as
-    a red line on the Kite index chart. Each alert stays in the browser until the
+    a red line on the Kite index chart; the user can drag the line to
+    change the alert price or remove it with its ×. Each alert stays in the browser until the
     user removes it; alerts that already rang are removed the next day.
     Nothing is sent anywhere and no order is placed
 -   Each alert message also says, in one short line, why it rang (for
