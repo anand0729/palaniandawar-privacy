@@ -94,6 +94,15 @@
     .sgt{width:100%;border-collapse:collapse;font-size:11px}
     .sgt td{padding:3px 9px;border-bottom:1px solid #2c2c32;white-space:nowrap}
     .sgt td:nth-child(2){color:#aaa;white-space:normal}.sgt td:last-child{text-align:right}
+    /* My alerts: the user's own index price alerts */
+    #wAL{width:260px;top:180px}
+    .alf{display:flex;gap:4px}.alf select{flex:0 0 auto}.alf button{flex:0 0 auto;font-weight:600}
+    .alerr{color:#e5534b;font-size:11px;margin-top:4px}
+    #alList{margin-top:6px}
+    .alrow{display:flex;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid #2c2c32;font-variant-numeric:tabular-nums}
+    .alrow .alt{flex:1;min-width:0}.alrow .als{display:block;font-size:10px;color:#888}
+    .alrow.rang .alt{color:#888}
+    .alnote{font-size:10px;color:#888;margin-top:6px;line-height:1.4}
     .cl{font-size:15px;line-height:1;padding:2px 8px;border-color:transparent;background:none;color:#a8a8b0}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -126,7 +135,7 @@
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .ce{background:#e5534b}.pe{background:#46c768}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -245,6 +254,7 @@
           <button id="tAV" class="tab">AVG</button>
           <button id="tTO" class="tab">Trend OI</button>
           <button id="tSG" class="tab">Signal</button>
+          <button id="tAL" class="tab">Alert</button>
         </div>
         <div class="grp" id="gCh">
           <button id="lay" class="tab">Chart</button>
@@ -318,6 +328,17 @@
     <div class="h wh" data-win="SG"><b id="sgTitle">Signal</b><button class="cl" data-close="SG">×</button></div>
     <div class="view"><div id="sgBody"></div></div>
   </div>
+  <div class="p win" id="wAL" hidden>
+    <div class="h wh" data-win="AL"><b>My alerts</b><button class="cl" data-close="AL">×</button></div>
+    <div class="view"><div class="abody">
+      <div class="alf"><select id="alU" aria-label="Index"><option>NIFTY</option><option>BANKNIFTY</option><option>SENSEX</option></select>
+        <input id="alPx" inputmode="decimal" autocomplete="off" placeholder="Spot price" aria-label="Alert price"><button id="alAdd">Add</button></div>
+      <div class="alerr" id="alErr" hidden></div>
+      <div id="alList"></div>
+      <div class="alnote">Rings once when the index spot price reaches or crosses your price, then stays here as rung until you remove it.
+        Market hours, while logged in to Fyers and a Kite tab is open (it can be in the background). Click the Kite page once after it loads, so Chrome lets it play sound.</div>
+    </div></div>
+  </div>
   <div class="p win" id="wIN" hidden>
     <div class="h wh" data-win="IN"><b>What it means</b><button class="cl" id="infX">×</button></div>
     <div class="view"><div class="ibody">
@@ -352,12 +373,13 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
   // Live index price and Signal's strike price from the shared Fyers stream (background livefeed.js); see "Live prices"
-  const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "" };
+  const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "", ix: {} }; // ix = My alerts' other indexes → price
+  let myAl = []; // My alerts: [{ id, u, px, dir: 1 rings at or above / -1 at or below / 0 not known yet, from, at, rang, hit }]
   let sgHtml = ""; // the Signal window's last HTML
   let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
 
@@ -391,6 +413,8 @@
     $("tTO").classList.toggle("on", ui.toOpen);
     $("wSG").hidden = !ui.sgOpen || !ui.loggedIn;
     $("tSG").classList.toggle("on", ui.sgOpen);
+    $("wAL").hidden = !ui.alOpen || !ui.loggedIn;
+    $("tAL").classList.toggle("on", ui.alOpen);
     $("cmp").classList.toggle("on", ui.compact);
     $("lay").classList.toggle("on", ui.chartOi);
     $("lpd").classList.toggle("on", ui.linePd);
@@ -405,7 +429,7 @@
   }
   // AVG and Trend OI open in their own small windows (their buttons toggle, × closes)
   function toggleWin(k, open) {
-    const key = { AV: "avgOpen", TO: "toOpen", SG: "sgOpen" }[k];
+    const key = { AV: "avgOpen", TO: "toOpen", SG: "sgOpen", AL: "alOpen" }[k];
     if (!key) return;
     ui[key] = open ?? !ui[key];
     chrome.storage.local.set({ ["panel" + k]: ui[key] });
@@ -417,6 +441,7 @@
     if (k === "AV" && ui.avgOpen) avgSync();
     if (k === "TO" && ui.toOpen) renderTrendOi();
     if (k === "SG" && ui.sgOpen) renderSignal();
+    if (k === "AL" && ui.alOpen) { if (lastSnap?.underlying && !$("alPx").value) $("alU").value = lastSnap.underlying; renderMyAl(); }
   }
   function setLoggedIn(on) {
     if (on === ui.loggedIn) return;
@@ -451,6 +476,7 @@
   $("tAV").onclick = () => { toggleWin("AV"); if (ui.avgOpen) kiteSilent(); };
   $("tTO").onclick = () => toggleWin("TO");
   $("tSG").onclick = () => toggleWin("SG");
+  $("tAL").onclick = () => toggleWin("AL");
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
@@ -468,7 +494,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -489,8 +515,8 @@
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
     if (v.intervalSec) ui.intervalSec = +v.intervalSec;
-    ui.avgOpen = !!v.panelAV; ui.toOpen = !!v.panelTO; ui.sgOpen = !!v.panelSG;
-    for (const k of ["AV", "TO", "SG"]) {
+    ui.avgOpen = !!v.panelAV; ui.toOpen = !!v.panelTO; ui.sgOpen = !!v.panelSG; ui.alOpen = !!v.panelAL;
+    for (const k of ["AV", "TO", "SG", "AL"]) {
       const pos = v["winPos" + k], sz = v["winSize" + k], w = $("w" + k);
       if (pos) Object.assign(w.style, { top: pos.top, left: pos.left, right: "auto" });
       if (sz?.w) w.style.width = sz.w + "px";
@@ -502,7 +528,7 @@
     ui.compact = !!v.panelCompact;
     applyLook();
     keepOnScreen();
-    onShown("oi"); onShown("AV"); onShown("TO"); onShown("SG");
+    onShown("oi"); onShown("AV"); onShown("TO"); onShown("SG"); onShown("AL");
   });
   // Move: drag the header. Resize: drag the right edge, bottom edge or corner (pointer events → mouse, pen, touch).
   function keepOnScreen() {
@@ -547,7 +573,7 @@
     });
   });
   // Remember a window's size once the user has resized it (the browser sets its inline width / height)
-  for (const k of ["AV", "TO", "SG"]) {
+  for (const k of ["AV", "TO", "SG", "AL"]) {
     const w = $("w" + k);
     let t = null;
     new ResizeObserver(() => {
@@ -1787,8 +1813,8 @@
   function beep(up) {
     try { PalaniSound.play(ui.alertSound, up, ui.alertSecs); } catch (e) { /* no sound: the message still shows */ }
   }
-  // Small card at the top centre: what happened (bold) and why it rang (grey line). × or 10 s closes it.
-  function toast(text, cls, why) {
+  // Small card at the top centre: what happened (bold) and why it rang (grey line). × or 10 s closes it (stay: only ×).
+  function toast(text, cls, why, stay) {
     const el = document.createElement("div");
     el.className = "toast " + cls; el.textContent = text;
     if (why) { const w = document.createElement("span"); w.className = "why"; w.textContent = why; el.append(w); }
@@ -1796,7 +1822,7 @@
     el.append(x);
     $("toasts").append(el);
     while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
-    setTimeout(() => el.remove(), 10000);
+    if (!stay) setTimeout(() => el.remove(), 10000);
   }
   const alertsLive = () => ui.loggedIn && !document.hidden && host.style.display !== "none";
   // Two Kite windows may both see the same event: only the first one within a minute (quiet) speaks
@@ -1826,13 +1852,14 @@
   }
   // ---- Live prices: asked for only while an alert or Signal needs them, in market hours, on a visible tab ----
   // The background follows them on the extension's one Fyers stream (no API call) and sends changes at most once a second.
+  // My alerts also keep it on with the tab in the background, for their own indexes only (want = "index|option|alert indexes").
   function syncLive() {
-    const on = alertsLive() && sessionOpen() && !!lastSnap && (ui.srAlert || ui.orbAlert || ui.sgOpen);
-    const w = on ? `${lastSnap.underlying}|${ui.sgOpen ? livePx.optTok : ""}` : "";
+    const on = alertsLive() && sessionOpen() && !!lastSnap && (ui.srAlert || ui.orbAlert || ui.sgOpen), mine = myAlWant();
+    const w = on || mine.length ? `${lastSnap?.underlying || mine[0]}|${on && ui.sgOpen ? livePx.optTok : ""}|${mine.join(",")}` : "";
     if (w === livePx.want) return;
     livePx.want = w;
     if (w) return livePost();
-    livePx.idx = livePx.optPx = null;
+    livePx.idx = livePx.optPx = null; livePx.ix = {};
     if (livePx.port) { try { livePx.port.disconnect(); } catch (e) { /* gone */ } livePx.port = null; }
   }
   function livePost() {
@@ -1841,18 +1868,20 @@
       try { livePx.port = X.runtime.connect({ name: "live" }); } catch (e) { livePx.port = null; return; }
       livePx.port.onMessage.addListener(liveOnMsg);
       livePx.port.onDisconnect.addListener(() => { // the background restarted: ask again
-        livePx.port = null; livePx.idx = livePx.optPx = null;
+        livePx.port = null; livePx.idx = livePx.optPx = null; livePx.ix = {};
         if (livePx.want && alive()) setTimeout(() => { if (livePx.want && !livePx.port) livePost(); }, 1000);
       });
     }
-    const i = livePx.want.indexOf("|");
-    try { livePx.port.postMessage({ want: { u: livePx.want.slice(0, i), opt: livePx.want.slice(i + 1) } }); } catch (e) { livePx.port = null; }
+    const [u, opt, more] = livePx.want.split("|");
+    try { livePx.port.postMessage({ want: { u, opt, more: more ? more.split(",") : [] } }); } catch (e) { livePx.port = null; }
   }
   setInterval(() => { if (livePx.port) try { livePx.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
   function liveOnMsg(m) {
-    if (!m || m.t !== "px" || m.u !== livePx.want.slice(0, livePx.want.indexOf("|"))) return;
-    Object.assign(livePx, { u: m.u, idx: m.idx > 0 ? m.idx : null, opt: m.opt || "", optPx: m.optPx > 0 ? m.optPx : null, at: Date.now() });
+    if (!m || m.t !== "px" || m.u !== livePx.want.split("|")[0]) return;
+    const ix = Object.fromEntries(Object.entries(m.ix && typeof m.ix === "object" ? m.ix : {}).filter(([k, v]) => AL_IDX.includes(k) && v > 0));
+    Object.assign(livePx, { u: m.u, idx: m.idx > 0 ? m.idx : null, opt: m.opt || "", optPx: m.optPx > 0 ? m.optPx : null, ix, at: Date.now() });
     renderSignal();
+    myAlCheck(); // here too, as a background tab's timers may run only once a minute
   }
   let touch = {}; // "index|strike" → { armed, side }
   function priceAlert() {
@@ -1902,6 +1931,117 @@
     fire(`${key}|${today}`, `${up ? "▲" : "▼"} ${u} ${p.toFixed(2)} broke the 15-min ${up ? "high" : "low"} ${lv} · look for ${up ? "CE" : "PE"}`, up,
       `Why: price went ${up ? "above" : "below"} the first 15 minutes' ${up ? "high" : "low"} (${lv}) and OI ${up ? "▲ bullish" : "▼ bearish"} agrees`);
   }
+  // =====================================================================
+  // My alerts (Alert button → small window): the user types an index spot price; it rings once when the price reaches or
+  // crosses it. Direction comes from where the price was when the alert was set (below → rings at or above it).
+  // Price: the same live index price as the other alerts for the panel's index, the Fyers stream for the other indexes
+  // (no API call). Works with the Kite tab in the background too. Kept in the browser until the user removes it; rung
+  // alerts are dropped the next day.
+  // =====================================================================
+  const AL_IDX = ["NIFTY", "BANKNIFTY", "SENSEX"], AL_MAX = 20;
+  const alBusy = new Set(); // ids this tab is ringing right now
+  let alKey = ""; // the list last drawn
+  const alOn = () => ui.loggedIn && host.style.display !== "none" && sessionOpen();
+  const myAlWant = () => (alOn() ? [...new Set(myAl.filter((a) => !a.rang).map((a) => a.u))] : []);
+  function alPrice(u) {
+    if (lastSnap?.underlying === u) { const p = indexPrice(); if (p > 0) return p; }
+    const p = livePx.ix[u];
+    return p > 0 && Date.now() - livePx.at < 60000 ? p : null;
+  }
+  // Read, change and save the list under one lock, so two Kite tabs never overwrite each other. fn returns the new list,
+  // or false to change nothing.
+  function myAlEdit(fn) {
+    return navigator.locks.request("palani-myalerts", async () => {
+      const { myAlerts } = await chrome.storage.local.get("myAlerts");
+      const next = fn(Array.isArray(myAlerts) ? myAlerts : []);
+      if (!next || gone) return false;
+      await chrome.storage.local.set({ myAlerts: next });
+      myAlLoad(next);
+      return true;
+    }).catch(() => false);
+  }
+  function myAlLoad(list) {
+    myAl = (Array.isArray(list) ? list : []).filter((a) => a && typeof a.id === "string" && AL_IDX.includes(a.u) && a.px > 0);
+    renderMyAl();
+    syncLive();
+  }
+  function renderMyAl() {
+    if (!ui.alOpen) return;
+    const key = JSON.stringify(myAl);
+    if (key !== alKey) { // drawn again only when the list changes, so a click on ✕ never misses
+      alKey = key;
+      const rows = [...myAl].sort((a, b) => !!a.rang - !!b.rang || AL_IDX.indexOf(a.u) - AL_IDX.indexOf(b.u) || a.px - b.px);
+      $("alList").innerHTML = rows.length ? rows.map((a) => {
+        const sub = a.rang ? `rang at ${hhmm(a.rang)}, price ${(+a.hit || a.px).toFixed(2)}`
+          : a.dir > 0 ? "rings at or above" : a.dir < 0 ? "rings at or below" : "sets its side when the price comes";
+        return `<div class="alrow${a.rang ? " rang" : ""}"><span class="alt"><b>${a.rang ? "✓" : a.dir > 0 ? "▲" : a.dir < 0 ? "▼" : "•"} ${esc(a.u)} ${esc(a.px)}</b>` +
+          `<span class="als">${esc(sub)}${a.rang ? "" : `<span data-now="${esc(a.u)}"></span>`}</span></span>` +
+          `<button class="ib x" data-al="${esc(a.id)}" aria-label="Remove alert">✕</button></div>`;
+      }).join("") : `<div class="msg">No alerts yet. Type a spot price and press Add.</div>`;
+    }
+    root.querySelectorAll("#alList [data-now]").forEach((el) => {
+      const p = alOn() ? alPrice(el.dataset.now) : null;
+      el.textContent = p > 0 ? ` · now ${p.toFixed(2)}` : "";
+    });
+  }
+  function alErr(t) { $("alErr").textContent = t; $("alErr").hidden = !t; }
+  async function myAlAdd() {
+    const u = $("alU").value, px = Math.round(parseFloat($("alPx").value.replace(/[, ]/g, "")) * 100) / 100;
+    if (!AL_IDX.includes(u)) return;
+    if (!(px > 0)) return alErr("Type a spot price, like 24500.");
+    const now = alPrice(u) ?? (lastSnap?.underlying === u && lastSnap.spot > 0 ? lastSnap.spot : null);
+    if (now && Math.abs(px - now) / now > 0.15) return alErr(`${px} is far from ${u} now (${now.toFixed(2)}). Check the index and price.`);
+    const left = myAl.filter((a) => !a.rang);
+    if (left.some((a) => a.u === u && a.px === px)) return alErr("This alert is already set.");
+    if (left.length >= AL_MAX) return alErr(`${AL_MAX} alerts at most. Remove one first.`);
+    alErr("");
+    const a = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), u, px,
+      dir: now ? (now < px ? 1 : -1) : 0, from: now || null, at: Date.now() }; // price already on it → -1, rings at once
+    if (await myAlEdit((list) => (list.filter((x) => !x.rang).length >= AL_MAX ? false : [...list, a]))) $("alPx").value = "";
+  }
+  $("alAdd").onclick = myAlAdd;
+  $("alPx").addEventListener("keydown", (e) => { if (e.key === "Enter") myAlAdd(); });
+  $("alPx").addEventListener("input", () => alErr(""));
+  $("alList").addEventListener("click", (e) => {
+    const id = e.target.closest?.("[data-al]")?.dataset.al;
+    if (id) myAlEdit((list) => list.filter((x) => x.id !== id));
+  });
+  function myAlCheck() {
+    if (!myAl.length || !alOn()) return;
+    for (const a of myAl) {
+      if (a.rang || alBusy.has(a.id)) continue;
+      const p = alPrice(a.u);
+      if (!(p > 0)) continue;
+      if (!a.dir) { // set while the price wasn't known (e.g. market closed): its side is where the price is now
+        a.dir = p < a.px ? 1 : -1; a.from = p;
+        const { id, dir } = a;
+        myAlEdit((list) => { const x = list.find((y) => y.id === id); if (!x || x.dir) return false; x.dir = dir; x.from = p; return list; });
+      }
+      if (a.dir > 0 ? p >= a.px : p <= a.px) myAlRing(a, p);
+    }
+  }
+  // Two Kite tabs may both see it: the first to mark it rung speaks; a visible tab gets a head start
+  async function myAlRing(a, p) {
+    alBusy.add(a.id);
+    if (document.hidden) await new Promise((r) => window.setTimeout(r, 1500));
+    const won = await myAlEdit((list) => {
+      const x = list.find((y) => y.id === a.id);
+      if (!x || x.rang) return false;
+      x.rang = Date.now(); x.hit = p;
+      return list;
+    });
+    alBusy.delete(a.id);
+    if (!won || gone) return;
+    const up = a.dir > 0;
+    beep(up);
+    toast(`🔔 ${up ? "▲" : "▼"} ${a.u} ${p.toFixed(2)} reached your alert ${a.px}`, up ? "up" : "dn",
+      `Your alert: ${a.u} at or ${up ? "above" : "below"} ${a.px}, set at ${hhmm(a.at)}${a.from ? ` when it was ${(+a.from).toFixed(2)}` : ""}. Rings only once.`, true);
+  }
+  chrome.storage.local.get("myAlerts").then(({ myAlerts }) => {
+    const list = Array.isArray(myAlerts) ? myAlerts : [], today = istDate();
+    myAlLoad(list);
+    if (list.some((a) => a?.rang && istDay(a.rang) !== today)) myAlEdit((l) => l.filter((a) => !(a?.rang && istDay(a.rang) !== today)));
+  });
   // =====================================================================
   // Scalp alert (Settings → Alerts, off by default): a fast move may be starting on the panel's index. On 1-min candles,
   // whatever chart is open, all of these at the same moment:
@@ -2178,6 +2318,7 @@
       gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
     }
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
+    if (ch.myAlerts) myAlLoad(ch.myAlerts.newValue);
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); renderSignal(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;
@@ -2201,6 +2342,8 @@
     syncLive();
     priceAlert();
     orbAlert();
+    myAlCheck();
+    renderMyAl();
     syncScalp();
     if (Date.now() >= nextAt) {
       nextAt = Date.now() + ui.intervalSec * 1000;

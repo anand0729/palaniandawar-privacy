@@ -1,13 +1,13 @@
 // Live prices for the Kite tab from the extension's one shared Fyers stream (fystream.js): the index price (for Signal's
-// 15 Min / Prev Day / Max pain readings and the support / resistance and 15-min alerts) and the price of the strike
-// Signal names. Without it these use the spot and option prices of the last OI refresh (30 s or more old).
+// 15 Min / Prev Day / Max pain readings and the support / resistance and 15-min alerts), the price of the strike
+// Signal names, and the other indexes the user's own price alerts (My alerts) are set on. Without it these use the spot and option prices of the last OI refresh (30 s or more old).
 // No REST call at all: index stream names are fixed, and an option's comes from its Fyers number in the option chain
 // the panel already has. The stream is not a REST call either, so nothing here uses the API limit.
 // Loaded by background.js after fystream.js, so it uses their marketOpen and fyUser, fyWant, FY_SEG, FY_NONE.
 
 const LIVE_INDEX = { NIFTY: "if|nse_cm|Nifty 50", BANKNIFTY: "if|nse_cm|Nifty Bank", SENSEX: "if|bse_cm|SENSEX" };
 const live = {
-  ports: new Map(),  // Kite tab port → { u, opt, idxTopic, optTopic } it wants
+  ports: new Map(),  // Kite tab port → { u, opt, idxTopic, optTopic, more, topics } it wants (more = My alerts' indexes)
   last: new Map(),   // topic → latest price
   dirty: new Set(), sendTimer: null, closeTimer: null,
 };
@@ -17,7 +17,7 @@ function liveOptTopic(tok) { // Fyers number of an F&O contract (e.g. 1011251216
 }
 function liveSync() {
   const wanted = [...live.ports.values()].filter(Boolean);
-  const topics = [...new Set(wanted.flatMap((w) => [w.idxTopic, w.optTopic]).filter(Boolean))];
+  const topics = [...new Set(wanted.flatMap((w) => w.topics))];
   for (const t of live.last.keys()) if (!topics.includes(t)) live.last.delete(t); // old prices are not sent later
   clearTimeout(live.closeTimer);
   if (topics.length && marketOpen()) return fyWant("live", topics);
@@ -26,7 +26,7 @@ function liveSync() {
 }
 fyUser("live", {
   tick(topic, vals, mult, prec) {
-    if (vals[0] === FY_NONE || ![...live.ports.values()].some((w) => w && (w.idxTopic === topic || w.optTopic === topic))) return;
+    if (vals[0] === FY_NONE || ![...live.ports.values()].some((w) => w?.topics.includes(topic))) return;
     const v = vals[0] / (10 ** prec * mult);
     if (live.last.get(topic) === v) return;
     live.last.set(topic, v);
@@ -42,16 +42,20 @@ fyUser("live", {
 function livePost(port) {
   const w = live.ports.get(port);
   if (!w) return;
-  try { port.postMessage({ t: "px", u: w.u, idx: live.last.get(w.idxTopic) ?? null, opt: w.opt, optPx: live.last.get(w.optTopic) ?? null }); } catch (e) { /* tab gone */ }
+  const ix = Object.fromEntries(w.more.map((u) => [u, live.last.get(LIVE_INDEX[u]) ?? null]));
+  try { port.postMessage({ t: "px", u: w.u, idx: live.last.get(w.idxTopic) ?? null, opt: w.opt, optPx: live.last.get(w.optTopic) ?? null, ix }); } catch (e) { /* tab gone */ }
 }
 function liveSend() {
   live.sendTimer = null;
-  for (const [port, w] of live.ports) if (w && (live.dirty.has(w.idxTopic) || live.dirty.has(w.optTopic))) livePost(port);
+  for (const [port, w] of live.ports) if (w?.topics.some((t) => live.dirty.has(t))) livePost(port);
   live.dirty.clear();
 }
 function liveWant(port, want) {
   const u = LIVE_INDEX[want?.u] ? want.u : null, opt = liveOptTopic(want?.opt) ? String(want.opt) : "";
-  live.ports.set(port, u ? { u, opt, idxTopic: LIVE_INDEX[u], optTopic: liveOptTopic(opt) } : null);
+  const more = [...new Set((Array.isArray(want?.more) ? want.more : []).filter((x) => Object.hasOwn(LIVE_INDEX, x)))];
+  const w = u ? { u, opt, idxTopic: LIVE_INDEX[u], optTopic: liveOptTopic(opt), more } : null;
+  if (w) w.topics = [...new Set([w.idxTopic, w.optTopic, ...more.map((x) => LIVE_INDEX[x])].filter(Boolean))];
+  live.ports.set(port, w);
   liveSync();
   livePost(port); // what is already known, at once
 }
