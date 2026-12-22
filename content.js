@@ -1002,15 +1002,22 @@
     .ln b{position:absolute;z-index:1;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
     .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{background:#7c4dcc}.ln.mp.sh b{left:250px}
-    .ln.al{border-top:1px solid #e5534b}.ln.al b{left:370px;background:#d0342c}
+    /* My alerts: red line, drag it up / down to move the alert, × removes it */
+    .ln.al{border-top:1px solid #e5534b;pointer-events:auto;cursor:ns-resize;touch-action:none}
+    .ln.al::before{content:"";position:absolute;left:0;right:0;top:-5px;height:9px}
+    .ln.al.drag{border-top-style:dashed}
+    .ln.al b{left:370px;display:flex;align-items:center;gap:4px;padding:0 2px 0 5px;background:#d0342c}
+    .alx{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:2px;cursor:pointer;font-size:12px;line-height:1;background:rgba(0,0,0,.25)}
+    .alx:hover{background:rgba(0,0,0,.6)}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
     .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}.gf.gs{opacity:.9}
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
         font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:3px}
     .gx:hover{background:#e5534b}.gb.sm .gx{top:-17px}
     #vw{position:absolute;overflow:hidden;display:none}#vw text{font:600 10px -apple-system,Segoe UI,Roboto,sans-serif;fill:#ff5fa8;stroke:rgba(0,0,0,.75);stroke-width:3px;paint-order:stroke}
-  </style><div id="ov"></div><div id="gp"></div><svg id="vw"></svg>`;
+  </style><div id="ov"></div><div id="al"></div><div id="gp"></div><svg id="vw"></svg>`;
   const ovEl = ovRoot.getElementById("ov"), gpEl = ovRoot.getElementById("gp"), vwEl = ovRoot.getElementById("vw");
+  const alEl = ovRoot.getElementById("al"); // My alerts' red lines: own layer, so redraws don't break a drag
   // Gap boxes the user closed with × ("symbol|timeframe|candle"), kept so they stay gone after a page reload
   let gapHidden = new Set();
   chrome.storage.local.get("gapHidden").then((v) => { gapHidden = new Set(v.gapHidden || []); drawOverlay(); });
@@ -1024,6 +1031,53 @@
     drawOverlay();
   });
   let geo = null, ovWanted = null, lastSrc = null, levels = null;
+  let ovScale = null, alDrag = null; // the index chart's price scale (last draw); the alert line being dragged
+  function ovPrice(y) { // screen y → price on the index chart (inverse of drawOverlay's yOf)
+    const s = ovScale;
+    if (!s) return NaN;
+    const f = (y - s.top) / s.height;
+    return s.log ? Math.exp(Math.log(s.to) - f * (Math.log(s.to) - Math.log(s.from))) : s.to - f * (s.to - s.from);
+  }
+  alEl.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const x = e.target.closest?.("[data-alx]");
+    if (x) { // × on the line: remove that alert
+      e.preventDefault(); e.stopPropagation();
+      const id = x.dataset.alx;
+      myAlEdit((list) => list.filter((a) => a.id !== id));
+      return;
+    }
+    const ln = e.target.closest?.(".ln.al");
+    if (!ln || !ovScale) return;
+    e.preventDefault(); e.stopPropagation(); // the chart underneath doesn't scroll while dragging
+    ln.setPointerCapture(e.pointerId);
+    const dy = e.clientY - parseFloat(ln.style.top);
+    alDrag = { id: ln.dataset.al, px: null };
+    ln.classList.add("drag");
+    const move = (ev) => {
+      const s = ovScale;
+      if (!s) return; // chart scale lost for a moment (e.g. chart reloading): keep the last spot
+      const y = Math.max(s.top, Math.min(s.top + s.height, ev.clientY - dy)), p = Math.round(ovPrice(y));
+      if (!(p > 0)) return;
+      ln.style.top = y.toFixed(1) + "px";
+      ln.querySelector(".alp").textContent = `Alert ${p}`;
+      alDrag.px = p;
+    };
+    const up = () => {
+      ln.removeEventListener("pointermove", move); ln.removeEventListener("pointerup", up); ln.removeEventListener("pointercancel", up);
+      const { id, px } = alDrag;
+      alDrag = null;
+      if (!px) return drawOverlay();
+      myAlEdit((list) => { // new price: its side is worked out again from where the index is now
+        const a = list.find((y) => y.id === id);
+        if (!a || a.rang || a.px === px) return false;
+        const now = alPrice(a.u);
+        Object.assign(a, { px, dir: now ? (now < px ? 1 : -1) : 0, from: now || null, at: Date.now() });
+        return list;
+      }).then((ok) => { if (!ok) drawOverlay(); });
+    };
+    ln.addEventListener("pointermove", move); ln.addEventListener("pointerup", up); ln.addEventListener("pointercancel", up);
+  });
   // Gap alert state (see "Gap alert" below): candles from the background, the selected chart's position from the bridge
   const gp = { on: false, name: "", port: null, want: "", res: null, geo: null, bars: [], kite: null, err: "", status: "", seen: null, seenSrc: "", shift: 0, shiftFor: "" };
 
@@ -1269,12 +1323,12 @@
     drawVwap();
     drawGap();
     const say = (t) => { note.textContent = t.replace(/^\s*·\s*/, ""); }; // its own item in the legend: no leading " · "
-    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; say(gapNote()); return; }
+    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; if (!alDrag) alEl.innerHTML = ""; ovScale = null; say(gapNote()); return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
     const why = !g || ok ? "" : g.ok ? "use normal/log scale" : g.reason; // only say something when it can't draw
     say((why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + vwapNote() + gapNote());
-    if (!ok) { ovEl.innerHTML = ""; return; }
+    if (!ok) { ovEl.innerHTML = ""; if (!alDrag) alEl.innerHTML = ""; ovScale = null; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
     const yOf = g.mode === 1 && from > 0
@@ -1287,9 +1341,14 @@
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     const maxW = width * 0.4, right = left + width;
     let html = "";
-    // My alerts still waiting, on this index: a red line at each price
-    const alLines = myAl.filter((a) => !a.rang && a.u === ovWanted).map((a) => ["al", "Alert", a.px]);
-    for (const [cls, name, price] of [...levelLines(), ...alLines]) {
+    // My alerts still waiting, on this index: a red line at each price (not redrawn while one is being dragged)
+    ovScale = { top, height, from, to, log: g.mode === 1 && from > 0 };
+    if (!alDrag) alEl.innerHTML = myAl.filter((a) => !a.rang && a.u === ovWanted).map((a) => {
+      const y = yOf(a.px);
+      return y < top || y > top + height ? "" : `<div class="ln al" data-al="${esc(a.id)}" style="left:${left}px;top:${y.toFixed(1)}px;width:${width}px">` +
+        `<b><span class="alp">Alert ${esc(a.px)}</span><span class="alx" data-alx="${esc(a.id)}" role="button" aria-label="Remove alert">×</span></b></div>`;
+    }).join("");
+    for (const [cls, name, price] of levelLines()) {
       const y = yOf(price);
       if (y < top || y > top + height) continue; // outside the visible price range
       html += `<div class="ln ${cls}" style="left:${left}px;top:${y.toFixed(1)}px;width:${width}px"><b>${name} ${price}</b></div>`;
