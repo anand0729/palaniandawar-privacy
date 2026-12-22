@@ -104,7 +104,6 @@
     .alrow{display:flex;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid #2c2c32;font-variant-numeric:tabular-nums}
     .alrow .alt{flex:1;min-width:0}.alrow .als{display:block;font-size:10px;color:#888}
     .alrow.rang .alt{color:#888}
-    .alnote{font-size:10px;color:#888;margin-top:6px;line-height:1.4}
     .cl{font-size:15px;line-height:1;padding:2px 8px;border-color:transparent;background:none;color:#a8a8b0}
     .cl:hover{background:#e5534b;border-color:#e5534b;color:#fff}
     .view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -391,8 +390,6 @@
         <input id="alPx" inputmode="decimal" autocomplete="off" placeholder="Spot price" aria-label="Alert price"><button id="alAdd">Add</button></div>
       <div class="alerr" id="alErr" hidden></div>
       <div id="alList"></div>
-      <div class="alnote">Rings once when the index spot price reaches or crosses your price, then stays here as rung until you remove it.
-        Market hours, while logged in to Fyers and a Kite tab is open (it can be in the background). Click the Kite page once after it loads, so Chrome lets it play sound.</div>
     </div></div>
   </div>
   <div class="p win" id="wIN" hidden>
@@ -1005,6 +1002,7 @@
     .ln b{position:absolute;z-index:1;bottom:1px;left:6px;font:600 10px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#9a6f12;border-radius:3px;padding:0 4px;white-space:nowrap}
     .ln.or b{left:130px;background:#2563b0}
     .ln.mp{border-top:1px dotted #b58cff}.ln.mp b{background:#7c4dcc}.ln.mp.sh b{left:250px}
+    .ln.al{border-top:1px solid #e5534b}.ln.al b{left:370px;background:#d0342c}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
     .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}.gf.gs{opacity:.9}
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
@@ -1220,7 +1218,7 @@
   function overlayWanted() {
     // independent of the AVG window, so the chart keeps its OI levels
     // any chart page will do: the bridge finds the index chart, even when another chart of a split layout is selected
-    return ui.loggedIn && (ui.chartOi || linesOn() || volFeedOn()) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
+    return ui.loggedIn && (ui.chartOi || linesOn() || volFeedOn() || myAl.some((a) => !a.rang)) && host.style.display !== "none" && lastSnap && currentInstrument() ? lastSnap.underlying : null;
   }
   let ovVol = false;
   function syncOverlay() {
@@ -1289,7 +1287,9 @@
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));
     const maxW = width * 0.4, right = left + width;
     let html = "";
-    for (const [cls, name, price] of levelLines()) {
+    // My alerts still waiting, on this index: a red line at each price
+    const alLines = myAl.filter((a) => !a.rang && a.u === ovWanted).map((a) => ["al", "Alert", a.px]);
+    for (const [cls, name, price] of [...levelLines(), ...alLines]) {
       const y = yOf(price);
       if (y < top || y > top + height) continue; // outside the visible price range
       html += `<div class="ln ${cls}" style="left:${left}px;top:${y.toFixed(1)}px;width:${width}px"><b>${name} ${price}</b></div>`;
@@ -2024,6 +2024,7 @@
     myAl = (Array.isArray(list) ? list : []).filter((a) => a && typeof a.id === "string" && AL_IDX.includes(a.u) && a.px > 0);
     renderMyAl();
     syncLive();
+    syncOverlay(); // red alert lines on the index chart
   }
   function renderMyAl() {
     if (!ui.alOpen) return;
