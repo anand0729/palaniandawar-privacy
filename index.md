@@ -10,7 +10,7 @@ public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
 Interest panel, optional Open Interest bars (with the added or removed
 Open Interest marked on them), price lines and futures
-volume bars and a VWAP line drawn on the Kite index chart, sound alerts, and a small share-averaging calculator
+volume bars and a VWAP line drawn on the Kite index chart, sound alerts (including price alerts the user sets), and a small share-averaging calculator
 window.
 
 The extension is an independent utility. It is not affiliated with,
@@ -107,8 +107,13 @@ From Fyers (using the user's own Fyers API app and login):
     price of the option strike it names (identified by its Fyers number
     from the option chain already fetched), both from the Fyers live
     data stream; kept in memory only
+-   While the user has price alerts of their own set (My alerts), in
+    market hours while logged in to Fyers and a Kite tab is open (it can
+    be in the background): the live price of each index those alerts are
+    set on (NIFTY, BANKNIFTY or SENSEX), from the Fyers live data stream;
+    kept in memory only
 
-The Volume and VWAP buttons, the gap alert, the scalp alert and these live prices share one live
+The Volume and VWAP buttons, the gap alert, the scalp alert, My alerts and these live prices share one live
 data stream: the extension never opens more than one connection to
 Fyers' data server.
 
@@ -180,6 +185,12 @@ The extension uses the accessed information only to:
     chooses the sound and how long it plays, and can try it, in Settings.
     The sounds are made inside the browser; nothing is downloaded, and the
     microphone is not used
+-   My alerts: the user types an index (NIFTY, BANKNIFTY or SENSEX) and
+    a spot price in the panel's Alert window. When the live index price
+    reaches or crosses that price, the extension plays the chosen sound
+    and shows a message, once. Each alert stays in the browser until the
+    user removes it; alerts that already rang are removed the next day.
+    Nothing is sent anywhere and no order is placed
 -   Each alert message also says, in one short line, why it rang (for
     example, the strike with the highest Put or Call Open Interest)
 -   Offer a paper trade box on Kite chart pages, shown only when the user
@@ -214,6 +225,7 @@ day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether the Volume button, the VWAP button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
@@ -276,7 +288,7 @@ only while the user is logged in, and only when:
     changes
 -   in market hours, the one live data stream to Fyers stays open while
     the Volume or VWAP button, the gap alert, the scalp alert, the support / resistance alert,
-    the 15-min breakout alert or the Signal window needs it, and closes
+    the 15-min breakout alert, My alerts or the Signal window needs it, and closes
     about 20 seconds after none does, the market closes, or the user
     logs out of Fyers; prices from the stream make no API requests
 
@@ -322,8 +334,8 @@ Each logout removes the saved token, option chain and Open Interest
 data and price lines, closes the live data stream, drops the futures
 volume candles and the gap alert candles, and clears Fyers login cookies and site data in the
 browser so the next login starts fresh. Settings, including the Fyers
-App ID and Secret ID, the settings password hash, the times of the
-latest alerts, calculator inputs, window positions and sizes, and the last
+App ID and Secret ID, the settings password hash, the user's own price
+alerts, the times of the latest alerts, calculator inputs, window positions and sizes, and the last
 measured futures price gaps are kept. If the user resets a forgotten settings password, the extension
 logs out of Fyers and Kite Connect and also erases the Fyers App ID,
 Secret ID, the Kite Connect API key and secret, and the password hash
