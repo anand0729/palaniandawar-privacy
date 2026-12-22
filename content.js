@@ -135,7 +135,7 @@
     .msg{padding:14px 10px;text-align:center;color:#ccc}
     .leg{display:flex;gap:10px;padding:6px 9px;border-top:1px solid #333;color:#aaa;flex-wrap:wrap}
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
-    .ce{background:#e5534b}.pe{background:#46c768}
+    .ce{background:#df5a53}.pe{background:#3fb867}
     .min .view{display:none!important}
     .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
@@ -154,9 +154,11 @@
 
     .sum{color:#aaa;font-size:11px;line-height:1.5}
     .sum b{color:#e6e6e6;font-weight:600}
+    .nw{white-space:nowrap;margin-right:10px} /* S, R, MP: each stays whole, spaced instead of " · " so no dot hangs at a line end */
 
     /* OI vertical */
-    .vwrap{position:relative;display:flex;align-items:flex-end;gap:4px;height:210px;padding:14px 10px 0;border-bottom:1px solid #444}
+    .vwrap{position:relative;display:flex;align-items:flex-end;gap:4px;height:210px;padding:14px 10px 0;border-bottom:1px solid #444;
+       background:linear-gradient(to top,rgba(255,255,255,.06) 1px,transparent 1px) left bottom/100% 25%} /* faint guide lines */
     .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:1px;height:100%;min-width:14px}
     .vb{width:45%;max-width:18px;border-radius:2px 2px 0 0;position:relative;min-height:1px}
     .vb .inc{left:0;right:0;top:0}
@@ -271,7 +273,8 @@
     :host(.lt) #m1,:host(.lt) .info,:host(.lt) .sum,:host(.lt) .leg,:host(.lt) .msg,:host(.lt) #wTO .bar,:host(.lt) .altp,
     :host(.lt) .sgv .sub,:host(.lt) .sgt td:nth-child(2),:host(.lt) .ppres,:host(.lt) .toast .why{color:#5f6670}
     :host(.lt) .sum b,:host(.lt) .altp b{color:#1f2328}
-    :host(.lt) .vwrap{border-bottom-color:#d0d4da}
+    :host(.lt) .vwrap{border-bottom-color:#d0d4da;background-image:linear-gradient(to top,rgba(0,0,0,.07) 1px,transparent 1px)}
+    :host(.lt) .ce{background:#e5625b}:host(.lt) .pe{background:#43b66a}
     :host(.lt) .vlabels span{color:#5f6670}:host(.lt) .vlabels span:hover{color:#000}
     :host(.lt) .vlabels span.atm{color:#b7791f}:host(.lt) .vlabels span.lsup{color:#1e9e4f}:host(.lt) .vlabels span.lres{color:#d0342c}
     :host(.lt) .vlabels span.lmp,:host(.lt) .mp{color:#7c4dcc}
@@ -532,6 +535,7 @@
   $("tAL").onclick = () => toggleWin("AL");
   $("thm").onclick = () => { ui.light = !ui.light; chrome.storage.local.set({ panelTheme: ui.light ? "light" : "dark" }); applyLook(); };
   root.addEventListener("click", (e) => {
+    if (e.detail) e.target.closest?.("button")?.blur(); // mouse click: drop focus so no ring stays (Enter / Space keep it)
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
   });
@@ -876,10 +880,10 @@
     const all = snap.rows;
     $("iNow").innerHTML = `<tr><td colspan="4">Waiting for the next update…</td></tr>`;
     oiBias = null;
-    let html = `<div><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})` +
-               ` · <span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})` +
-               (snap.maxPain != null ? ` · <span class="mp">MP</span> <b>${snap.maxPain}</b>` : "") +
-               `&ensp;${scalpHtml(snap)}</div>`;
+    let html = `<div><span class="nw"><span class="g">S</span> <b>${sup?.strike ?? "–"}</b> (${fmt(sup?.pe?.oi || 0)})</span>` +
+               `<span class="nw"><span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})</span>` +
+               (snap.maxPain != null ? `<span class="nw"><span class="mp">MP</span> <b>${snap.maxPain}</b></span>` : "") +
+               `${scalpHtml(snap)}</div>`;
     if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
     let bp = null, bc = null, sumP = 0, sumC = 0, tot = 0;
     for (const r of all) {
@@ -1147,16 +1151,12 @@
       on = true;
     }
     cx.strokeStyle = "#2196f3"; cx.lineWidth = 1.5; cx.stroke();
-    const lastB = seen[seen.length - 1][0], lastMa = ma.get(lastB[0]);
+    const lastB = seen[seen.length - 1][0]; // the MA line has no text label on the chart (user asked)
     const name = vol.sym.replace(/^[A-Z]+:/, "") || "FUT";
     cx.font = "600 10px -apple-system,Segoe UI,Roboto,sans-serif";
     cx.fillStyle = "rgba(255,255,255,.75)";
     const label = `Vol ${name} ${fmt(lastB[1])}`;
     cx.fillText(label + (vol.status === "live" ? " · live" : ""), 4, 10);
-    if (lastMa != null) {
-      cx.fillStyle = "#2196f3";
-      cx.fillText(`MA ${VOL_MA} ${fmt(Math.round(lastMa))}`, 4 + cx.measureText(label + (vol.status === "live" ? " · live" : "") + "  ").width, 10);
-    }
   }
 
   // ---- VWAP line: session VWAP of the same futures candles (no extra call), moved by the futures − index price gap ----
@@ -1266,11 +1266,12 @@
     drawVol();
     drawVwap();
     drawGap();
-    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; note.textContent = gapNote(); return; }
+    const say = (t) => { note.textContent = t.replace(/^\s*·\s*/, ""); }; // its own item in the legend: no leading " · "
+    if (!ovWanted || !lastSnap) { ovEl.innerHTML = ""; say(gapNote()); return; }
     const g = geo;
     const ok = g?.ok && isFinite(g.from) && isFinite(g.to) && g.to !== g.from && g.mode !== 2 && g.mode !== 3;
     const why = !g || ok ? "" : g.ok ? "use normal/log scale" : g.reason; // only say something when it can't draw
-    note.textContent = (why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + vwapNote() + gapNote();
+    say((why ? ` · on chart: ${why}` : "") + (ui.chartVol && vol.note ? ` · volume: ${vol.note}` : "") + vwapNote() + gapNote());
     if (!ok) { ovEl.innerHTML = ""; return; }
     const { from, to, top, left, width, height } = g;
     const L = (x) => Math.log(x);
