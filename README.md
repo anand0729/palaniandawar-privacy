@@ -31,7 +31,7 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon opens a 
 
 ## OI view
 - Green = Put OI, red = Call OI. The blue dashed line is spot; the ATM strike is in yellow.
-- Striped part = OI added, dashed outline = OI removed, over the window you pick (3 min … 1 hr, default 3 min, or full day = vs the previous day's close).
+- Striped part = OI added, dashed outline on top of the bar (same width as the bar) = OI removed, over the window you pick (3 min … 1 hr, default 3 min, or full day = vs the previous day's close).
 - Strike labels in green / red = highest Put OI (support) / highest Call OI (resistance); both are also named in the line above the chart.
 - **MP** (purple) = max pain: the strike where option buyers together would lose the most if expiry closed there, worked out from ATM ± 20 strikes of the same Fyers call (no extra call). Shown in the line above the chart, as a purple strike label, and (with **Chart** on) as a dotted purple line on the Kite index chart, with its label at the left (moved right only when a Prev H/L label is at the same height). A hint, not a rule.
 - Click a strike to open that option in the selected Kite chart (split layouts too): left half of the bars = Put, right half = Call. Click the strike number to choose PE or CE.

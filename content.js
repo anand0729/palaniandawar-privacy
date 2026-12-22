@@ -162,7 +162,7 @@
     .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:1px;height:100%;min-width:14px}
     .vb{width:45%;max-width:18px;border-radius:2px 2px 0 0;position:relative;min-height:1px}
     .vb .inc{left:0;right:0;top:0}
-    .vb .dec{left:-1px;right:-1px;bottom:100%;border-bottom:none}
+    .vb .dec{box-sizing:border-box;left:0;right:0;bottom:100%;border-bottom:none} /* same width as the bar, no overhang */
     .vlabels{display:flex;gap:4px;padding:2px 10px 3px}
     .vlabels span{flex:1;min-width:14px;text-align:center;font-size:10px;color:#bbb;writing-mode:vertical-rl;transform:rotate(180deg);height:32px}
     .vlabels span.atm{color:#ffd54f;font-weight:600}
