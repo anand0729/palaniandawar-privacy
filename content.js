@@ -218,7 +218,7 @@
     #drag{flex-wrap:wrap;gap:5px 5px;padding:4px 4px 5px 8px}
     #drag b{font-size:12.5px}.p:not(.out) #drag b{flex:0 0 auto}
     #m1{flex:1 1 0;min-width:0;color:#aaa;font-size:10.5px;line-height:1.25}
-    #m1 b{color:#e6e6e6;font-weight:600;font-size:inherit;min-width:0}:host(.lt) #m1 b{color:#1f2328}#m1 .sep{font-style:normal;margin:0 2px;opacity:.6}.p.out #m1{display:none}
+    #m1 b{color:#e6e6e6;font-weight:600;font-size:inherit;min-width:0}:host(.lt) #m1 b{color:#1f2328}#m1 .sep{font-style:normal;margin:0 4px;opacity:.6}.p.out #m1{display:none}
     .acts{display:flex;align-items:center}
     .tools{order:9;flex:0 0 auto;width:0;min-width:calc(100% - 4px);display:flex;flex-wrap:wrap;gap:5px}
     .grp{flex:1 1 auto;display:flex;padding:1px;gap:1px;background:#1c1c20;border:1px solid #3a3a40;border-radius:7px}
@@ -941,10 +941,9 @@
     if (cur) exp.value = cur.ts;
 
     // wraps only between the parts
-    // spot first as a bold number, then PCR and VIX: short enough to sit on the title line
-    $("m1").innerHTML = `<span style="white-space:nowrap"><b>${esc(snap.spot ?? "–")}</b></span>` +
-      [`PCR ${pcrText(snap, history)}`, ...(snap.vix ? [`VIX ${vixText(snap, history)}`] : [])]
-        .map((x) => `<i class="sep">·</i><span style="white-space:nowrap">${esc(x)}</span>`).join("");
+    // PCR and VIX on the title line (the spot price shows on the bars' dashed blue line, not here)
+    $("m1").innerHTML = [`PCR ${pcrText(snap, history)}`, ...(snap.vix ? [`VIX ${vixText(snap, history)}`] : [])]
+      .map((x) => `<span style="white-space:nowrap">${esc(x)}</span>`).join(`<i class="sep">·</i>`);
     marketClosed = status?.status === "market_closed";
     lastAt = snap.at;
     paintClock();
