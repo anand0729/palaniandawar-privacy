@@ -9,7 +9,7 @@ A floating OI panel on kite.zerodha.com, plus two small windows you open from it
 - **Alert** button: opens **My alerts**, where you set your own index price alerts by hand.
 - **Chart** button (blue = on): draws the OI bars on the Kite index chart.
 
-Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
+At the normal panel width all header buttons sit on one line (a narrower panel wraps them to two). Each window has its own × to close and can be dragged by its title. Positions, open windows and the minimised state are remembered.
 
 This replaces both *Kite OI Overlay* and *Kite Avg Calculator Overlay*. Remove those two from `chrome://extensions` so you don't get duplicate panels.
 

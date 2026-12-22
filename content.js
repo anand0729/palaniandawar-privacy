@@ -216,7 +216,7 @@
     .acts{display:flex;align-items:center}
     .tools{order:9;flex:0 0 auto;width:0;min-width:calc(100% - 4px);display:flex;flex-wrap:wrap;gap:5px}
     .grp{flex:1 1 auto;display:flex;padding:1px;gap:1px;background:#1c1c20;border:1px solid #3a3a40;border-radius:7px}
-    .grp .tab{flex:1 1 auto;height:21px;padding:0 5px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap}
+    .grp .tab{flex:1 1 auto;height:21px;padding:0 3px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap;font-size:10.5px} /* small enough that both groups fit on one line at the normal width */
     .grp .tab:hover{background:#34343b;color:#fff}
     .grp .tab.on,.grp .tab.on:hover{background:#387ed1;color:#fff}
     .ic{display:flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:0;background:none;color:#a8a8b0}
