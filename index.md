@@ -310,10 +310,10 @@ the extension first tries this same official login once in a hidden
 window; it only works if
 Kite lets it through without asking (for example, when the user is
 already logged in on the Kite website), and it is not tried again that
-day after the user clicks Kite logout. The extension never sees the
+day after the user logs out of Kite Connect in the settings page. The extension never sees the
 user's Kite password. The returned access token is stored only in the browser, is removed at
-midnight India time, and can be removed earlier with the Kite logout
-button.
+midnight India time, and can be removed earlier with the Log out
+button under Kite Connect in the settings page.
 
 For Fyers, the user logs in on the official Fyers login page, opened
 through Chrome's built-in sign-in window. The extension never sees the
