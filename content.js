@@ -215,16 +215,17 @@
     #use{flex:0 0 3px;height:3px;background:#2a2a30}#use i{display:block;height:100%;width:0;background:#e5534b;transition:width .3s}
 
     /* Header: name + window icons on top, buttons in two groups below */
-    #drag{flex-wrap:wrap;gap:5px 8px;padding:4px 4px 5px 8px}
-    #drag b{font-size:13px}.p:not(.out) #drag b{flex:0 0 auto}
-    #m1{flex:1 1 0;min-width:0;color:#aaa;font-size:11px;line-height:1.25}.p.out #m1{display:none}
+    #drag{flex-wrap:wrap;gap:5px 5px;padding:4px 4px 5px 8px}
+    #drag b{font-size:12.5px}.p:not(.out) #drag b{flex:0 0 auto}
+    #m1{flex:1 1 0;min-width:0;color:#aaa;font-size:10.5px;line-height:1.25}
+    #m1 b{color:#e6e6e6;font-weight:600;font-size:inherit;min-width:0}:host(.lt) #m1 b{color:#1f2328}#m1 .sep{font-style:normal;margin:0 2px;opacity:.6}.p.out #m1{display:none}
     .acts{display:flex;align-items:center}
     .tools{order:9;flex:0 0 auto;width:0;min-width:calc(100% - 4px);display:flex;flex-wrap:wrap;gap:5px}
     .grp{flex:1 1 auto;display:flex;padding:1px;gap:1px;background:#1c1c20;border:1px solid #3a3a40;border-radius:7px}
     .grp .tab{flex:1 1 auto;height:21px;padding:0 3px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap;font-size:10.5px} /* small enough that both groups fit on one line at the normal width */
     .grp .tab:hover{background:#34343b;color:#fff}
     .grp .tab.on,.grp .tab.on:hover{background:#387ed1;color:#fff}
-    .ic{display:flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:0;background:none;color:#a8a8b0}
+    .ic{display:flex;align-items:center;justify-content:center;min-width:21px;height:22px;padding:0 4px;border:0;background:none;color:#a8a8b0}
     .ic:hover{background:#3a3a42;color:#fff}
     #out:hover{background:#e5534b;color:#fff}
     button:focus,select:focus{outline:none}button:focus-visible,select:focus-visible{outline:2px solid #387ed1;outline-offset:1px}
@@ -940,8 +941,10 @@
     if (cur) exp.value = cur.ts;
 
     // wraps only between the parts
-    $("m1").innerHTML = [`Spot ${snap.spot ?? "–"}`, `PCR ${pcrText(snap, history)}`, ...(snap.vix ? [`VIX ${vixText(snap, history)}`] : [])]
-      .map((x) => `<span style="white-space:nowrap">${esc(x)}</span>`).join(" · ");
+    // spot first as a bold number, then PCR and VIX: short enough to sit on the title line
+    $("m1").innerHTML = `<span style="white-space:nowrap"><b>${esc(snap.spot ?? "–")}</b></span>` +
+      [`PCR ${pcrText(snap, history)}`, ...(snap.vix ? [`VIX ${vixText(snap, history)}`] : [])]
+        .map((x) => `<i class="sep">·</i><span style="white-space:nowrap">${esc(x)}</span>`).join("");
     marketClosed = status?.status === "market_closed";
     lastAt = snap.at;
     paintClock();
