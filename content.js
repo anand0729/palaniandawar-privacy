@@ -50,7 +50,9 @@
   ];
 
   const svg = (d) => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${d}"/></svg>`;
-  const ICON = { min: svg("M5 12h14"), max: svg("M5 5h14v14H5z"), out: svg("M12 3v9M6.5 6.8a8 8 0 1 0 11 0") };
+  const ICON = { min: svg("M5 12h14"), max: svg("M5 5h14v14H5z"), out: svg("M12 3v9M6.5 6.8a8 8 0 1 0 11 0"),
+    sun: svg("M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"),
+    moon: svg("M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z") };
 
   root.innerHTML = `
   <style>
@@ -246,6 +248,54 @@
     .ppls{font-size:10px;color:#888;min-width:22px;white-space:nowrap}
     .ppres{font-size:11px;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
     .ppres b{font-size:12px}.ppres .g{color:#46c768}.ppres .r{color:#e5534b}
+    /* Light theme (sun / moon button in the header): same layout, light colours. :host(.lt) is set on the panel's host. */
+    :host(.lt) .p{color:#1f2328;border-color:#d0d4da;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    :host(.lt) .h{background:#f2f3f5}
+    :host(.lt) .h,:host(.lt) .bar,:host(.lt) .leg,:host(.lt) .altp,:host(.lt) .sgv,:host(.lt) .sgpick,:host(.lt) #toChart,:host(.lt) .tonote{border-color:#e1e4e8}
+    :host(.lt) button,:host(.lt) select{color:#1f2328;background:#eef0f3;border-color:#cfd3d9}
+    :host(.lt) button:hover{background:#e1e4e8}
+    :host(.lt) .tab.on{background:#387ed1;border-color:#387ed1;color:#fff}
+    :host(.lt) .grp{background:#f1f3f5;border-color:#d6d9de}
+    :host(.lt) .grp .tab{background:none;color:#4a5058}
+    :host(.lt) .grp .tab:hover{background:#e1e4e8;color:#000}
+    :host(.lt) .grp .tab.on,:host(.lt) .grp .tab.on:hover{background:#387ed1;color:#fff}
+    :host(.lt) .ic,:host(.lt) .cl,:host(.lt) .ib{background:none;color:#5f6670}:host(.lt) .cl{border-color:transparent}
+    :host(.lt) .ic:hover{background:#e1e4e8;color:#000}
+    :host(.lt) .cl:hover,:host(.lt) #out:hover{background:#e5534b;color:#fff}
+    :host(.lt) .ib{color:#2563b0}:host(.lt) .ib.x{color:#d0342c}
+    :host(.lt) #inf.on{background:#387ed1;color:#fff}
+    :host(.lt) #in{background:#387ed1;border-color:#387ed1;color:#fff}
+    :host(.lt) #vOI .bar select{background-color:#fff;border-color:#cfd3d9}
+    :host(.lt) #vOI .bar .tab{background-color:#fff;border-color:#cfd3d9}
+    :host(.lt) #vOI .bar .tab.on{background:#387ed1;border-color:#387ed1;color:#fff}
+    :host(.lt) #m1,:host(.lt) .info,:host(.lt) .sum,:host(.lt) .leg,:host(.lt) .msg,:host(.lt) #wTO .bar,:host(.lt) .altp,
+    :host(.lt) .sgv .sub,:host(.lt) .sgt td:nth-child(2),:host(.lt) .ppres,:host(.lt) .toast .why{color:#5f6670}
+    :host(.lt) .sum b,:host(.lt) .altp b{color:#1f2328}
+    :host(.lt) .vwrap{border-bottom-color:#d0d4da}
+    :host(.lt) .vlabels span{color:#5f6670}:host(.lt) .vlabels span:hover{color:#000}
+    :host(.lt) .vlabels span.atm{color:#b7791f}:host(.lt) .vlabels span.lsup{color:#1e9e4f}:host(.lt) .vlabels span.lres{color:#d0342c}
+    :host(.lt) .vlabels span.lmp,:host(.lt) .mp{color:#7c4dcc}
+    :host(.lt) .col[data-k]:hover{background:rgba(0,0,0,.05)}
+    :host(.lt) .dec{border-color:rgba(0,0,0,.5)}
+    :host(.lt) .vspot{border-left-color:#0284c7}:host(.lt) .vspot i{color:#0284c7}
+    :host(.lt) .g,:host(.lt) .ppres .g{color:#1e9e4f}:host(.lt) .r,:host(.lt) .ppres .r{color:#d0342c}
+    :host(.lt) input{color:#1f2328;background:#fff;border-color:#cfd3d9}
+    :host(.lt) input[readonly]{background:#f2f3f5;border-color:#dcdfe4}
+    :host(.lt) tr.ord input{background:#fff6e0;border-color:#e5c77a}
+    :host(.lt) tr.hold input,:host(.lt) .res .big{color:#2563b0}
+    :host(.lt) .res{background:#f6f7f9;border-color:#e1e4e8}
+    :host(.lt) #use{background:#e6e8eb}
+    :host(.lt) .sgmeter{background:linear-gradient(90deg,#e5534b,#dfe2e6 40%,#dfe2e6 60%,#46c768)}:host(.lt) .sgmeter i{background:#1f2328}
+    :host(.lt) .sgt td,:host(.lt) #toBody td,:host(.lt) .ibody td,:host(.lt) .alrow{border-bottom-color:#eceef1}
+    :host(.lt) .ibody th{border-bottom-color:#d0d4da}
+    :host(.lt) #toBody th{background:#f2f3f5}:host(.lt) #toBody tr.now td{background:#eef0f3}
+    :host(.lt) #wIN{background:#fff!important}
+    :host(.lt) #pick{background:#fff;border-color:#cfd3d9}:host(.lt) #pick button{background:#eef0f3}:host(.lt) #pick .ce{color:#d0342c}:host(.lt) #pick .pe{color:#1e9e4f}
+    :host(.lt) .toast{color:#1f2328;background:#fff;border-color:#d0d4da #d0d4da #d0d4da #e0a82e;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    :host(.lt) .toast.up{border-left-color:#22b45e}:host(.lt) .toast.dn{border-left-color:#e5534b}:host(.lt) .toast .tx:hover{color:#000}
+    :host(.lt) .pp{color:#1f2328;background:rgba(255,255,255,.97);border-color:#d0d4da;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+    :host(.lt) #ppLot{color:#1f2328;background:#fff;border-color:#cfd3d9}
+    :host(.lt) #ppBuy{background:#387ed1;border-color:#387ed1;color:#fff}
   </style>
   <div class="p" id="p">
     <div class="h" id="drag"><b id="title">OI</b><span id="m1"></span>
@@ -267,6 +317,7 @@
       </div>
       <div class="acts">
         <button id="in" aria-label="Login with Fyers"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9 17l5-5-5-5M14 12H3"/></svg></button>
+        <button id="thm" class="ic" aria-label="Light or dark panel"></button>
         <button id="ref" class="ic" aria-label="Refresh now"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 3v6h-6M3 21v-6h6M20.5 9A9 9 0 0 0 5.6 5.6L3 8M3.5 15a9 9 0 0 0 14.9 3.4L21 16"/></svg></button>
         <button id="inf" class="ic" aria-label="Help"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.01"/></svg></button>
         <button id="min" class="ic" aria-label="Minimise / restore"></button>
@@ -373,7 +424,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false,
+  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let lastSnap = null, lastHistory = null, oiTitle = "OI";
@@ -395,7 +446,9 @@
   }
   function applyLook() {
     const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
-    root.querySelectorAll(".p").forEach((el) => (el.style.background = `rgba(24,24,27,${op})`));
+    host.classList.toggle("lt", ui.light);
+    $("thm").innerHTML = ui.light ? ICON.moon : ICON.sun; // shows the look you switch to
+    root.querySelectorAll(".p").forEach((el) => (el.style.background = `rgba(${ui.light ? "255,255,255" : "24,24,27"},${op})`));
     // Logged out: only a small header with AVG and the login icon (opens up while logging in)
     const shut = !ui.loggedIn && !ui.loggingIn;
     p.classList.toggle("out", !ui.loggedIn);
@@ -477,6 +530,7 @@
   $("tTO").onclick = () => toggleWin("TO");
   $("tSG").onclick = () => toggleWin("SG");
   $("tAL").onclick = () => toggleWin("AL");
+  $("thm").onclick = () => { ui.light = !ui.light; chrome.storage.local.set({ panelTheme: ui.light ? "light" : "dark" }); applyLook(); };
   root.addEventListener("click", (e) => {
     const c = e.target.closest?.("[data-close]");
     if (c) toggleWin(c.dataset.close, false);
@@ -494,7 +548,7 @@
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -526,6 +580,7 @@
     if (v.alertSecs) ui.alertSecs = +v.alertSecs;
     if (v.panelSize) ui.size = v.panelSize;
     ui.compact = !!v.panelCompact;
+    ui.light = v.panelTheme === "light";
     applyLook();
     keepOnScreen();
     onShown("oi"); onShown("AV"); onShown("TO"); onShown("SG"); onShown("AL");
@@ -2321,6 +2376,7 @@
     if (ch.myAlerts) myAlLoad(ch.myAlerts.newValue);
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); renderSignal(); }
     if (ch.opacity) ui.opacity = +ch.opacity.newValue;
+    if (ch.panelTheme) { ui.light = ch.panelTheme.newValue === "light"; applyLook(); } // other Kite tabs follow
     if (ch.alertSound) ui.alertSound = ch.alertSound.newValue;
     if (ch.alertSecs) ui.alertSecs = +ch.alertSecs.newValue;
     if (ch.intervalSec) { ui.intervalSec = +ch.intervalSec.newValue; nextAt = Date.now() + ui.intervalSec * 1000; }
