@@ -1696,18 +1696,18 @@
     $("aSym").textContent = av.tracked?.sym || "Open an option or stock chart";
     avgCalc();
   }
-  // Kite Connect login state: button under the calculator
+  // Kite Connect login: button under the calculator, only while not logged in (Kite logout is in Settings → Connections)
   function kiteButton() {
     const b = $("aKite");
-    b.hidden = false;
-    b.textContent = kiteOn ? "Kite logout" : "Kite login";
+    b.hidden = kiteOn;
+    b.textContent = "Kite login";
   }
   $("aKite").onclick = async () => {
     const b = $("aKite");
-    if (b.disabled) return;
+    if (b.disabled || kiteOn) return;
     b.disabled = true;
-    $("aSt").textContent = kiteOn ? "" : "Finish the login in the Kite window…";
-    const r = await send(kiteOn ? "kiteLogout" : "kiteLogin");
+    $("aSt").textContent = "Finish the login in the Kite window…";
+    const r = await send("kiteLogin");
     b.disabled = false;
     $("aSt").textContent = r && !r.ok && !r.cancelled ? "⚠ " + r.error : "";
     kiteButton();

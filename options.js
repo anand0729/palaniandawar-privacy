@@ -58,7 +58,15 @@ async function status() {
     $(id).className = "st" + (n < 2 ? "" : on ? " on" : " off");
     $(id).lastElementChild.textContent = n < 2 ? "Not set up" : on ? "Connected" : "Not logged in";
   }
+  $("kOutRow").hidden = !(v.kiteToken && v.kiteDate === today); // Kite logout lives here, not in the AVG window
 }
+// Ends the Kite Connect login now (it also ends by itself at midnight); no hidden auto-login again today
+$("kOut").onclick = async () => {
+  $("kOut").disabled = true;
+  try { await chrome.runtime.sendMessage({ type: "kiteLogout" }); } catch (e) { /* background busy: status shows the truth */ }
+  $("kOut").disabled = false;
+  status();
+};
 
 $("save").onclick = async () => {
   if (!lock && !(await askNew(true))) return; // first Save: choose the password
