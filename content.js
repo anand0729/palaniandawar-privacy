@@ -154,7 +154,7 @@
 
     .sum{color:#aaa;font-size:11px;line-height:1.5}
     .sum b{color:#e6e6e6;font-weight:600}
-    .vel{display:inline-block;vertical-align:-3px;margin-right:5px}
+    .vel{display:inline-block;vertical-align:-3px;margin-right:6px;border-radius:4px}
     .nw{white-space:nowrap;margin-right:10px} /* S, R, MP: each stays whole, spaced instead of " · " so no dot hangs at a line end */
 
     /* OI vertical */
@@ -444,9 +444,8 @@
   // ---- views ----
   const isMin = () => $("p").classList.contains("min");
   const istDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  // Logged out: the name with a small golden vel (like the toolbar icon), drawn in code
-  const VEL = `<svg class="vel" width="9" height="16" viewBox="0 0 12 24" aria-hidden="true"><path d="M6 1C10.5 6 10.5 11 6 14.5C1.5 11 1.5 6 6 1Z" fill="#e0a82e"/>` +
-    `<circle cx="6" cy="9" r="1.5" fill="#e5534b"/><rect x="5.3" y="14" width="1.4" height="9.5" rx=".7" fill="#e0a82e"/><rect x="3.8" y="15.2" width="4.4" height="1.3" rx=".6" fill="#e0a82e"/></svg>`;
+  // Logged out: the name with the extension's own icon (icon32.png, kept inside this file so the page needs no file access)
+  const VEL = `<img class="vel" width="16" height="16" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADcklEQVR42sWX2U8TURjF54/wRR+MDz5gqqyixYAsVUCksm+ljaCCEqLBqriUpRRFiuIK+ACUqCAQRH0Qwg5ld40RMIGEsKiAUSSCRlTCcYaS0uvMgFMBJzn5Mg8z95dzT+79PooyeUItBjaEiQa0MtFQj0w0iOXVUA/zb2YNiusJEw0eWv5FOUFmmbWWZfHy5Ju4dyTOLBAjBGMJQyX0B6khjUCXOyaLKCR7lpgFMbcdhj0X/jF6w4HXuzFZSKEzRWymCwNaypzAlaeV0gBygwM0wHg+hTaV2KxgUoIX1z4GBpWEAwzAaA6FhF3Ct0IwwJuqAmDoBNAnN2ZgXEdhjAbQx4tXFqA8swkYSed1YPgqBZVbyQoDjGrnAcgMMA68pQHq4sQrB4DPtP2jizvQf5FaaQCtIQO97AwwDvSnGwAOWvXiizIes2eOGgVaZX7F5gGkKrr/2oFzriXQODVj5kQMZpQxRH2iuPKvAItngHFgDsCxGb+OReMnLdPaGZa5OhnQ7NBjOuYgSx1BGfwAoT7dCMyuJxSU0rpwBtQ/XMhAH3cG8mSGyynFoQnfoyJYag9I5weQVpbDYzoLnj+yiRosf2nYBvmrJc+BvLB5AHEjvkUo8HW/nFCrzwV+AK+KUkimrrEUqHhuchRX8GagQLFwNau3N2AqXMZSi/d5fgCPR0Vw+pTBUkD4M47LiHTgdiTZF6i3NeBLcDBLzZ4afgDJ/TsQj1yAw0iaUcy7v+wJ+054kGjMQGEUuylJtq/HhH8gJvwCiKp3V/MDuBTrYDeght2gmqi+oZ3sY1mjMzpQeIgDwK4O496+LDW6JfIDON7NhWWfiiWfkA5ugPkMcAEk2dbik6cUH2mZ1gZnFT+AuOAWNnXFE7LoOoV9QW2CHUiyqcEHiRetPUStczzLD2Cfm4WNL46zJA1sZQOk6hbNQKJ1DcacPTC204OotQ6n+QFscq5hfXss1nfEEnWvf4tgBxItq/HeQcJSzdaT/ACWNzKxVh+NdfrDRPXybRacgYQtVXhn70rLhajVtso/ARaaUtHlS1hTE8nSHqlesAOqzdUYtnbCsJUTUSstlWRTatqWSyVPYR+nI+R4oIy7O9IsngFG10X5yBdlEjouaiXbcsNgYsZUtIQDfzOiGefE1ZsLOUYzcj4UPqIty+L/czz/DQeHrXj4ZvQFAAAAAElFTkSuQmCC">`;
   function setTitle() {
     if (!ui.loggedIn && !ui.loggingIn && !ui.loginErr) { $("title").innerHTML = VEL + "Palani Andawar"; return; }
     $("title").textContent = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : "⚠ " + ui.loginErr;
