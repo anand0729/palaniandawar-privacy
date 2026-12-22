@@ -444,11 +444,11 @@
   // ---- views ----
   const isMin = () => $("p").classList.contains("min");
   const istDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  // Logged out: the name with the extension's own icon (icon32.png, kept inside this file so the page needs no file access)
+  // Panel title: the extension's own icon, then the name (logged out) or the index (logged in) (icon32.png, kept inside this file so the page needs no file access)
   const VEL = `<img class="vel" width="16" height="16" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADcklEQVR42sWX2U8TURjF54/wRR+MDz5gqqyixYAsVUCksm+ljaCCEqLBqriUpRRFiuIK+ACUqCAQRH0Qwg5ld40RMIGEsKiAUSSCRlTCcYaS0uvMgFMBJzn5Mg8z95dzT+79PooyeUItBjaEiQa0MtFQj0w0iOXVUA/zb2YNiusJEw0eWv5FOUFmmbWWZfHy5Ju4dyTOLBAjBGMJQyX0B6khjUCXOyaLKCR7lpgFMbcdhj0X/jF6w4HXuzFZSKEzRWymCwNaypzAlaeV0gBygwM0wHg+hTaV2KxgUoIX1z4GBpWEAwzAaA6FhF3Ct0IwwJuqAmDoBNAnN2ZgXEdhjAbQx4tXFqA8swkYSed1YPgqBZVbyQoDjGrnAcgMMA68pQHq4sQrB4DPtP2jizvQf5FaaQCtIQO97AwwDvSnGwAOWvXiizIes2eOGgVaZX7F5gGkKrr/2oFzriXQODVj5kQMZpQxRH2iuPKvAItngHFgDsCxGb+OReMnLdPaGZa5OhnQ7NBjOuYgSx1BGfwAoT7dCMyuJxSU0rpwBtQ/XMhAH3cG8mSGyynFoQnfoyJYag9I5weQVpbDYzoLnj+yiRosf2nYBvmrJc+BvLB5AHEjvkUo8HW/nFCrzwV+AK+KUkimrrEUqHhuchRX8GagQLFwNau3N2AqXMZSi/d5fgCPR0Vw+pTBUkD4M47LiHTgdiTZF6i3NeBLcDBLzZ4afgDJ/TsQj1yAw0iaUcy7v+wJ+054kGjMQGEUuylJtq/HhH8gJvwCiKp3V/MDuBTrYDeght2gmqi+oZ3sY1mjMzpQeIgDwK4O496+LDW6JfIDON7NhWWfiiWfkA5ugPkMcAEk2dbik6cUH2mZ1gZnFT+AuOAWNnXFE7LoOoV9QW2CHUiyqcEHiRetPUStczzLD2Cfm4WNL46zJA1sZQOk6hbNQKJ1DcacPTC204OotQ6n+QFscq5hfXss1nfEEnWvf4tgBxItq/HeQcJSzdaT/ACWNzKxVh+NdfrDRPXybRacgYQtVXhn70rLhajVtso/ARaaUtHlS1hTE8nSHqlesAOqzdUYtnbCsJUTUSstlWRTatqWSyVPYR+nI+R4oIy7O9IsngFG10X5yBdlEjouaiXbcsNgYsZUtIQDfzOiGefE1ZsLOUYzcj4UPqIty+L/czz/DQeHrXj4ZvQFAAAAAElFTkSuQmCC">`;
   function setTitle() {
-    if (!ui.loggedIn && !ui.loggingIn && !ui.loginErr) { $("title").innerHTML = VEL + "Palani Andawar"; return; }
-    $("title").textContent = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : "⚠ " + ui.loginErr;
+    const t = ui.loggedIn ? oiTitle : ui.loggingIn ? "Logging in…" : ui.loginErr ? "⚠ " + ui.loginErr : "Palani Andawar";
+    $("title").innerHTML = VEL + esc(t); // the icon always, logged in or out
   }
   function applyLook() {
     const p = $("p"), op = Math.min(100, Math.max(20, ui.opacity)) / 100;
