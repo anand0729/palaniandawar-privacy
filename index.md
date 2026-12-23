@@ -57,8 +57,7 @@ Connect app and login, not the Kite website's session):
 
 Positions, holdings and open orders are read only while the averaging
 calculator window is open on a visible Kite tab and the user is logged
-in to Kite Connect in the extension, about every 5 seconds. Available cash and used margin are read the same way, when the window
-opens and then at most every 15 seconds. Nothing is
+in to Kite Connect in the extension, about every 5 seconds. Available cash and used margin are read the same way, at the same times. Nothing is
 ever placed, changed or cancelled. Without a Kite Connect login, the
 calculator uses only what the user types. The extension does not read market depth or Kite's
 Technicals.
