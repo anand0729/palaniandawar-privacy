@@ -151,9 +151,9 @@ The extension uses the accessed information only to:
 -   Draw the previous day's high/low and the first 15 minutes' high/low
     on the Kite index chart, when switched on
 -   Play a sound and show a message when a new candle of the index
-    chart in Kite opens above or below the previous candle's close by
+    chart in Kite opens above the previous candle's high or below its low by
     at least the points or percentage the user set, and draw a box on that chart
-    over each such gap until the price comes back to the previous close
+    over each such gap until the price comes back to that high or low
     (gap alert, off unless the user switches it on). The candles are
     read from the Kite chart on screen (kept in memory only); the Fyers
     candles above are used only if the chart can't give them
