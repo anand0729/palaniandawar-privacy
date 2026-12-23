@@ -226,7 +226,7 @@ async function kiteFetch(path) {
   const { kiteToken, kiteDate } = await get(["kiteToken", "kiteDate"]);
   const auth = () => Object.assign(new Error("Kite login needed"), { auth: true });
   if (!kiteToken || kiteDate !== istParts().date) throw auth();
-  const r = await fetch(KITE + path, { headers: { "X-Kite-Version": "3", Authorization: `token ${kiteKey}:${kiteToken}` } });
+  const r = await fetch(KITE + path, { cache: "no-store", headers: { "X-Kite-Version": "3", Authorization: `token ${kiteKey}:${kiteToken}` } });
   if (r.ok && !/json/i.test(r.headers.get("content-type") || "")) return { text: await r.text() }; // CSV (instrument list)
   const j = await r.json().catch(() => ({}));
   if (j.error_type === "TokenException") { await kiteForget(); throw auth(); }

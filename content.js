@@ -434,7 +434,7 @@
   const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
-  let marAt = 0, marAsking = false; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
+  let marAt = 0, marAsking = false, lastOrdSig = ""; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
   let lastSnap = null, lastHistory = null;
   // Live index price and Signal's strike price from the shared Fyers stream (background livefeed.js); see "Live prices"
   const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "", ix: {} }; // ix = My alerts' other indexes → price
@@ -1838,20 +1838,20 @@
     send("kiteSilent").then(() => { if (!kiteOn && /by itself/.test($("aSt").textContent)) $("aSt").textContent = ""; });
   }
   function noKite() { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; apiLtp = NaN; }
-  // Cash and used margin (Kite Connect /user/margins/equity): asked when the window opens, then at most every 15 s
+  // Cash and used margin (Kite Connect /user/margins/equity): asked with every AVG refresh (every 5 s), so an order
+  // placed or cancelled in Kite shows here within a few seconds
   async function marginSync() {
     if (!kiteOn) { $("aMar").hidden = true; marAt = 0; return; }
-    if (marAsking || Date.now() - marAt < 15000) return;
+    if (marAsking || Date.now() - marAt < 4000) return;
     marAsking = true; marAt = Date.now();
     try {
       const r = await send("kiteMargin");
       if (!kiteOn) return;
-      const m = r?.ok ? r.data : null;
+      if (!r?.ok) return; // one failed ask: keep the last numbers (no flicker); the next refresh tries again
       const rs = (n) => (n == null ? "—" : "₹" + afmt(n));
-      $("aCash").textContent = rs(m?.cash);
-      $("aUsed").textContent = rs(m?.used);
-      $("aMar").hidden = !m;
-      if (!r?.ok) marAt = Date.now() - 10000; // failed: try again in about 5 s
+      $("aCash").textContent = rs(r.data?.cash);
+      $("aUsed").textContent = rs(r.data?.used);
+      $("aMar").hidden = false;
     } finally { marAsking = false; }
   }
   async function avgSync() {
@@ -1915,6 +1915,9 @@
                    label: `${o.transaction_type} ${o.order_type} ${pq} @ ${price} (${o.status})` };
         })
         .filter((o) => o.qty);
+      // An order placed, changed or cancelled (or a fill): ask cash / used margin again right away
+      const ordSig = JSON.stringify([q, (ord || []).map((o) => [o.order_id, o.status, o.pending_quantity, o.price])]);
+      if (ordSig !== lastOrdSig) { lastOrdSig = ordSig; marAt = 0; marginSync(); }
       Object.keys(av.playedOrders).forEach((id) => { if (!orders.some((o) => o.id === id)) delete av.playedOrders[id]; });
       avgRefresh(); avgHead();
       $("aSt").textContent = pinOther; // all good → no status text (unless pinned to another instrument)
