@@ -219,7 +219,8 @@ the page. This message contains no personal data and is not sent anywhere.
 
 ## 4. Storage and sharing
 
-Settings (including the chosen alert sound and how long it plays), the
+Settings (including the chosen alert sound and how long it plays, and the
+market hours), the
 Fyers App ID and Secret ID, the daily Fyers access token and login time,
 the Kite Connect API key and API secret, the daily Kite Connect access
 token, the day's lot sizes for the index shown in the calculator, the
@@ -245,7 +246,7 @@ To let the user use the same settings on their other computers, the
 settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
-number of strikes, the refresh interval, the daily Fyers call limit, the alert sound, the panel
+number of strikes, the refresh interval, the market hours, the daily Fyers call limit, the alert sound, the panel
 opacity, whether the panel is shown, the OI bars, Volume, VWAP and gap boxes chart switches, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
@@ -274,7 +275,8 @@ only while the user is logged in, and only when:
 
 -   a Kite tab is visible with the panel shown, even if the panel is
     minimised, because the alerts need current data
--   once a minute in market hours (Monday to Friday, 9:15 to 15:30 IST),
+-   once a minute in market hours (Monday to Friday, 9:15 to 15:30 IST
+    unless the user changes the market hours in the settings page),
     in the background, to record the Trending OI for the day, even with
     no Kite tab open; skipped when the data was already fetched in the
     last minute
@@ -327,8 +329,9 @@ the browser.
 The user can log out of Fyers from the extension at any time. The
 extension also logs out automatically, using a timer in Chrome:
 
--   At 3:36 pm India time on weekdays
--   At midnight India time, for a login made after 3:36 pm or at the
+-   Six minutes after the market closes on weekdays (3:36 pm India time
+    with the default market hours)
+-   At midnight India time, for a login made after that or at the
     weekend
 
 If Chrome is closed or the computer is asleep at that time, the logout
