@@ -228,7 +228,7 @@ window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether the Volume button, the VWAP button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
-times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
+times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
 profit or loss, kept until the user deletes it) and the paper trade box's
@@ -244,7 +244,7 @@ To let the user use the same settings on their other computers, the
 settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
-number of strikes, the refresh interval, the alert sound, the panel
+number of strikes, the refresh interval, the daily Fyers call limit, the alert sound, the panel
 opacity, whether the panel is shown, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
