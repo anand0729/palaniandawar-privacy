@@ -97,7 +97,7 @@ async function volLoad(sr) {
       if (b) { b.v += v || 0; b.c = c; b.h = Math.max(b.h, h); b.l = Math.min(b.l, l); }
       else bars.set(k, { v: v || 0, o, h, l, c });
     }
-    Object.assign(sr, { sym, bars, since, state: "ready" });
+    Object.assign(sr, { sym, bars, since, state: "ready", closedLoad: !marketOpen() }); // loaded after the close: final candles
     for (const p of sr.pending) if (p.at >= since) volAdd(sr, p); // trades that came in while this was loading
     sr.pending = [];
   } catch (e) {
@@ -232,7 +232,7 @@ function volStatus(u, text) {
 }
 
 async function volWant(port, want) {
-  const u = VOL_ROOT[want?.u] ? want.u : null, res = volResOf(want?.res);
+  const u = VOL_ROOT[want?.u] ? want.u : null, res = volResOf(want?.res), have = want?.have === true;
   vol.ports.set(port, u && res ? { u, res } : null);
   if (u && !res) { try { port.postMessage({ t: "status", u, status: "volume needs a minute or day chart" }); } catch (e) { /* gone */ } }
   volSync();
@@ -242,16 +242,25 @@ async function volWant(port, want) {
   let sr = vol.series.get(id);
   if (!sr) vol.series.set(id, (sr = { u, res, bars: new Map(), state: "new", pending: [] }));
   // Reuse candles already here while the stream has kept them current; otherwise one history call.
-  const fresh = sr.state === "ready" && (vol.u === u && fyIsLive(vol.topic) || !marketOpen()) && Date.now() - sr.since < (marketOpen() ? 6 * 36e5 : 15 * 60000);
+  // Market closed: candles loaded after the close never change, so they are kept until the next open.
+  const open = marketOpen();
+  const fresh = sr.state === "ready" && (open ? vol.u === u && fyIsLive(vol.topic) && Date.now() - sr.since < 6 * 36e5 : sr.closedLoad || Date.now() - sr.since < 15 * 60000);
   if (sr.state === "loading") return;
-  if (fresh) volSendFull(sr); else await volLoad(sr);
+  if (fresh) return volSendFull(sr);
+  // Market closed and the tab still shows its candles (it only reconnected, e.g. the background restarted): nothing
+  // new can come, so no Fyers call. Loaded at the next open by volSync.
+  if (!open && have) { sr.state = "kept"; try { port.postMessage({ t: "status", u, status: "market closed" }); } catch (e) { /* gone */ } return; }
+  await volLoad(sr);
 }
 function volSync() {
   const wanted = [...vol.ports.values()].filter(Boolean);
   // Candles nobody looks at any more are dropped (the next look fetches them again)
   for (const [id, sr] of vol.series) if (!wanted.some((w) => w.u === sr.u && w.res === sr.res) && sr.state !== "loading") {
     if (!sr.idleAt) sr.idleAt = Date.now(); else if (Date.now() - sr.idleAt > 10 * 60000) vol.series.delete(id);
-  } else delete sr.idleAt;
+  } else {
+    delete sr.idleAt;
+    if (sr.state === "kept" && marketOpen()) volLoad(sr).catch(() => {}); // market opened: today's candles
+  }
   const u = wanted.at(-1)?.u || null; // one stream: the index the latest tab asked for
   clearTimeout(vol.closeTimer);
   if (u && marketOpen()) { volFollow(u).catch(() => {}); return; }

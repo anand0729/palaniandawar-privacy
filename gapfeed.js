@@ -191,19 +191,23 @@ function gapSync() {
   for (const [id, sr] of gap.series) if (!wanted.some((w) => w.fy === sr.fy && w.res === sr.res) && sr.state !== "loading") {
     gap.series.delete(id); gap.dirty.delete(sr);
   } else if (sr.state === "error" && sr.fails < 3 && Date.now() - sr.errAt > 60000) gapLoad(sr); // e.g. a network blip: try again (twice)
+  else if (sr.state === "kept" && marketOpen()) gapLoad(sr); // market opened: today's candles
   for (const w of wanted) {
     const id = `${w.fy}|${w.res}`;
     if (gap.series.has(id)) continue;
     const sr = { fy: w.fy, res: w.res, bars: new Map(), state: "new", pending: [], err: "", since: 0 };
     gap.series.set(id, sr);
-    gapLoad(sr);
+    // Market closed and the tab still has its candles (it only reconnected, e.g. the background restarted): no gap
+    // can ring until the next open, so no Fyers call; loaded at the open
+    if (!marketOpen() && w.have) sr.state = "kept";
+    else gapLoad(sr);
   }
   gapFollow().catch(() => {});
 }
 
 function gapWant(port, want) {
   const fy = /^(NSE|BSE):[A-Z0-9&_-]+$/.test(want?.fy || "") ? want.fy : null, res = volResOf(want?.res);
-  gap.ports.set(port, fy && res ? { fy, res } : null);
+  gap.ports.set(port, fy && res ? { fy, res, have: want?.have === true } : null);
   gapSync();
   const sr = fy && res && gap.series.get(`${fy}|${res}`);
   if (sr && sr.state === "ready") gapSendFull(sr); // already here: send what we have

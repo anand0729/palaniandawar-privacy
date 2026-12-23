@@ -1099,7 +1099,8 @@
       });
     }
     const [u, res] = vol.want.split("|");
-    try { vol.port.postMessage({ want: { u, res } }); } catch (e) { vol.port = null; }
+    // have = candles already on screen: after the close the background then makes no new Fyers call for them
+    try { vol.port.postMessage({ want: { u, res, have: vol.bars.size > 0 } }); } catch (e) { vol.port = null; }
   }
   setInterval(() => { if (vol.port) try { vol.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
   function volOnMsg(m) {
@@ -1405,7 +1406,8 @@
       });
     }
     const i = gp.want.lastIndexOf("|");
-    try { gp.port.postMessage({ want: { fy: gp.want.slice(0, i), res: gp.want.slice(i + 1) } }); } catch (e) { gp.port = null; }
+    const have = gp.bars.length > 0 || !!gp.kite?.rows?.length; // candles already here (Fyers or the chart's own)
+    try { gp.port.postMessage({ want: { fy: gp.want.slice(0, i), res: gp.want.slice(i + 1), have } }); } catch (e) { gp.port = null; }
   }
   setInterval(() => { if (gp.port) try { gp.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
   function gapOnMsg(m) {
