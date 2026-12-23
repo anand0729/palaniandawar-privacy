@@ -1382,12 +1382,12 @@
   }
 
   // =====================================================================
-  // Gap alert (Settings → Alerts, off by default): a new candle of the index (spot) chart opens away from the
-  // previous candle's close by at least the points or % set there. Index charts only, no options.
+  // Gap alert (Settings → Alerts, off by default): a new candle of the index (spot) chart opens above the
+  // previous candle's high or below its low (real empty space) by at least the points or % set there. Index charts only, no options.
   //   Candles: the index chart's own (chartbridge.js, read only), so boxes match what is on screen; as a backup the
   //   background gapfeed.js ones, from the user's own Fyers login (one history call per chart, then the live stream).
   //   Screen position of the chart and its candles: chartbridge.js. A box marks each gap until price comes back to the
-  //   previous close (filled: dashed and faded). The alert rings once, for the candle that just started, in market hours.
+  //   previous high / low (filled: dashed and faded). The alert rings once, for the candle that just started, in market hours.
   // =====================================================================
   const FY_INDEX = { "NIFTY 50": "NSE:NIFTY50-INDEX", "NIFTY BANK": "NSE:NIFTYBANK-INDEX", "SENSEX": "BSE:SENSEX-INDEX",
                      "NIFTY FIN SERVICE": "NSE:FINNIFTY-INDEX", "NIFTY MID SELECT": "NSE:MIDCPNIFTY-INDEX" };
@@ -1454,13 +1454,16 @@
   function gapList() {
     const b = gapBars().rows, out = [];
     const inPct = ui.gapUnit === "pct", min = inPct ? Math.max(0.001, +ui.gapPct || 0.02) : Math.max(0.5, +ui.gapPts || 10);
+    // A gap = real empty space: the candle opens above the previous candle's high (up) or below its low (down).
+    // pc = that edge (previous high / low); the box and the size are the empty space between it and the open.
     for (let i = 1; i < b.length; i++) {
-      const pc = b[i - 1][4], o = b[i][1];
-      if (!(pc > 0) || !(o > 0) || o === pc) continue;
-      const pct = (Math.abs(o - pc) / pc) * 100;
+      const ph = b[i - 1][2], pl = b[i - 1][3], o = b[i][1];
+      if (!(ph > 0) || !(pl > 0) || !(o > 0)) continue;
+      const up = o > ph;
+      if (!up && !(o < pl)) continue; // opened inside the previous candle's range: no gap
+      const pc = up ? ph : pl, pct = (Math.abs(o - pc) / pc) * 100;
       if ((inPct ? pct : Math.abs(o - pc)) < min) continue;
-      const up = o > pc;
-      let fill = null; // first candle that trades back to the previous close
+      let fill = null; // first candle that trades back to the previous high / low
       for (let j = i; j < b.length; j++) if (up ? b[j][3] <= pc : b[j][2] >= pc) { fill = b[j][0]; break; }
       out.push({ k: b[i][0], pc, o, up, pct, fill });
     }
@@ -1481,7 +1484,7 @@
       if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
       const name = gp.name;
       fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(3)}%)`, g.up,
-        `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}; the one before closed at ${g.pc.toFixed(2)}`);
+        `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}, ${g.up ? "above" : "below"} the one before's ${g.up ? "high" : "low"} ${g.pc.toFixed(2)}`);
     }
   }
   function gapNote() {
