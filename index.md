@@ -29,7 +29,7 @@ From the open Zerodha Kite page, read inside the browser only:
 -   The visible price range and on-screen position of the Kite chart,
     read only to line up the Open Interest bars and price lines with the
     chart's price levels
--   When the Volume button, the VWAP button or the gap alert is on, the chart's timeframe,
+-   When Volume, VWAP (both on unless switched off in the settings page) or the gap alert is on, the chart's timeframe,
     its visible time range and the on-screen position of each visible
     candle, read only to draw one volume bar under each candle, to draw
     the VWAP line and to place the gap boxes
@@ -85,7 +85,7 @@ From Fyers (using the user's own Fyers API app and login):
 -   Index price candles used to work out the price lines and, when
     needed, the price gap between the futures and the index for the VWAP
     line
--   When the Volume button or the VWAP button is on: the name and Fyers identification number
+-   When Volume or VWAP is on: the name and Fyers identification number
     of the index's current-month futures contract, its past price and
     volume candles, and its live price and day's traded volume, and the
     index's live price, from the Fyers live data stream (a WebSocket connection to Fyers' own data
@@ -116,7 +116,7 @@ From Fyers (using the user's own Fyers API app and login):
     set on (NIFTY, BANKNIFTY or SENSEX), from the Fyers live data stream;
     kept in memory only
 
-The Volume and VWAP buttons, the gap alert, the scalp alert, My alerts and these live prices share one live
+Volume, VWAP, the gap alert, the scalp alert, My alerts and these live prices share one live
 data stream: the extension never opens more than one connection to
 Fyers' data server.
 
@@ -173,12 +173,10 @@ The extension uses the accessed information only to:
     places an order
 -   Draw the index's futures volume along the bottom of the Kite index
     chart, one bar under each candle, updated live during market hours,
-    when the Volume button is switched on (it is off unless the user
-    turns it on)
+    (on unless the user switches Volume off in the settings page)
 -   Draw the day's VWAP (volume weighted average price) as a line on the
-    Kite index chart, when the VWAP button is switched on (it is off
-    unless the user turns it on; turning it on also turns the Volume
-    button on). It is worked out in the browser from the same futures
+    Kite index chart (on unless the user switches VWAP off in the settings
+    page). It is worked out in the browser from the same futures
     candles, moved by the price gap between the futures and the index
 -   Play a sound and show a message when the index price reaches a support
     or resistance level, using the live index price from the Fyers live
@@ -229,7 +227,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether the Volume button, the VWAP button, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether OI bars, Volume, VWAP, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
@@ -248,7 +246,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the daily Fyers call limit, the alert sound, the panel
-opacity, whether the panel is shown, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
+opacity, whether the panel is shown, the OI bars, Volume, VWAP and gap boxes chart switches, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
@@ -282,17 +280,17 @@ only while the user is logged in, and only when:
     last minute
 -   the user refreshes the data or changes a data setting
 -   the user opens a chart that belongs to a different index
--   the Volume or VWAP button is on and a Kite index chart is open: one request
+-   Volume or VWAP is on (both are on unless switched off in the settings page) and a Kite index chart is open: one request
     for the day's futures contract, and one for past candles when the
     chart opens or its timeframe changes; during market hours a live data
     stream to Fyers stays open while such a chart is open, and closes
-    about 20 seconds after it is closed, both buttons are turned off,
+    about 20 seconds after it is closed, both are switched off,
     the market closes, or the user logs out of Fyers
 -   the scalp alert is on, in market hours: up to two requests for past
     candles and two symbol lookups when Kite is opened or the index
     changes
 -   in market hours, the one live data stream to Fyers stays open while
-    the Volume or VWAP button, the gap alert, the scalp alert, the support / resistance alert,
+    Volume, VWAP, the gap alert, the scalp alert, the support / resistance alert,
     the 15-min breakout alert, My alerts or the Signal window needs it, and closes
     about 20 seconds after none does, the market closes, or the user
     logs out of Fyers; prices from the stream make no API requests
