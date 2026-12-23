@@ -428,6 +428,18 @@
 
   const ui = { mode: "3", chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
+  // Market hours (India time, Mon–Fri) from Settings → Market data; holiday = a day the background found the market shut
+  let mkt = { o: 555, c: 930 }, holidayDay = "";
+  function setMkt(o, c) {
+    const tm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t ?? "")); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+    const a = tm(o ?? "09:15"), b = tm(c ?? "15:30");
+    mkt = a != null && b != null && a < b ? { o: a, c: b } : { o: 555, c: 930 };
+  }
+  // After the close the OI-change dropdown shows Full day (OI no longer moves). A pick made then lasts until the next
+  // open and isn't saved; in market hours the saved choice comes back.
+  let closedMode = null, wasClosed = null;
+  const mktClosedNow = () => !mktTime(Date.now()) || holidayDay === istDate();
+  const effMode = () => (mktClosedNow() ? closedMode ?? "prev" : ui.mode);
   let nextAt = Date.now() + 30000;
   let marAt = 0, marAsking = false, lastOrdSig = ""; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
   let lastSnap = null, lastHistory = null;
@@ -464,7 +476,7 @@
     p.style.minWidth = w ? "" : "420px";
     p.style.height = h ? h + "px" : "";
     p.classList.toggle("sized", !!h);
-    $("mode").value = ui.mode;
+    $("mode").value = effMode();
     $("wAV").hidden = !ui.avgOpen || !ui.loggedIn; // logged out: only the name and the login icon
     $("tAV").classList.toggle("on", ui.avgOpen);
     $("wTO").hidden = !ui.toOpen || !ui.loggedIn;
@@ -554,11 +566,12 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate", "mktOpen", "mktClose", "holiday"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
     if (v.deltaMode) ui.mode = v.deltaMode;
+    setMkt(v.mktOpen, v.mktClose); holidayDay = v.holiday?.date || "";
     // Chart, Volume, VWAP and Gap boxes: on unless switched off in Settings → Chart
     ui.chartOi = v.chartOi !== false;
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
@@ -692,17 +705,22 @@
   }
   $("und").onchange = (e) => chrome.storage.local.set({ underlying: e.target.value, expiryTs: "", autoDetect: false });
   $("exp").onchange = (e) => chrome.storage.local.set({ expiryTs: e.target.value });
-  $("mode").onchange = (e) => chrome.storage.local.set({ deltaMode: e.target.value });
+  $("mode").onchange = (e) => {
+    if (!mktClosedNow()) return chrome.storage.local.set({ deltaMode: e.target.value });
+    closedMode = e.target.value; // after the close: just for now, not saved
+    chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
+  };
 
   // =====================================================================
   // OI view
   // =====================================================================
-  function mktTime(at) { // 9:10–15:35 IST on a weekday: the same buffer the background uses
+  function mktTime(at) { // market hours ± 5 min on a weekday: the same buffer the background uses
     const d = new Date(at + 5.5 * 36e5), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
-    return w > 0 && w < 6 && m >= 550 && m <= 935;
+    return w > 0 && w < 6 && m >= mkt.o - 5 && m <= mkt.c + 5;
   }
   function deltaSource(snap, history) {
-    if (ui.mode === "prev") {
+    const mode = effMode();
+    if (mode === "prev") {
       const m = {};
       for (const r of snap.rows) m[r.strike] = [r.ce?.ch || 0, r.pe?.ch || 0];
       return { cur: null, base: m, prev: true, since: null };
@@ -715,7 +733,7 @@
     if (!pts.length) return { base: null, since: null, closed };
     let i = 0;
     const end = closed ? Math.min(snap.at, pts[pts.length - 1].at) : snap.at;
-    const target = end - +ui.mode * 60000;
+    const target = end - +mode * 60000;
     pts.forEach((p, j) => { if (p.at <= target + 20000) i = j; });
     // A gap (laptop asleep, browser closed): the point before the window is far older than asked, so use the first
     // point after the gap instead; "Last 5 mins" must never turn into "since 08:22 am"
@@ -1573,7 +1591,7 @@
     const p = indexPrice() ?? snap.spot, u = snap.underlying;
     // 1. OI change over the window chosen in the panel (the ▲ / ◆ / ▼ bias in the line above the bars)
     const b = oiBias && oiBias.u === u && Date.now() - oiBias.at < 6 * 60000 ? oiBias.dir : null;
-    const win = WINDOWS.find((w) => w[0] === ui.mode)?.[1] || "";
+    const win = WINDOWS.find((w) => w[0] === effMode())?.[1] || "";
     add("OI now", b == null ? "waiting…" : b > 0 ? "Put writing leads" : b < 0 ? "Call writing leads" : "balanced", b || 0,
       `Change in Put and Call OI (${win}). Put writing = sellers think price won't fall (bullish). Call writing = sellers think it won't rise (bearish).`, b == null ? 0 : 1);
     // 2. Trend OI: the whole day so far (ATM ± 7, vs yesterday's close); strong counts double
@@ -1964,7 +1982,7 @@
   }
   function sessionOpen(at = Date.now()) {
     const d = new Date(at + 5.5 * 36e5), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
-    return w > 0 && w < 6 && m >= 555 && m < 930; // 9:15–15:30 IST, Mon–Fri
+    return w > 0 && w < 6 && m >= mkt.o && m < mkt.c; // market hours from Settings (9:15–15:30 IST by default), Mon–Fri
   }
   // Index price: Kite's tab title while the index chart is selected; else the live Fyers stream; else spot from the
   // last OI refresh
@@ -2425,6 +2443,9 @@
     if (area !== "local") return;
     if (ch.tokenDate) setLoggedIn(ch.tokenDate.newValue === istDate());
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
+    if (ch.mktOpen || ch.mktClose || ch.holiday) chrome.storage.local.get(["mktOpen", "mktClose", "holiday"]).then((v) => {
+      setMkt(v.mktOpen, v.mktClose); holidayDay = v.holiday?.date || "";
+    }); // the 1-second timer below notices if that opens or closes the market
     if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // switched in Settings → Chart
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
     if (ch.chartVol || ch.chartVwap) {
@@ -2465,6 +2486,12 @@
     $("m2").textContent = (marketClosed ? "closed · " : "") + `Fyers ${fyUsed}/${FY_DAY_MAX}`; // no time or countdown: keeps PCR / VIX on one line
   }
   setInterval(() => {
+    const cl = mktClosedNow(); // market just opened or closed: the dropdown switches (Full day after the close)
+    if (cl !== wasClosed) {
+      const first = wasClosed === null;
+      wasClosed = cl; closedMode = null;
+      if (!first) { applyLook(); chrome.storage.local.get("snapshot").then((v) => render(v.snapshot)); }
+    }
     paintClock();
     syncLive();
     priceAlert();

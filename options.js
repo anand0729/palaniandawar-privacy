@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "",
   underlying: "NIFTY", strikeCount: 5, intervalSec: 30, fyMax: 800, autoDetect: true, enabled: true, opacity: 96,
+  mktOpen: "09:15", mktClose: "15:30", // market hours, India time, Mon–Fri
   chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, // on the Kite index chart
   srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02, alertSound: "beep", alertSecs: 5,
 };
@@ -72,6 +73,10 @@ $("kOut").onclick = async () => {
 $("save").onclick = async () => {
   if (!lock && !(await askNew(true))) return; // first Save: choose the password
   for (const k of SECRETS) $(k).value = $(k).value.trim();
+  // Market hours: both times needed, opening before closing; otherwise nothing is saved
+  const tm = (t) => { const m = /^(\d{2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; };
+  const mo = tm($("mktOpen").value), mc = tm($("mktClose").value);
+  if (mo == null || mc == null || mo >= mc) return note("Market opens must be before market closes", "err");
   for (const [k, [lo, hi, step]] of Object.entries(NUM)) { // empty: back to the saved number
     const n = parseFloat($(k).value);
     $(k).value = isFinite(n) ? Math.min(hi, Math.max(lo, +(Math.round(n / step) * step).toFixed(3))) : base[k];

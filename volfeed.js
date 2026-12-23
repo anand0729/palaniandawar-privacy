@@ -180,7 +180,7 @@ function volAdd(sr, { t, d, ltp }) {
 // The day's last value is saved (once a minute at most), so the line also fits after the market closes.
 function volGapTick(idx) {
   const { date, mins } = istParts();
-  if (!(idx > 0) || vol.ltp == null || Date.now() - vol.ltpAt > 30000 || mins < 555 || mins >= 930) return;
+  if (!(idx > 0) || vol.ltp == null || Date.now() - vol.ltpAt > 30000 || mins < mkt.o || mins >= mkt.c) return; // market hours from Settings (background.js)
   const g = vol.ltp - idx;
   if (Math.abs(g) > idx * 0.03) return; // not a real gap (a bad price)
   vol.gap = vol.gap == null || vol.gapDate !== date ? g : vol.gap + (g - vol.gap) * 0.05;

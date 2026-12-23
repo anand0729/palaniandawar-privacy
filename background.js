@@ -51,6 +51,8 @@ const DEFAULTS = {
   expiryTs: "", // "" = nearest expiry
   opacity: 96, // %
   deltaMode: "3", // minutes as string, or "prev" (full day: vs previous close)
+  mktOpen: "09:15", // market hours, India time (Settings → Market data)
+  mktClose: "15:30",
 };
 
 // ---------- helpers ----------
@@ -80,20 +82,30 @@ function istParts(d = new Date()) {
 // Market holiday: found from the OI data already fetched (spot and total OI frozen for 10 min after 9:20), no extra call.
 let holidayDate = "";
 const loadHoliday = () => get("holiday").then((v) => { holidayDate = v.holiday?.date || ""; });
+// Market hours (India time, Mon–Fri) from Settings → Market data: 9:15 am–3:30 pm unless changed there.
+// Only when the extension fetches and listens; candle times still start at the exchange's 9:15.
+const MKT_DEF = { o: 9 * 60 + 15, c: 15 * 60 + 30 };
+let mkt = { ...MKT_DEF };
+const timeMins = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t ?? "")); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+function setMkt(o, c) {
+  const a = timeMins(o), b = timeMins(c);
+  mkt = a != null && b != null && a < b ? { o: a, c: b } : { ...MKT_DEF };
+}
+const loadMkt = () => get(["mktOpen", "mktClose"]).then((v) => setMkt(v.mktOpen ?? "09:15", v.mktClose ?? "15:30"));
 function marketOpen() {
   const { mins, weekday, date } = istParts();
   if (weekday === "Sat" || weekday === "Sun" || holidayDate === date) return false;
-  return mins >= 9 * 60 + 10 && mins <= 15 * 60 + 35; // small buffer around 9:15–15:30
+  return mins >= mkt.o - 5 && mins <= mkt.c + 5; // small buffer around the market hours
 }
 
-// Trending OI is recorded 9:15–15:30 only, not the buffer around it
+// Trending OI is recorded in the market hours only, not the buffer around them
 function trendHours() {
   const { mins } = istParts();
-  return marketOpen() && mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
+  return marketOpen() && mins >= mkt.o && mins <= mkt.c;
 }
 
 // Auto logout: 15:36 IST on weekdays, and at midnight for a login made after that (or at the weekend).
-const CLOSE_MINS = 15 * 60 + 36;
+const closeMins = () => mkt.c + 6; // auto logout: 6 minutes after the close (3:36 pm by default)
 async function checkSession() {
   const { token, tokenDate, tokenAt, kiteToken, kiteDate } = await get(["token", "tokenDate", "tokenAt", "kiteToken", "kiteDate"]);
   const now = istParts();
@@ -101,12 +113,12 @@ async function checkSession() {
   if (!token) return;
   const loginMins = tokenAt ? istParts(new Date(tokenAt)).mins : 0;
   const weekend = now.weekday === "Sat" || now.weekday === "Sun";
-  if (tokenDate !== now.date || (!weekend && now.mins >= CLOSE_MINS && loginMins < CLOSE_MINS)) await logout();
+  if (tokenDate !== now.date || (!weekend && now.mins >= closeMins() && loginMins < closeMins())) await logout();
 }
 function scheduleSessionCheck() {
   const day = 864e5, ist = 5.5 * 36e5, now = Date.now();
   const midnight = Math.floor((now + ist) / day) * day - ist; // today 00:00 IST
-  const when = [midnight + CLOSE_MINS * 60000 + 2000, midnight + day + 2000].find((t) => t > now);
+  const when = [midnight + closeMins() * 60000 + 2000, midnight + day + 2000].find((t) => t > now);
   chrome.alarms.create("session", { when });
 }
 
@@ -416,7 +428,7 @@ async function checkHoliday(spot, co, po) {
     if (spot != null && spot !== holiday.spot) { await chrome.storage.local.remove("holiday"); holidayDate = ""; }
     return;
   }
-  if (!marketOpen() || mins < 9 * 60 + 20 || spot == null) return;
+  if (!marketOpen() || mins < mkt.o + 5 || spot == null) return;
   const same = still?.date === date && still.spot === spot && still.co === co && still.po === po;
   if (!same) return set({ still: { date, spot, co, po, since: Date.now() } });
   if (Date.now() - still.since < 10 * 60000) return;
@@ -517,8 +529,8 @@ async function refresh(force = false) {
 
 // ---------- events ----------
 // Runs each time the worker wakes; messages wait for it, so an old token is never used.
-const sessionReady = Promise.all([checkSession(), loadHoliday()]).catch(() => {});
-scheduleSessionCheck();
+const sessionReady = loadMkt().then(() => Promise.all([checkSession(), loadHoliday()])).catch(() => {});
+sessionReady.then(scheduleSessionCheck);
 // Trending OI keeps filling with no Kite tab open: once a minute in market hours, while logged in, the background
 // fetches the chain itself, unless a fetch already happened in the last 55 s (an open Kite tab asks every 30 s+),
 // so an open tab adds no extra calls. Only the index selected last is recorded.
@@ -572,6 +584,7 @@ chrome.runtime.onInstalled.addListener(async (d) => {
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local") return;
   if (ch.underlying || ch.expiryTs || ch.strikeCount) refresh(true);
+  if (ch.mktOpen || ch.mktClose) loadMkt().then(scheduleSessionCheck).catch(() => {}); // new market hours in Settings
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
