@@ -129,7 +129,7 @@
     .body{max-height:60vh;overflow:auto;padding:0}
     .bar,.info,.leg,.altp{flex:0 0 auto}
     #vOI .info,#vOI .leg{width:0;min-width:100%} /* changing text wraps instead of resizing the panel */
-    #m2{float:right;margin-left:8px;font-size:11px;line-height:1.5;white-space:nowrap}
+    .top{display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px;line-height:1.5}#m2{margin-left:auto;white-space:nowrap}
     #drag b{min-width:56px}
     .msg{padding:14px 10px;text-align:center;color:#ccc}
     .leg{display:flex;gap:10px;padding:6px 9px;border-top:1px solid #333;color:#aaa;flex-wrap:wrap}
@@ -216,9 +216,9 @@
     /* Header: name + window icons on top, buttons in two groups below */
     #drag{flex-wrap:wrap;gap:5px 5px;padding:4px 4px 5px 8px}
     #drag b{font-size:12.5px}.p:not(.out) #drag b{flex:0 0 auto}
-    #m1{flex:1 1 0;min-width:0;overflow:hidden;color:#aaa;font-size:10.5px;line-height:1.25}
+    #m1{min-width:0}
     #m1 b{color:#e6e6e6;font-weight:600;font-size:inherit;min-width:0}:host(.lt) #m1 b{color:#1f2328}#m1 .sep{font-style:normal;margin:0 4px;opacity:.6}.p.out #m1{display:none}
-    .acts{display:flex;align-items:center}
+    .acts{display:flex;align-items:center}.p:not(.out) .acts{margin-left:auto}
     .tools{order:9;flex:0 0 auto;width:0;min-width:calc(100% - 4px);display:flex;flex-wrap:wrap;gap:5px}
     .grp{flex:1 1 auto;display:flex;padding:1px;gap:1px;background:#1c1c20;border:1px solid #3a3a40;border-radius:7px}
     .grp .tab{flex:1 1 auto;height:21px;padding:0 3px;border:0;border-radius:5px;background:none;color:#b8b8c0;white-space:nowrap;font-size:10.5px} /* small enough that both groups fit on one line at the normal width */
@@ -302,7 +302,7 @@
     :host(.lt) #ppBuy{background:#387ed1;border-color:#387ed1;color:#fff}
   </style>
   <div class="p" id="p">
-    <div class="h" id="drag"><b id="title">OI</b><span id="m1"></span>
+    <div class="h" id="drag"><b id="title">OI</b>
       <div class="tools">
         <div class="grp">
           <button id="tAV" class="tab">AVG</button>
@@ -340,7 +340,7 @@
         </select>
         <button id="cmp" class="tab">±3</button>
       </div>
-      <div class="info"><span id="m2"></span><div class="sum" id="sum"></div></div>
+      <div class="info"><div class="top"><span id="m1"></span><span id="m2"></span></div><div class="sum" id="sum"></div></div>
       <div class="body" id="body"></div>
       <div class="leg">
         <span><i class="sw pe"></i>Put OI</span><span><i class="sw ce"></i>Call OI</span>
@@ -938,7 +938,7 @@
     if (cur) exp.value = cur.ts;
 
     // wraps only between the parts
-    // PCR and VIX on the title line (the spot price shows on the bars' dashed blue line, not here)
+    // PCR and VIX on the clock line, left of the time (the spot price shows on the bars' dashed blue line, not here)
     $("m1").innerHTML = [`PCR ${pcrText(snap, history)}`, ...(snap.vix ? [`VIX ${vixText(snap, history)}`] : [])]
       .map((x) => `<span style="white-space:nowrap">${esc(x)}</span>`).join(`<i class="sep">·</i><wbr>`);
     marketClosed = status?.status === "market_closed";

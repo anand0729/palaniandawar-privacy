@@ -55,7 +55,7 @@ Open Kite and click **Login with Fyers** in the panel. The toolbar icon opens a 
 - **Sun / moon** button in the panel header: switches the panel, its windows, alert cards and the paper trade box between dark and light (the sun shows while dark, the moon while light). Only the extension's look changes, not Kite's. Remembered, and other Kite tabs follow. Hidden while logged out.
 - Drag the header to move; drag the right edge, bottom edge or corner to resize; double-click the corner to reset.
 - The panel shows strikes as vertical bars. The **Chart** button (blue = on) also draws the OI bars on the Kite index chart (NIFTY 50, NIFTY BANK, …) at each strike's price: red = Call, green = Put, striped tip = OI added, dashed outline beyond the tip = OI removed (same window as the panel). They stay while you use AVG. The legend shows *on chart ✓* or why it can't draw.
-- The panel title shows the extension icon and **Palani Andawar**, logged in or out; the index is in the dropdown below it. Next to it, on the same line: PCR and VIX (if space is short, VIX moves to a second line; they never run under the window icons; the spot price is on the dashed blue line over the bars).
+- The panel title shows the extension icon and **Palani Andawar**, logged in or out; the index is in the dropdown below it. PCR and VIX are on the line under the dropdowns, left of the time and Fyers count (the spot price is on the dashed blue line over the bars).
 - The two-arrow button refreshes, ⏻ logs out (click twice), – minimises and □ brings it back. After logout the panel shrinks to just **Palani Andawar** (with the extension icon) and the login icon (AVG and all other buttons and windows hide); logging in opens it again.
 
 ## Trend OI view
