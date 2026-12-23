@@ -338,7 +338,6 @@
         <select id="mode">
           ${WINDOWS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
         </select>
-        <button id="cmp" class="tab">±3</button>
       </div>
       <div class="info"><div class="top"><span id="m1"></span><span id="m2"></span></div><div class="sum" id="sum"></div></div>
       <div class="body" id="body"></div>
@@ -427,7 +426,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
+  const ui = { mode: "3", chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let marAt = 0, marAsking = false, lastOrdSig = ""; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
@@ -462,7 +461,7 @@
     $("min").innerHTML = ui.min ? ICON.max : ICON.min;
     const w = shut ? 240 : ui.size?.w, h = ui.size?.h;
     p.style.width = w ? w + "px" : "auto";
-    p.style.minWidth = w ? "" : ui.compact ? "300px" : "420px";
+    p.style.minWidth = w ? "" : "420px";
     p.style.height = h ? h + "px" : "";
     p.classList.toggle("sized", !!h);
     $("mode").value = ui.mode;
@@ -474,7 +473,6 @@
     $("tSG").classList.toggle("on", ui.sgOpen);
     $("wAL").hidden = !ui.alOpen || !ui.loggedIn;
     $("tAL").classList.toggle("on", ui.alOpen);
-    $("cmp").classList.toggle("on", ui.compact);
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
     syncOverlay();
@@ -556,7 +554,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -588,7 +586,6 @@
     if (v.alertSound) ui.alertSound = v.alertSound;
     if (v.alertSecs) ui.alertSecs = +v.alertSecs;
     if (v.panelSize) ui.size = v.panelSize;
-    ui.compact = !!v.panelCompact;
     ui.light = v.panelTheme === "light";
     applyLook();
     keepOnScreen();
@@ -686,11 +683,6 @@
     send("refresh");
   };
   $("out").onclick = () => { if (confirmOut()) send("logout"); };
-  $("cmp").onclick = () => {
-    ui.compact = !ui.compact;
-    chrome.storage.local.set({ panelCompact: ui.compact });
-    chrome.storage.local.get("snapshot").then((v) => render(v.snapshot));
-  };
   function confirmOut() {
     const b = $("out");
     if (b.dataset.arm) { delete b.dataset.arm; b.innerHTML = ICON.out; return true; }
@@ -953,13 +945,7 @@
     lastHistory = history;
     renderSignal();
 
-    // ±3 mode: only the 3 strikes above and below ATM
-    let rows = all;
-    if (ui.compact && snap.spot != null && all.length > 7) {
-      let ai = 0;
-      all.forEach((r, i) => { if (Math.abs(r.strike - snap.spot) < Math.abs(all[ai].strike - snap.spot)) ai = i; });
-      rows = all.slice(Math.max(0, ai - 3), ai + 4);
-    }
+    const rows = all; // all strikes from Settings (the ±3 button was removed in 3.31.1)
     const view = { ...snap, rows };
     body.classList.add("vert");
     const max = Math.max(1, ...rows.flatMap((r) => [r.ce?.oi || 0, r.pe?.oi || 0]));

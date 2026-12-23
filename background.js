@@ -562,6 +562,7 @@ chrome.runtime.onInstalled.addListener(async (d) => {
   if (old && (ma < 3 || (ma === 3 && mi < 10)) && String(s.deltaMode) === "5") s.deltaMode = "3"; // 3.10: default 5 → 3 min
   // 3.31: Chart / Volume / VWAP / Gap buttons left the panel; all on by default, switched off only in Settings → Chart
   if (old && (ma < 3 || (ma === 3 && mi < 31))) await chrome.storage.local.remove(["chartOi", "chartVol", "chartVwap", "gapBoxIdx"]);
+  await chrome.storage.local.remove("panelCompact"); // 3.31.1: the ±3 button is gone
   if (d.reason === "update") s.expiryTs = ""; // nearest
   await set({ ...DEFAULTS, ...s });
   // 3.0: Trend and Depth windows removed, AVG no longer reads Kite orders: drop what they saved
