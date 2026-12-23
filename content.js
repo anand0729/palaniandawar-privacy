@@ -845,8 +845,8 @@
   // Value now, with ▲/▼ vs about 5 minutes ago
   function withArrow(now, old) {
     if (old == null) return now.toFixed(2);
-    const arrow = now > old + 0.005 ? "▲" : now < old - 0.005 ? "▼" : "=";
-    return `${now.toFixed(2)} ${arrow} (5m ${old.toFixed(2)})`;
+    const arrow = now > old + 0.005 ? "▲" : now < old - 0.005 ? "▼" : ""; // no arrow = about the same
+    return now.toFixed(2) + arrow; // short, so PCR, VIX and the clock fit on one line
   }
   function pcrText(snap, history) {
     if (!snap.callOi) return "–";
@@ -2456,7 +2456,7 @@
   function paintClock() {
     if (!lastAt) return;
     const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000)), use = ` · Fyers ${fyUsed}/${FY_DAY_MAX}`;
-    $("m2").textContent = (marketClosed ? `closed · ${hhmm(lastAt)}` : `${hhmm(lastAt)} · next ${left}s`) + use;
+    $("m2").textContent = (marketClosed ? "closed" : `next ${left}s`) + use; // no clock time: keeps PCR / VIX on one line
   }
   setInterval(() => {
     paintClock();
