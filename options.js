@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "",
-  underlying: "NIFTY", strikeCount: 5, intervalSec: 30, autoDetect: true, enabled: true, opacity: 96,
+  underlying: "NIFTY", strikeCount: 5, intervalSec: 30, fyMax: 800, autoDetect: true, enabled: true, opacity: 96,
   srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02, alertSound: "beep", alertSecs: 5,
 };
 const KEYS = Object.keys(DEF); // nothing is stored until Save is pressed
-const NUM = { strikeCount: [1, 50, 1], gapPts: [0.5, 1000, 0.01], gapPct: [0.001, 10, 0.001] }; // number boxes: smallest, largest, rounded to
+const NUM = { strikeCount: [1, 50, 1], fyMax: [10, 100000, 1], gapPts: [0.5, 1000, 0.01], gapPct: [0.001, 10, 0.001] }; // number boxes: smallest, largest, rounded to
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
 for (const n of PalaniSound.LENGTHS) $("alertSecs").add(new Option(n + " sec", n));

@@ -4,19 +4,26 @@ const API = "https://api-t1.fyers.in";
 const KITE = "https://api.kite.trade";
 
 // Count every Fyers REST call made today (OI, candles, volume, gap alert, login). The free Fyers plan is shared
-// with the trading bot, so the extension keeps under ~800 a day; the panel shows the count as a thin red bar.
-// The live stream is not a REST call and is not counted.
+// with the trading bot, so the extension stops at its own daily limit (Settings → "Fyers calls per day", default 800);
+// the panel shows the count as a thin red bar. Login is never blocked. The live stream is not a REST call and is not counted.
+const FY_MAX_DEF = 800;
 let fyUse = null; // { date, n }
 let fyUseQ = Promise.resolve();
 const rawFetch = self.fetch.bind(self);
 self.fetch = (url, opts) => {
-  if (String(url?.url ?? url).startsWith(API)) fyUseQ = fyUseQ.then(countFyCall).catch(() => {});
-  return rawFetch(url, opts);
+  const u = String(url?.url ?? url);
+  if (!u.startsWith(API)) return rawFetch(url, opts);
+  const turn = fyUseQ.then(() => countFyCall(u.includes("/validate-authcode")));
+  fyUseQ = turn.catch(() => {});
+  return turn.then(() => rawFetch(url, opts));
 };
-async function countFyCall() {
+async function countFyCall(isLogin) {
   const date = istParts().date;
-  if (!fyUse) fyUse = (await get("fyUse")).fyUse || { date, n: 0 };
+  const v = await get(["fyUse", "fyMax"]);
+  if (!fyUse) fyUse = v.fyUse || { date, n: 0 };
   if (fyUse.date !== date) fyUse = { date, n: 0 };
+  const max = Math.round(+v.fyMax) > 0 ? Math.round(+v.fyMax) : FY_MAX_DEF;
+  if (!isLogin && fyUse.n >= max) throw new Error(`Fyers daily limit reached (${max} calls). OI updates start again tomorrow, or raise the limit in Settings.`);
   fyUse = { date, n: fyUse.n + 1 };
   await set({ fyUse });
 }
@@ -40,6 +47,7 @@ const DEFAULTS = {
   autoDetect: true,
   strikeCount: 5,
   intervalSec: 30,
+  fyMax: 800, // Fyers REST calls a day the extension may use (the bot shares the account)
   expiryTs: "", // "" = nearest expiry
   opacity: 96, // %
   deltaMode: "3", // minutes as string, or "prev" (full day: vs previous close)

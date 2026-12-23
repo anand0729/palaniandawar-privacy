@@ -542,15 +542,21 @@
   });
 
   // ---- Fyers calls used today (thin red bar under the OI panel; ~800 a day is the extension's share) ----
-  const FY_DAY_MAX = 800;
+  let FY_DAY_MAX = 800, fyUse = null; // the daily limit is set in Settings (default 800)
   let fyUsed = 0; // also shown as text next to the countdown (the bar is too thin to hover)
-  function showUse(u) {
+  function showUse(u = fyUse) {
+    fyUse = u;
     const n = fyUsed = u && u.date === istDate() ? u.n : 0;
     $("use").firstChild.style.width = Math.min(100, (n / FY_DAY_MAX) * 100) + "%";
     paintClock();
   }
-  chrome.storage.local.get("fyUse").then((v) => showUse(v.fyUse));
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.fyUse) showUse(ch.fyUse.newValue); });
+  const setFyMax = (m) => { FY_DAY_MAX = Math.round(+m) > 0 ? Math.round(+m) : 800; };
+  chrome.storage.local.get(["fyUse", "fyMax"]).then((v) => { setFyMax(v.fyMax); showUse(v.fyUse); });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local" || !(ch.fyUse || ch.fyMax)) return;
+    if (ch.fyMax) setFyMax(ch.fyMax.newValue);
+    showUse(ch.fyUse ? ch.fyUse.newValue : fyUse);
+  });
 
   // ---- drag + minimise (position remembered) ----
   chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelCompact", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate"]).then((v) => {
