@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const DEF = {
   appId: "", secret: "", kiteKey: "", kiteSecret: "",
   underlying: "NIFTY", strikeCount: 5, intervalSec: 30, fyMax: 800, autoDetect: true, enabled: true, opacity: 96,
+  chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, // on the Kite index chart
   srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02, alertSound: "beep", alertSecs: 5,
 };
 const KEYS = Object.keys(DEF); // nothing is stored until Save is pressed
@@ -21,7 +22,7 @@ function put(k, v) {
 }
 function shown(k) { // what depends on a value
   if (k === "opacity") $("opv").textContent = $(k).value + "%";
-  if (k === "gapAlert") $("gapRow").hidden = !$(k).checked;
+  if (k === "gapAlert") $("gapRow").hidden = $("gapBoxRow").hidden = !$(k).checked; // gap boxes only exist with the gap alert on
   if (k === "gapUnit") { $("gapPts").hidden = $(k).value !== "pts"; $("gapPct").hidden = $(k).value !== "pct"; }
 }
 

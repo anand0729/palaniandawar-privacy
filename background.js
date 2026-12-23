@@ -368,12 +368,16 @@ async function fetchChain() {
   await checkHoliday(spot, d.callOi || 0, d.putOi || 0);
   const point = { at: Date.now(), oi: {}, t: [d.callOi || 0, d.putOi || 0], v: d.indiavixData?.ltp ?? null }; // t = chain totals, for PCR change; v = India VIX
   for (const r of Object.values(rows)) point.oi[r.strike] = [r.ce?.oi || 0, r.pe?.oi || 0];
-  h.points.push(point);
-  // Keep the first point + the last hour or so (longest timed change window), max 400 points
-  const cutoff = point.at - 65 * 60000;
-  h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
-  if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
-  await set({ history: h });
+  // Market hours only: a fetch after the close (login, index change, refresh button) must not add a point, or it
+  // would push the session's last hour out and "Last N mins" would only say "waiting for the next update".
+  if (marketOpen()) {
+    h.points.push(point);
+    // Keep the first point + the last hour or so (longest timed change window), max 400 points
+    const cutoff = point.at - 65 * 60000;
+    h.points = [h.points[0], ...h.points.slice(1).filter((p) => p.at >= cutoff)];
+    if (h.points.length > 400) h.points.splice(1, h.points.length - 400);
+    await set({ history: h });
+  }
 
   // Trending OI: total Call / Put OI change vs the previous day's close over 15 strikes (ATM ± 7), plus total
   // Call / Put OI for PCR; one point per fetch in market hours, kept for the whole day. Same Fyers call, nothing extra.
@@ -556,6 +560,8 @@ chrome.runtime.onInstalled.addListener(async (d) => {
   if (["120", "180", "open"].includes(String(s.deltaMode))) s.deltaMode = "prev";
   const [ma, mi] = old.split(".").map(Number);
   if (old && (ma < 3 || (ma === 3 && mi < 10)) && String(s.deltaMode) === "5") s.deltaMode = "3"; // 3.10: default 5 → 3 min
+  // 3.31: Chart / Volume / VWAP / Gap buttons left the panel; all on by default, switched off only in Settings → Chart
+  if (old && (ma < 3 || (ma === 3 && mi < 31))) await chrome.storage.local.remove(["chartOi", "chartVol", "chartVwap", "gapBoxIdx"]);
   if (d.reason === "update") s.expiryTs = ""; // nearest
   await set({ ...DEFAULTS, ...s });
   // 3.0: Trend and Depth windows removed, AVG no longer reads Kite orders: drop what they saved

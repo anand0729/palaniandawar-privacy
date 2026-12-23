@@ -136,7 +136,7 @@
     .sw{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
     .ce{background:#df5a53}.pe{background:#3fb867}
     .min .view{display:none!important}
-    .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lay,.p.out #lpd,.p.out #l15,.p.out #lvo,.p.out #lvw,.p.out #gbI,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p.out #thm,.p.out .tools,.p:not(.out) #in{display:none!important}
+    .p.out #tTO,.p.out #tSG,.p.out #tAL,.p.out #lpd,.p.out #l15,.p.out #out,.p.out #ref,.p.out #min,.p.out #inf,.p.out #thm,.p.out .tools,.p:not(.out) #in{display:none!important}
     #inf.on{background:#387ed1;border-color:#387ed1;color:#fff}
     .p.out #inf{display:none}
     #wIN{width:400px;max-width:96vw;resize:none;background:rgb(24,24,27)!important} /* always solid, whatever the opacity setting */
@@ -315,12 +315,8 @@
           <button id="tAL" class="tab">Alert</button>
         </div>
         <div class="grp" id="gCh">
-          <button id="lay" class="tab">Chart</button>
           <button id="lpd" class="tab">Prev Day</button>
           <button id="l15" class="tab">15 Min</button>
-          <button id="lvo" class="tab">Volume</button>
-          <button id="lvw" class="tab">VWAP</button>
-          <button id="gbI" class="tab" hidden>Gap</button>
         </div>
       </div>
       <div class="acts">
@@ -431,7 +427,7 @@
   const send = (type, value) => chrome.runtime.sendMessage({ type, value }).catch(() => {});
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
+  const ui = { mode: "3", chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
   let marAt = 0, marAsking = false, lastOrdSig = ""; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
@@ -479,13 +475,8 @@
     $("wAL").hidden = !ui.alOpen || !ui.loggedIn;
     $("tAL").classList.toggle("on", ui.alOpen);
     $("cmp").classList.toggle("on", ui.compact);
-    $("lay").classList.toggle("on", ui.chartOi);
     $("lpd").classList.toggle("on", ui.linePd);
     $("l15").classList.toggle("on", ui.line15);
-    $("lvo").classList.toggle("on", ui.chartVol);
-    $("lvw").classList.toggle("on", ui.chartVwap);
-    $("gbI").hidden = !ui.gapAlert;
-    $("gbI").classList.toggle("on", ui.gapBoxIdx);
     syncOverlay();
     syncGap();
     setTitle();
@@ -570,18 +561,19 @@
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
     if (v.deltaMode) ui.mode = v.deltaMode;
-    ui.chartOi = v.chartOi !== false; // on unless switched off
+    // Chart, Volume, VWAP and Gap boxes: on unless switched off in Settings → Chart
+    ui.chartOi = v.chartOi !== false;
     ui.linePd = v.linePd ?? (v.chartLines !== false); // on unless switched off (chartLines = the old single Lines button)
     ui.line15 = v.line15 ?? (v.chartLines !== false);
-    ui.chartVol = !!v.chartVol; // off unless switched on
-    ui.chartVwap = !!v.chartVwap; // same
+    ui.chartVol = v.chartVol !== false;
+    ui.chartVwap = v.chartVwap !== false;
     ui.srAlert = v.srAlert !== false;
     ui.orbAlert = v.orbAlert !== false;
     ui.scalpAlert = !!v.scalpAlert; // off unless switched on (it makes Fyers calls)
     ui.gapAlert = !!v.gapAlert; // off unless switched on (it makes Fyers calls)
     ui.gapUnit = v.gapUnit === "pct" ? "pct" : "pts"; // smallest gap: in points or in %
     ui.gapPts = +v.gapPts || 10; ui.gapPct = +v.gapPct || 0.02;
-    ui.gapBoxIdx = v.gapBoxIdx !== false; // gap boxes shown unless switched off
+    ui.gapBoxIdx = v.gapBoxIdx !== false;
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -687,18 +679,6 @@
     chrome.storage.local.set({ panelMin: ui.min });
     onShown("oi");
   };
-  $("lay").onclick = () => { ui.chartOi = !ui.chartOi; chrome.storage.local.set({ chartOi: ui.chartOi }); applyLook(); };
-  $("lvo").onclick = () => { ui.chartVol = !ui.chartVol; chrome.storage.local.set({ chartVol: ui.chartVol }); applyLook(); };
-  // Switching VWAP on switches Volume on too; after that each button works on its own
-  $("lvw").onclick = () => {
-    ui.chartVwap = !ui.chartVwap;
-    if (ui.chartVwap) ui.chartVol = true;
-    chrome.storage.local.set(ui.chartVwap ? { chartVwap: true, chartVol: true } : { chartVwap: false });
-    applyLook();
-    if (ui.chartVwap && ovWanted) send("levels"); // normally already here: then no call
-  };
-  // Gap boxes on the index chart on/off (the alert still rings)
-  $("gbI").onclick = () => { ui.gapBoxIdx = !ui.gapBoxIdx; chrome.storage.local.set({ gapBoxIdx: ui.gapBoxIdx }); applyLook(); };
   for (const [id, key] of [["lpd", "linePd"], ["l15", "line15"]])
     $(id).onclick = () => { ui[key] = !ui[key]; chrome.storage.local.set({ [key]: ui[key] }); applyLook(); if (ui[key] && ovWanted) send("levels"); };
   $("ref").onclick = () => {
@@ -734,7 +714,10 @@
     const pts = history && history.key === snap.historyKey ? history.points : [];
     if (!pts.length) return { base: null, since: null };
     let i = 0;
-    const target = snap.at - +ui.mode * 60000;
+    // Market closed: OI no longer moves, so "Last N mins" = the last N minutes of the session (counted back from its
+    // last saved point), not N minutes before a fetch made in the evening
+    const end = marketClosed ? Math.min(snap.at, pts[pts.length - 1].at) : snap.at;
+    const target = end - +ui.mode * 60000;
     pts.forEach((p, j) => { if (p.at <= target + 20000) i = j; });
     // A gap (laptop asleep, browser closed): the point before the window is far older than asked, so use the first
     // point after the gap instead; "Last 5 mins" must never turn into "since 08:22 am"
@@ -988,7 +971,7 @@
   }
 
   // =====================================================================
-  // OI on the Kite chart ("Chart" button on, index charts only)
+  // OI on the Kite chart (Settings → Chart → OI bars, on by default; index charts only)
   //   chartbridge.js (page world) reports the chart's visible price range and pane position;
   //   here each strike gets a Call (red, above) and Put (green, below) bar at its price level.
   // =====================================================================
@@ -1204,7 +1187,7 @@
     // Volume MA: average of the last VOL_MA candles' volume (like Kite's Volume MA), from the same candles: no extra call
     const ma = volMa();
     const max = Math.max(1, ...seen.map(([b]) => Math.max(b[1], ma.get(b[0]) || 0)));
-    const yv = (v) => H - Math.max(1, (v / max) * (H - 14)); // room at the top for the label
+    const yv = (v) => H - Math.max(1, (v / max) * (H - 4));
     const bw = Math.max(1, Math.min(cand.w * 0.7, cand.w - 1));
     for (const [b, x] of seen) {
       cx.fillStyle = b[2] ? "rgba(38,166,154,.55)" : "rgba(239,83,80,.55)";
@@ -1218,13 +1201,7 @@
       if (on) cx.lineTo(x, yv(m)); else cx.moveTo(x, yv(m));
       on = true;
     }
-    cx.strokeStyle = "#2196f3"; cx.lineWidth = 1.5; cx.stroke();
-    const lastB = seen[seen.length - 1][0]; // the MA line has no text label on the chart (user asked)
-    const name = vol.sym.replace(/^[A-Z]+:/, "") || "FUT";
-    cx.font = "600 10px -apple-system,Segoe UI,Roboto,sans-serif";
-    cx.fillStyle = "rgba(255,255,255,.75)";
-    const label = `Vol ${name} ${fmt(lastB[1])}`;
-    cx.fillText(label + (vol.status === "live" ? " · live" : ""), 4, 10);
+    cx.strokeStyle = "#2196f3"; cx.lineWidth = 1.5; cx.stroke(); // bars and MA line only: no text label (user asked)
   }
 
   // ---- VWAP line: session VWAP of the same futures candles (no extra call), moved by the futures − index price gap ----
@@ -1274,9 +1251,8 @@
     const pts = cand.list.filter(([k]) => vw.has(k)).map(([k, x]) => [x - g.left, yOf(vw.get(k)), vw.get(k)]);
     if (!pts.length) { vwEl.style.display = "none"; return; }
     Object.assign(vwEl.style, { display: "block", left: g.left + "px", top: g.top + "px", width: g.width + "px", height: height + "px" });
-    const [x, y, p] = pts[pts.length - 1], tx = Math.max(90, Math.min(g.width - 4, x));
-    vwEl.innerHTML = `<polyline fill="none" stroke="#ff5fa8" stroke-width="1.6" stroke-linejoin="round" points="${pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ")}"/>` +
-      `<text x="${tx.toFixed(1)}" y="${(y < 16 ? y + 14 : y - 6).toFixed(1)}" text-anchor="end">VWAP ${p.toFixed(2)}</text>`;
+    // line only: no "VWAP 25402.28" text label (user asked)
+    vwEl.innerHTML = `<polyline fill="none" stroke="#ff5fa8" stroke-width="1.6" stroke-linejoin="round" points="${pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ")}"/>`;
   }
 
   const linesOn = () => ui.linePd || ui.line15;
@@ -1501,7 +1477,7 @@
   }
   function drawGap() {
     const g = gp.geo, res = gp.res;
-    if (!ui.gapBoxIdx) { gpEl.innerHTML = ""; return; } // switched off from the panel
+    if (!ui.gapBoxIdx) { gpEl.innerHTML = ""; return; } // switched off in Settings → Chart
     const src = gapBars();
     if (!gp.want || !g?.ok || !src.rows.length || !g.bars?.length || g.mode === 2 || g.mode === 3 || !(g.to > g.from)) { gpEl.innerHTML = ""; return; }
     const { from, to, top, height } = g, Lg = Math.log;
@@ -2454,12 +2430,13 @@
     if (area !== "local") return;
     if (ch.tokenDate) setLoggedIn(ch.tokenDate.newValue === istDate());
     if (ch.deltaMode) ui.mode = ch.deltaMode.newValue;
-    if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // other Kite tabs follow
+    if (ch.chartOi) { ui.chartOi = ch.chartOi.newValue !== false; applyLook(); } // switched in Settings → Chart
     for (const k of ["linePd", "line15"]) if (ch[k]) { ui[k] = ch[k].newValue !== false; applyLook(); }
     if (ch.chartVol || ch.chartVwap) {
-      if (ch.chartVol) ui.chartVol = !!ch.chartVol.newValue;
-      if (ch.chartVwap) ui.chartVwap = !!ch.chartVwap.newValue;
+      if (ch.chartVol) ui.chartVol = ch.chartVol.newValue !== false;
+      if (ch.chartVwap) ui.chartVwap = ch.chartVwap.newValue !== false;
       applyLook();
+      if (ch.chartVwap && ui.chartVwap && ovWanted) send("levels"); // normally already here: then no call
     }
     if (ch.srAlert) { ui.srAlert = ch.srAlert.newValue !== false; touch = {}; }
     if (ch.orbAlert) ui.orbAlert = ch.orbAlert.newValue !== false;
