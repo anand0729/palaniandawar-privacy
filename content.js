@@ -697,24 +697,30 @@
   // =====================================================================
   // OI view
   // =====================================================================
+  function mktTime(at) { // 9:10–15:35 IST on a weekday: the same buffer the background uses
+    const d = new Date(at + 5.5 * 36e5), m = d.getUTCHours() * 60 + d.getUTCMinutes(), w = d.getUTCDay();
+    return w > 0 && w < 6 && m >= 550 && m <= 935;
+  }
   function deltaSource(snap, history) {
     if (ui.mode === "prev") {
       const m = {};
       for (const r of snap.rows) m[r.strike] = [r.ce?.ch || 0, r.pe?.ch || 0];
       return { cur: null, base: m, prev: true, since: null };
     }
-    const pts = history && history.key === snap.historyKey ? history.points : [];
-    if (!pts.length) return { base: null, since: null };
+    let pts = history && history.key === snap.historyKey ? history.points : [];
+    // Market closed: OI no longer moves, so "Last N mins" = the last N minutes of the session, counted back from its
+    // last point. Points saved outside market hours (older versions saved evening fetches too) are skipped.
+    const closed = !mktTime(Date.now());
+    if (closed) pts = pts.filter((p) => mktTime(p.at));
+    if (!pts.length) return { base: null, since: null, closed };
     let i = 0;
-    // Market closed: OI no longer moves, so "Last N mins" = the last N minutes of the session (counted back from its
-    // last saved point), not N minutes before a fetch made in the evening
-    const end = marketClosed ? Math.min(snap.at, pts[pts.length - 1].at) : snap.at;
+    const end = closed ? Math.min(snap.at, pts[pts.length - 1].at) : snap.at;
     const target = end - +ui.mode * 60000;
     pts.forEach((p, j) => { if (p.at <= target + 20000) i = j; });
     // A gap (laptop asleep, browser closed): the point before the window is far older than asked, so use the first
     // point after the gap instead; "Last 5 mins" must never turn into "since 08:22 am"
     if (target - pts[i].at > 2 * 60000 && pts[i + 1]) i++;
-    return { base: pts[i].oi, since: pts[i].at };
+    return { base: pts[i].oi, since: pts[i].at, closed };
   }
   function delta(src, r, side) {
     const i = side === "ce" ? 0 : 1;
@@ -872,7 +878,8 @@
                `<span class="nw"><span class="r">R</span> <b>${res?.strike ?? "–"}</b> (${fmt(res?.ce?.oi || 0)})</span>` +
                (snap.maxPain != null ? `<span class="nw"><span class="mp">MP</span> <b>${snap.maxPain}</b></span>` : "") +
                `${scalpHtml(snap)}</div>`;
-    if (!src.base || (!src.prev && src.since >= snap.at)) return html + `<div>OI change: waiting for the next update…</div>`;
+    if (!src.base || (!src.prev && src.since >= snap.at))
+      return html + `<div>OI change: ${src.closed ? "market closed (pick Full day to see today's change)" : "waiting for the next update…"}</div>`;
     let bp = null, bc = null, sumP = 0, sumC = 0, tot = 0;
     for (const r of all) {
       const dp = delta(src, r, "pe"), dc = delta(src, r, "ce");

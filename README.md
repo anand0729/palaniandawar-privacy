@@ -2,7 +2,7 @@
 
 A floating OI panel on kite.zerodha.com, plus two small windows you open from its header:
 
-- **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars. "Last N mins" change is counted from saved points; after the laptop sleeps it starts again from the first point after waking (never from the morning). After the market closes it shows the last N minutes of the session; a fetch in the evening (login, index change, refresh) doesn't add a point, so it never says "waiting for the next update" because of that.
+- **OI** panel: strike-wise Call/Put Open Interest (Fyers), always as vertical bars. "Last N mins" change is counted from saved points; after the laptop sleeps it starts again from the first point after waking (never from the morning). After the market closes it shows the last N minutes of the session; points from fetches outside market hours (login, index change, refresh in the evening) are skipped. With no market-hours point that day it says *market closed* (pick **Full day** to see the day's change).
 - **AVG** button: opens the averaging calculator window (your Kite position and open orders, via your own Kite Connect app, plus rows you type).
 - **Trend OI** button: opens the Trending OI window (how total Call / Put OI near the price changed through the day).
 - **Signal** button: opens the Signal window (a likely direction and a strike to trade, from all the data above).
