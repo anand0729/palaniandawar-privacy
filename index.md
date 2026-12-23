@@ -282,7 +282,8 @@ only while the user is logged in, and only when:
 -   the user opens a chart that belongs to a different index
 -   Volume or VWAP is on (both are on unless switched off in the settings page) and a Kite index chart is open: one request
     for the day's futures contract, and one for past candles when the
-    chart opens or its timeframe changes; during market hours a live data
+    chart opens or its timeframe changes (after the market closes, not again
+    for candles already shown); during market hours a live data
     stream to Fyers stays open while such a chart is open, and closes
     about 20 seconds after it is closed, both are switched off,
     the market closes, or the user logs out of Fyers
