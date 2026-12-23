@@ -543,7 +543,7 @@
 
   // ---- Fyers calls used today (thin red bar under the OI panel; ~800 a day is the extension's share) ----
   let FY_DAY_MAX = 800, fyUse = null; // the daily limit is set in Settings (default 800)
-  let fyUsed = 0; // also shown as text next to the countdown (the bar is too thin to hover)
+  let fyUsed = 0; // also shown as text after PCR / VIX (the bar is too thin to hover)
   function showUse(u = fyUse) {
     fyUse = u;
     const n = fyUsed = u && u.date === istDate() ? u.n : 0;
@@ -2461,8 +2461,7 @@
   let marketClosed = false, lastAt = null;
   function paintClock() {
     if (!lastAt) return;
-    const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000)), use = ` · Fyers ${fyUsed}/${FY_DAY_MAX}`;
-    $("m2").textContent = (marketClosed ? "closed" : `next ${left}s`) + use; // no clock time: keeps PCR / VIX on one line
+    $("m2").textContent = (marketClosed ? "closed · " : "") + `Fyers ${fyUsed}/${FY_DAY_MAX}`; // no time or countdown: keeps PCR / VIX on one line
   }
   setInterval(() => {
     paintClock();
