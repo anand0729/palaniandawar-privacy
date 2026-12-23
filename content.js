@@ -1251,8 +1251,8 @@
     const pts = cand.list.filter(([k]) => vw.has(k)).map(([k, x]) => [x - g.left, yOf(vw.get(k)), vw.get(k)]);
     if (!pts.length) { vwEl.style.display = "none"; return; }
     Object.assign(vwEl.style, { display: "block", left: g.left + "px", top: g.top + "px", width: g.width + "px", height: height + "px" });
-    // line only: no "VWAP 25402.28" text label (user asked)
-    vwEl.innerHTML = `<polyline fill="none" stroke="#ff5fa8" stroke-width="1.6" stroke-linejoin="round" points="${pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ")}"/>`;
+    // line only, thin and a little see-through: no "VWAP 25402.28" text label (user asked)
+    vwEl.innerHTML = `<polyline fill="none" stroke="#ff5fa8" stroke-opacity=".65" stroke-width="1.1" stroke-linejoin="round" points="${pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ")}"/>`;
   }
 
   const linesOn = () => ui.linePd || ui.line15;
