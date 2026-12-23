@@ -180,6 +180,8 @@
     .altp{padding:5px 9px;gap:6px;border-bottom:1px solid #333;color:#aaa;display:flex;justify-content:space-between;align-items:center}
     .altp b{color:#e6e6e6}
     .abody{padding:8px 9px}
+    .amar{display:flex;justify-content:space-between;gap:8px;padding:4px 9px;border-bottom:1px solid #333;color:#aaa;font-size:11px}
+    .amar b{color:#e6e6e6;font-weight:600}
     table{width:100%;border-collapse:collapse}
     th{text-align:left;font-weight:500;color:#888;font-size:10px;padding-bottom:3px}
     td{padding:2px}
@@ -288,6 +290,8 @@
     :host(.lt) tr.ord input{background:#fff6e0;border-color:#e5c77a}
     :host(.lt) tr.hold input,:host(.lt) .res .big{color:#2563b0}
     :host(.lt) .res{background:#f6f7f9;border-color:#e1e4e8}
+    :host(.lt) .amar{border-color:#e1e4e8;color:#555}
+    :host(.lt) .amar b{color:#222}
     :host(.lt) #use{background:#e6e8eb}
     :host(.lt) .sgmeter{background:linear-gradient(90deg,#e5534b,#dfe2e6 40%,#dfe2e6 60%,#46c768)}:host(.lt) .sgmeter i{background:#1f2328}
     :host(.lt) .sgt td,:host(.lt) #toBody td,:host(.lt) .ibody td,:host(.lt) .alrow{border-bottom-color:#eceef1}
@@ -358,6 +362,7 @@
     <div class="view" id="vAV">
       <div class="altp"><span id="aSym">—</span>
         <button class="ib pin" id="aPin">📌</button></div>
+      <div class="amar" id="aMar" hidden><span>Cash <b id="aCash">—</b></span><span>Used <b id="aUsed">—</b></span></div>
       <div class="abody">
         <table class="at"><colgroup><col style="width:22%"><col style="width:30%"><col><col style="width:36px"></colgroup><thead><tr><th>Lots</th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="aRows"></tbody></table>
         <div class="abtns">
@@ -429,6 +434,7 @@
   const ui = { mode: "3", chartOi: true, gapBoxIdx: true, linePd: true, line15: true, avgOpen: false, toOpen: false, sgOpen: false, alOpen: false, opacity: 96, intervalSec: 30, alertSound: "beep", alertSecs: 5, size: null, compact: false, light: false,
                min: false, loggedIn: true, loggingIn: false, loginErr: "" };
   let nextAt = Date.now() + 30000;
+  let marAt = 0, marAsking = false; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
   let lastSnap = null, lastHistory = null;
   // Live index price and Signal's strike price from the shared Fyers stream (background livefeed.js); see "Live prices"
   const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "", ix: {} }; // ix = My alerts' other indexes → price
@@ -495,7 +501,7 @@
   }
   function onShown(k) {
     if (k === "oi" && !isMin()) send("tick"); // fresh OI (background skips it if fetched < 20 s ago)
-    if (k === "AV" && ui.avgOpen) avgSync();
+    if (k === "AV" && ui.avgOpen) { marAt = 0; avgSync(); }
     if (k === "TO" && ui.toOpen) renderTrendOi();
     if (k === "SG" && ui.sgOpen) renderSignal();
     if (k === "AL" && ui.alOpen) { if (lastSnap?.underlying && !$("alPx").value) $("alU").value = lastSnap.underlying; renderMyAl(); }
@@ -1832,9 +1838,26 @@
     send("kiteSilent").then(() => { if (!kiteOn && /by itself/.test($("aSt").textContent)) $("aSt").textContent = ""; });
   }
   function noKite() { hold = { qty: 0, price: 0, src: "" }; orders = []; side = 1; apiLtp = NaN; }
+  // Cash and used margin (Kite Connect /user/margins/equity): asked when the window opens, then at most every 15 s
+  async function marginSync() {
+    if (!kiteOn) { $("aMar").hidden = true; marAt = 0; return; }
+    if (marAsking || Date.now() - marAt < 15000) return;
+    marAsking = true; marAt = Date.now();
+    try {
+      const r = await send("kiteMargin");
+      if (!kiteOn) return;
+      const m = r?.ok ? r.data : null;
+      const rs = (n) => (n == null ? "—" : "₹" + afmt(n));
+      $("aCash").textContent = rs(m?.cash);
+      $("aUsed").textContent = rs(m?.used);
+      $("aMar").hidden = !m;
+      if (!r?.ok) marAt = Date.now() - 10000; // failed: try again in about 5 s
+    } finally { marAsking = false; }
+  }
   async function avgSync() {
     if (!avgVisible() || !avgReady || document.hidden) return; // Kite is asked only while the AVG window is open
     kiteButton();
+    marginSync();
     const active = currentInstrument();
     // Follow the active chart, except index charts (no positions possible) and when pinned
     if (active && active.exch !== "INDICES" && !av.pinned && (!av.tracked || av.tracked.token !== active.token)) av.tracked = active;

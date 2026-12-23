@@ -298,6 +298,13 @@ async function kiteAvg(token) {
   return { pos: mine(pos, (d) => d.net), hld: mine(hld, (d) => d), ord: mine(ord, (d) => d) };
 }
 
+// AVG window's money line: available cash and used margin of the equity segment (read-only, like the Funds page)
+async function kiteMargin() {
+  const d = (await kiteGet("/user/margins/equity")) || {};
+  const n = (v) => (Number.isFinite(+v) ? +v : null);
+  return { cash: n(d.available?.live_balance), used: n(d.utilised?.debits) };
+}
+
 // ---------- data ----------
 
 async function fetchChain() {
@@ -565,12 +572,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     try {
       await sessionReady;
       // Kite (AVG): its own answers and errors, so the Fyers status in the panel isn't touched
-      if (["kiteLogin", "kiteSilent", "kiteLogout", "kiteAvg", "kiteLot"].includes(msg.type)) {
+      if (["kiteLogin", "kiteSilent", "kiteLogout", "kiteAvg", "kiteLot", "kiteMargin"].includes(msg.type)) {
         try {
           if (msg.type === "kiteSilent") return reply({ ok: await kiteSilentLogin() });
           if (msg.type === "kiteLogin") await kiteLogin();
           else if (msg.type === "kiteLogout") await kiteLogout();
           else if (msg.type === "kiteLot") return reply({ ok: true, lot: await kiteLot(msg.value || {}) });
+          else if (msg.type === "kiteMargin") return reply({ ok: true, data: await kiteMargin() });
           else return reply({ ok: true, data: await kiteAvg(msg.value) });
           return reply({ ok: true });
         } catch (e) {
