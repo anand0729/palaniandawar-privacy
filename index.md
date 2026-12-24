@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 23, 2026
+**Last updated:** December 24, 2026
 
 ## 1. About this extension
 
@@ -36,8 +36,9 @@ From the open Zerodha Kite page, read inside the browser only:
 -   When the gap alert is on, the open, high, low and close prices of the
     candles of the Kite index chart on screen (the latest session, or the
     last 30 day candles), read about once a second only to find the gaps
-    and draw the gap boxes exactly where the chart shows them; they are not
-    stored or sent anywhere
+    and draw the gap boxes exactly where the chart shows them; the
+    candles are not stored or sent anywhere. For each gap found live, only
+    the gap itself (see section 4) is saved in the browser for the day
 From Zerodha's official Kite Connect API (using the user's own Kite
 Connect app and login, not the Kite website's session):
 
@@ -159,7 +160,9 @@ The extension uses the accessed information only to:
     over each such gap until the price comes back to that high or low
     (gap alert, off unless the user switches it on). The candles are
     read from the Kite chart on screen (kept in memory only); the Fyers
-    candles above are used only if the chart can't give them
+    candles above are used only if the chart can't give them. A gap seen
+    live keeps its box for the day, in amber, even if Kite later corrects
+    its candles and no longer shows it
 -   Play a sound and show a message when the index price goes above the
     first 15 minutes' high (or below its low) and the Open Interest bias
     agrees, once per side a day (15-min breakout alert, a switch in the
@@ -230,7 +233,7 @@ window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether OI bars, Volume, VWAP, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
-times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the day's paper trades (instrument name,
+times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the gaps seen live that day (symbol, timeframe, candle time, the gap's two prices, its direction, which candles it was found in and whether it filled at once; replaced the next day a gap is found), the day's paper trades (instrument name,
 quantity, average price and booked profit or loss), the paper trade log
 (instrument, lots, quantity, entry and exit times, index levels and prices, and
 profit or loss, kept until the user deletes it) and the paper trade box's
@@ -261,7 +264,8 @@ Chart position information is used on the page as it changes and is not
 stored. Futures volume candles are kept only in the extension's memory
 while a Kite index chart with volume or the VWAP line is open, and are not stored. Gap
 alert candles are kept only in the extension's memory while that chart
-is open, and are not stored.
+is open, and are not stored; only the gaps found live are saved, as
+listed above.
 
 When the developer loads the extension from a folder on their own
 computer, it can also read the Fyers App ID, Secret ID and other settings
