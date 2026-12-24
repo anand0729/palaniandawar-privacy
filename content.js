@@ -1017,6 +1017,7 @@
     .alx:hover{background:rgba(0,0,0,.6)}
     .gb{position:absolute;border:1px solid}.gu{background:rgba(38,166,154,.22);border-color:rgba(38,166,154,.8)}
     .gd{background:rgba(239,83,80,.22);border-color:rgba(239,83,80,.8)}.gf{opacity:.45;border-style:dashed}.gf.gs{opacity:.9}
+    .gk{background:rgba(255,179,0,.2);border-color:rgba(255,179,0,.85)}
     .gx{position:absolute;top:1px;right:1px;width:15px;height:15px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
         font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:3px}
     .gx:hover{background:#e5534b}.gb.sm .gx{top:-17px}
@@ -1028,6 +1029,22 @@
   let gapHidden = new Set();
   chrome.storage.local.get("gapHidden").then((v) => { gapHidden = new Set(v.gapHidden || []); drawOverlay(); });
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.gapHidden) { gapHidden = new Set(ch.gapHidden.newValue || []); drawOverlay(); } });
+  // Gaps seen live today ("symbol|timeframe|candle" → gap). Kite can correct its candles on a page refresh and the gap
+  // is then gone from them; its box is still drawn from here (amber). Starts again each day.
+  let gapKept = { date: "", list: {} };
+  const gapKeptOf = (v) => (v?.date === istDate() && v.list ? v : { date: istDate(), list: {} });
+  chrome.storage.local.get("gapKept").then((v) => { gapKept = gapKeptOf(v.gapKept); drawOverlay(); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.gapKept) { gapKept = gapKeptOf(ch.gapKept.newValue); drawOverlay(); } });
+  function gapKeep(hk, g) {
+    gapKept = gapKeptOf(gapKept);
+    gapKept.list[hk] = g;
+    navigator.locks.request("palani-gapkept", async () => { // two Kite tabs may save at the same time
+      const v = gapKeptOf((await chrome.storage.local.get("gapKept")).gapKept);
+      v.list[hk] = g;
+      v.list = Object.fromEntries(Object.entries(v.list).slice(-300));
+      await chrome.storage.local.set({ gapKept: v });
+    }).catch(() => {});
+  }
   gpEl.addEventListener("pointerdown", (e) => { // pointerdown: the boxes are redrawn often, a click could miss
     const x = e.target.closest?.(".gx");
     if (!x) return;
@@ -1446,9 +1463,12 @@
     if (k && g?.ok && k.sym === g.sym && k.res === String(g.res) && k.rows.length >= 2) return { rows: k.rows, kite: true };
     return { rows: gp.bars, kite: false };
   }
+  function gapBig(o, pc) { // at least the smallest gap set in Settings
+    const inPct = ui.gapUnit === "pct", d = Math.abs(o - pc);
+    return inPct ? (d / pc) * 100 >= Math.max(0.001, +ui.gapPct || 0.02) : d >= Math.max(0.5, +ui.gapPts || 10);
+  }
   function gapList() {
     const b = gapBars().rows, out = [];
-    const inPct = ui.gapUnit === "pct", min = inPct ? Math.max(0.001, +ui.gapPct || 0.02) : Math.max(0.5, +ui.gapPts || 10);
     // A gap = real empty space: the candle opens above the previous candle's high (up) or below its low (down).
     // pc = that edge (previous high / low); the box and the size are the empty space between it and the open.
     for (let i = 1; i < b.length; i++) {
@@ -1457,12 +1477,27 @@
       const up = o > ph;
       if (!up && !(o < pl)) continue; // opened inside the previous candle's range: no gap
       const pc = up ? ph : pl, pct = (Math.abs(o - pc) / pc) * 100;
-      if ((inPct ? pct : Math.abs(o - pc)) < min) continue;
+      if (!gapBig(o, pc)) continue;
       let fill = null; // first candle that trades back to the previous high / low
       for (let j = i; j < b.length; j++) if (up ? b[j][3] <= pc : b[j][2] >= pc) { fill = b[j][0]; break; }
       out.push({ k: b[i][0], pc, o, up, pct, fill });
     }
     return out;
+  }
+  // For drawing only (never rings): the gaps above plus those seen live today that the candles no longer show
+  function gapDrawList() {
+    const list = gapList(), src = gapBars(), b = src.rows, have = new Set(list.map((g) => g.k));
+    if (gapKept.date !== istDate()) return list;
+    for (const [hk, g] of Object.entries(gapKept.list)) {
+      if (hk !== `${gp.want}|${g.k}` || g.kite !== src.kite || have.has(g.k) || !gapBig(g.o, g.pc)) continue;
+      const i = b.findIndex((r) => r[0] === g.k);
+      if (i < 0) continue;
+      // The corrected candle itself overlaps the gap, so look for the fill from the next one (unless it filled live)
+      let fill = g.same ? g.k : null;
+      for (let j = i + 1; fill == null && j < b.length; j++) if (g.up ? b[j][3] <= g.pc : b[j][2] >= g.pc) fill = b[j][0];
+      list.push({ ...g, fill, kept: true });
+    }
+    return list;
   }
   const gapSeed = () => { if (gp.seen) for (const g of gapList()) gp.seen.add(g.k); };
   function gapCheck() {
@@ -1471,12 +1506,18 @@
     const list = gapList(), last = b[b.length - 1][0], res = gp.res;
     if (gp.seenSrc !== String(src.kite)) { gp.seenSrc = String(src.kite); gp.seen = null; } // other candles: start again
     if (!gp.seen) { gp.seen = new Set(list.map((g) => g.k)); return; } // first look: gaps already there don't ring
+    for (const g of list) { // a saved gap that filled inside its own candle
+      const hk = `${gp.want}|${g.k}`, kept = gapKept.list[hk];
+      if (kept && !kept.same && kept.kite === src.kite && g.fill === g.k) gapKeep(hk, { ...kept, same: true });
+    }
     for (const g of list) {
       if (gp.seen.has(g.k)) continue;
       gp.seen.add(g.k);
       const now = Date.now() / 1000; // Kite's times may be shifted to IST
       const fresh = res === "D" ? src.kite || g.k === istDate() : [0, -19800, 19800].some((sh) => Math.abs(now - (g.k + (src.kite ? sh : 0)) - res * 30) < res * 30 + 120);
-      if (g.k !== last || !fresh || !alertsLive() || !sessionOpen()) continue; // only the candle that just started
+      if (g.k !== last || !fresh || !sessionOpen()) continue; // only the candle that just started
+      gapKeep(`${gp.want}|${g.k}`, { k: g.k, pc: g.pc, o: g.o, up: g.up, kite: src.kite, same: g.fill === g.k });
+      if (!alertsLive()) continue;
       const name = gp.name;
       fire(`gap|${gp.want}|${g.k}`, `${g.up ? "▲" : "▼"} ${name} gap ${g.up ? "up" : "down"} ${Math.abs(g.o - g.pc).toFixed(2)} (${g.pct.toFixed(3)}%)`, g.up,
         `Why: the ${res === "D" ? "day" : res + " min"} candle opened at ${g.o.toFixed(2)}, ${g.up ? "above" : "below"} the one before's ${g.up ? "high" : "low"} ${g.pc.toFixed(2)}`);
@@ -1507,7 +1548,7 @@
     const xs = list.map(([t, x]) => [src.kite ? (t > 1e12 ? Math.floor(t / 1000) : +t) : volKeyOf(+t + sh, res), x]);
     const xOf = new Map(xs), first = xs[0][0], half = (g.spacing || 6) / 2, L = g.left, Rt = g.left + g.width;
     let html = "";
-    for (const gap of gapList()) { // every gap of the day; those off screen are skipped below
+    for (const gap of gapDrawList()) { // every gap of the day; those off screen are skipped below
       const hk = `${gp.want}|${gap.k}`;
       if (gapHidden.has(hk)) continue;
       let x0 = xOf.get(gap.k);
@@ -1521,7 +1562,7 @@
       // Filled inside the candle it opened in: a box one candle wide; its × shows only when there is room for it
       const same = gap.fill === gap.k;
       const cross = same && x1 - x0 < 17 ? "" : `<span class="gx" data-k="${hk}">×</span>`;
-      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${same ? " gs" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
+      html += `<div class="gb ${gap.up ? "gu" : "gd"}${gap.fill != null ? " gf" : ""}${same ? " gs" : ""}${gap.kept ? " gk" : ""}${y1 - y0 < 18 ? " sm" : ""}" style="left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;` +
               `width:${(x1 - x0).toFixed(1)}px;height:${Math.max(2, y1 - y0).toFixed(1)}px">${cross}</div>`;
     }
     gpEl.innerHTML = html;
