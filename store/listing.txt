@@ -15,6 +15,7 @@ My IP – IPv4 & IPv6 shows your public IP address right from the Chrome toolbar
 • Still shows your last known IP when you are offline
 • Uses a backup service if the main one is down
 • Works in light and dark mode
+• Have a question? Send it to the developer right from the popup
 
 ★ Great for
 • Adding your IP to a server, firewall, database, or cloud allow-list (AWS, Azure, Google Cloud, and more)
@@ -26,6 +27,7 @@ My IP – IPv4 & IPv6 shows your public IP address right from the Chrome toolbar
 • No sign-up, no settings, no ads, no tracking
 • Does not read your web pages or browsing history
 • Your IP is saved only on your own computer, just to notice changes
+• If you send a question, only the email and message you type are sent
 
 Your IP is looked up using the free ipify service, with icanhazip as a backup. "More info" uses ipwho.is, with ipinfo.io as a backup, and only when you click it.
 
@@ -35,7 +37,7 @@ SINGLE PURPOSE
 Show the user's public IP address and its approximate location and provider, let them copy it, and tell them when it changes.
 
 PERMISSION JUSTIFICATIONS
-storage: Saves the last seen IPv4 address on the user's computer so the extension can tell when it changes, and remembers whether the IPv6 box is open. The "More info" details are kept only until Chrome closes. Nothing leaves the device.
+storage: Saves the last seen IPv4 address on the user's computer so the extension can tell when it changes, and remembers whether the IPv6 box is open. The "More info" details are kept only until Chrome closes. This saved data never leaves the device.
 alarms: Checks the public IPv4 address about every 30 minutes so the icon can show a "!" mark when it changes.
 
 Host permissions: none. The IP services allow open access, so no site permission is needed.

@@ -94,17 +94,52 @@
       display: flex; justify-content: space-between; gap: 8px; padding: 8px 14px 12px;
       font-size: 11px; color: var(--muted);
     }
+
+    .actions { display: flex; gap: 2px; }
+    .ask-wrap { position: relative; }
+    .ask-tip {
+      position: absolute; right: 0; top: 34px; z-index: 5; padding: 4px 9px; border-radius: 7px;
+      background: var(--text); color: var(--bg); font-size: 11.5px; white-space: nowrap;
+      opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+    }
+    .ask-wrap:hover .ask-tip { opacity: 1; visibility: visible; }
+    .ask-wrap:has([aria-expanded="true"]) .ask-tip { visibility: hidden; }
+    .ask { display: grid; gap: 7px; padding: 10px; }
+    .ask input, .ask textarea {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px;
+      background: var(--bg); color: var(--text); font: inherit; resize: none;
+    }
+    .ask-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ask-status { font-size: 11.5px; color: var(--ok); }
+    .ask-status.bad { color: var(--warn); }
+    .ask button {
+      flex: none; padding: 5px 12px; border: 0; border-radius: 7px; background: var(--accent);
+      color: var(--bg); font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .ask button:disabled { opacity: .5; cursor: default; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand"><img src="icon32.png" width="20" height="20" alt="">My IP</div>
+    <div class="actions">
+    <div class="ask-wrap">
+      <button id="askBtn" class="icon-btn" aria-label="Ask a question" aria-expanded="false" aria-controls="ask"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8.5h8M8 12h5"/></svg></button>
+      <div class="ask-tip" aria-hidden="true">Got a question? Just ask!</div>
+    </div>
     <button id="refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
     </button>
+    </div>
   </header>
 
   <main>
+    <form id="ask" class="card ask" novalidate hidden>
+      <input id="askEmail" type="email" maxlength="254" autocomplete="email" placeholder="Your email" aria-label="Your email">
+      <textarea id="askText" rows="3" maxlength="2000" placeholder="Your question" aria-label="Your question"></textarea>
+      <div class="ask-foot"><span id="askStatus" class="ask-status" role="status"></span><button id="askSend" type="submit">Submit</button></div>
+    </form>
+
     <div id="alert" class="alert" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
       <div><strong>Your IP address changed</strong><span id="alertText"></span></div>
@@ -140,5 +175,6 @@
 
   <script src="ip.js"></script>
   <script src="popup.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>
