@@ -197,6 +197,12 @@ const UI = {
   dawn: ['அதிகாலை', 'am'], morning: ['காலை', 'am'], noon: ['மதியம்', 'pm'], evening: ['மாலை', 'pm'], night2: ['இரவு', 'pm'],
   nextDay: ['நாளை', 'tomorrow'],
   // settings
+  askTip: ['கேள்வி உள்ளதா? கேளுங்கள்!', 'Got a question? Just ask!'],
+  askEmail: ['உங்கள் மின்னஞ்சல்', 'Your email'], askText: ['உங்கள் கேள்வி', 'Your question'], askSend: ['அனுப்பு', 'Submit'],
+  askBadEmail: ['சரியான மின்னஞ்சலை உள்ளிடவும்.', 'Please enter a valid email.'],
+  askNoText: ['உங்கள் கேள்வியை எழுதவும்.', 'Please type your question.'],
+  askSending: ['அனுப்புகிறது…', 'Sending…'], askSent: ['அனுப்பப்பட்டது. நன்றி!', 'Sent. Thank you!'],
+  askFail: ['அனுப்ப முடியவில்லை. பிறகு முயலவும்.', 'Could not send. Please try again later.'],
   settings: ['அமைப்புகள்', 'Settings'], close: ['மூடு', 'Close'], colour: ['நிறம்', 'Colour theme'],
   custom: ['சொந்த நிறம்', 'Custom colour'], dark: ['இருண்ட தோற்றம்', 'Dark mode'], size: ['அளவு', 'Size'],
   width: ['அகலம்', 'Width'], textSize: ['எழுத்து அளவு', 'Text size'], clock: ['நேர முறை', 'Clock'],

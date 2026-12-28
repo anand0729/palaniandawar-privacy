@@ -151,6 +151,31 @@ h3 { margin: 0 0 6px; font-size: 13px; color: var(--acc); display: flex; justify
 }
 .gear:hover { transform: rotate(60deg); }
 
+/* question box, opens above the bottom bar */
+.gear.askbtn:hover { transform: none; }
+.ask-wrap { position: relative; flex: none; }
+.ask-tip {
+  position: absolute; right: 0; bottom: calc(100% + 8px); padding: 4px 10px; border-radius: 8px;
+  background: var(--text); color: var(--bg); font-size: 12px; white-space: nowrap;
+  opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none;
+}
+.ask-wrap:hover .ask-tip { opacity: 1; visibility: visible; }
+.ask-wrap:has([aria-expanded="true"]) .ask-tip { visibility: hidden; }
+.ask {
+  position: absolute; right: 10px; bottom: calc(100% + 6px); width: 270px; padding: 10px 12px;
+  display: grid; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.25);
+}
+.ask input, .ask textarea {
+  width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 3px;
+  background: var(--bg); color: var(--text); font: 12.5px/1.4 var(--tamil); resize: none;
+}
+.ask-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ask-status { color: var(--good); }
+.ask-status.bad { color: var(--bad); }
+.ask-foot button { flex: none; padding: 5px 14px; border: 0; border-radius: 7px; background: var(--acc); color: #fff; font-size: 12.5px; cursor: pointer; }
+.ask-foot button:disabled { opacity: .5; cursor: default; }
+
 /* settings */
 .settings { padding: 10px 14px 16px; }
 .sethead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

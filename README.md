@@ -60,12 +60,13 @@ Nalla neram, Gowri nalla neram and karanam time follow the mahacalendar sheets (
 - City list changes sunrise, sunset and end times. All times are Indian time (IST).
 
 ## Privacy
-No personal data leaves your computer. Settings are saved in Chrome sync storage.
-With "Printed calendar times" on, the only network call is a plain page request to `www.dinamalar.com`
-for the dates you view (no cookies sent, nothing about you included). Turn it off in settings for no network calls at all.
+No personal data leaves your computer unless you send a question: the message icon (bottom right) sends the
+email and message you type to the developer through Google Apps Script, only on Submit. Settings are saved in Chrome sync storage.
+With "Printed calendar times" on, the only other network call is a plain page request to `www.dinamalar.com`
+for the dates you view (no cookies sent, nothing about you included). Turn it off in settings to stop these calls.
 No tracking.
 
 ## Files
-`manifest.json`, `popup.html`, `popup.css`, `popup.js` (screen + settings), `astro.js` (calculations), `printed.js` (printed calendar data: read, save), `data.js` (Tamil names and fixed tables), `icon*.png`.
+`manifest.json`, `popup.html`, `popup.css`, `popup.js` (screen + settings), `astro.js` (calculations), `printed.js` (printed calendar data: read, save), `data.js` (Tamil names and fixed tables), `feedback.js` (question box), `icon*.png`.
 
 Load for testing: `chrome://extensions` → Developer mode → Load unpacked → pick this folder.

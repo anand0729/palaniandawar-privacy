@@ -472,7 +472,7 @@ function init() {
   $('city').onchange = (e) => update({ city: e.target.value });
   $('langBtn').onclick = () => update({ lang: en() ? 'ta' : 'en' });
   document.addEventListener('keydown', (e) => {
-    if (!$('settings').hidden || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+    if (!$('settings').hidden || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (e.key === 'ArrowLeft') go(shift(cur, -1));
     if (e.key === 'ArrowRight') go(shift(cur, 1));
   });

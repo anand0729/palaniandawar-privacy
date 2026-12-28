@@ -139,6 +139,17 @@
 
   <footer class="bottombar">
     <span id="other"></span>
+    <div class="ask-wrap">
+      <button class="gear askbtn" id="askBtn" aria-label="Ask a question" aria-expanded="false" aria-controls="ask"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8.5h8M8 12h5"/></svg></button>
+      <div class="ask-tip" data-i="askTip" aria-hidden="true"></div>
+    </div>
+    <form class="ask" id="ask" novalidate hidden>
+      <label for="askEmail" data-i="askEmail"></label>
+      <input type="email" id="askEmail" maxlength="254" autocomplete="email">
+      <label for="askText" data-i="askText"></label>
+      <textarea id="askText" rows="3" maxlength="2000"></textarea>
+      <div class="ask-foot"><div id="askStatus" class="ask-status" role="status"></div><button id="askSend" type="submit" data-i="askSend"></button></div>
+    </form>
     <button class="gear" id="gear" aria-label="settings">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
@@ -148,5 +159,6 @@
   <script src="data.js"></script>
   <script src="printed.js"></script>
   <script src="popup.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>
