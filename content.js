@@ -242,17 +242,44 @@
     @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 
     /* Paper trade (practice only, no real order) */
-    .pp{position:fixed;left:12px;bottom:64px;display:flex;flex-direction:column;gap:3px;padding:5px 6px;font:12px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;
-        background:rgba(24,24,27,.95);border:1px solid #3a3a40;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-    .pprow{display:flex;gap:4px;align-items:center}
-    .ppg{cursor:move;color:#777;padding:0 2px;user-select:none;touch-action:none;font-size:11px;letter-spacing:-2px}
-    #ppLot{width:40px;height:24px;padding:0 4px;text-align:center;font:inherit;color:#fff;background:#1c1c20;border:1px solid #4a4a52;border-radius:5px;outline:none}
-    #ppLot:focus{border-color:#387ed1}
-    #ppBuy{height:24px;padding:0 12px;font-weight:700;background:#387ed1;border-color:#387ed1;color:#fff}#ppBuy:hover{background:#4a8fe0}
-    #ppExit{height:24px;padding:0 8px}
-    .ppls{font-size:10px;color:#888;min-width:22px;white-space:nowrap}
-    .ppres{font-size:11px;color:#aaa;white-space:nowrap;font-variant-numeric:tabular-nums}
-    .ppres b{font-size:12px}.ppres .g{color:#46c768}.ppres .r{color:#e5534b}
+    .pp{--ac:#387ed1;--ln:#333;--mu:#9a9aa3;--fd:#1c1c20;--fl:#4a4a52;position:fixed;left:12px;bottom:64px;width:310px;max-height:calc(100vh - 8px);display:flex;flex-direction:column;overflow:hidden;
+        font:12px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;color:#e6e6e6;background:#18181b;border:1px solid #3a3a40;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}
+    .pp.sell{--ac:#e0592a}.pp.min{width:auto}.pp.min .ppb{display:none}
+    .pph{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:4px 4px 4px 10px;background:#232328;cursor:move;user-select:none;touch-action:none}.pph b:first-child{flex:1}
+    .ppb{display:flex;flex-direction:column;min-height:0}
+    .ptk{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+    .pp .g{color:#46c768}.pp .r{color:#e5534b}.pp .old{opacity:.5}
+    .pp i{font-style:normal;font-weight:400;color:var(--mu);font-size:11px}
+    .pp .ppb input{height:26px;padding:0 7px;color:inherit;background:var(--fd);border:1px solid var(--fl);border-radius:5px}
+    .pp .ppb input:focus{border-color:var(--ac)}.pp .ppb input:disabled{opacity:.55}
+    .pt1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+    #ptSym,.ptr .nm{min-width:0;padding:0;border:0;background:none;color:inherit;font-weight:600;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #ptSym{font-size:13px}#ptLtp{font-size:15px}
+    .pt2{display:flex;gap:4px}.pt2 button{flex:1;height:26px;font-weight:600;border-color:var(--fl);background:var(--fd);color:var(--mu)}
+    #ptB.on{background:#387ed1;border-color:#387ed1;color:#fff}#ptS.on{background:#e0592a;border-color:#e0592a;color:#fff}
+    .pt3{display:flex;align-items:center;gap:4px}.pt3>span{color:var(--mu);white-space:nowrap}.pt3 input{flex:1 1 0}
+    .pt3 button{height:26px;padding:0 8px;border-color:var(--fl);background:var(--fd);color:var(--mu)}.pt3 button.on{border-color:var(--ac);color:var(--ac);font-weight:600}
+    #ptLot{flex:0 0 48px;text-align:center}#ptLess,#ptMore{width:26px;padding:0;font-size:14px;color:inherit}#ptQty{margin-left:4px}
+    .pt4{display:flex;justify-content:space-between;color:var(--mu);font-size:11px}#ptFund{padding:0;border:0;background:none;color:inherit;font-size:11px}
+    .ptmsg{font-size:11.5px;min-height:16px} /* always there, so the button below never moves under the mouse */
+    #ptGo{height:32px;font-weight:700;font-size:13px;color:#fff;background:var(--ac);border-color:var(--ac)}#ptGo:hover{filter:brightness(1.1)}
+    .ptt{flex:0 0 auto;display:flex;padding:0 6px;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+    .ptt button{padding:6px 7px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mu);font-weight:600;font-size:11.5px}
+    .ptt button.on{color:inherit;border-bottom-color:#387ed1}#ptXa{margin-left:auto;color:#e5534b}
+    #ptList{overflow:auto;min-height:60px;max-height:230px}
+    .ptr{padding:6px 10px;border-bottom:1px solid var(--ln)}.ptr.off{opacity:.55}
+    .ptr .l1,.ptr .l2{display:flex;justify-content:space-between;align-items:center;gap:6px}.ptr .l2{margin-top:2px;font-size:11px;color:var(--mu)}
+    .ptr .l1 b{white-space:nowrap}.ptr .l3{margin-top:2px;font-size:11px;color:var(--mu)}.ptr .l4{display:flex;gap:4px;margin-top:5px}
+    .ptr em{font-style:normal;font-weight:600}.pp em.b{color:#5b9be6}.pp em.s{color:#f0774c}
+    .ax{display:flex;gap:4px;flex:0 0 auto}.ax button{padding:1px 6px;font-size:11px;background:none;border-color:var(--fl);color:inherit}.ax .ex{color:#e5534b;border-color:#e5534b}
+    .stt{font-size:11px;color:var(--mu)}.stt.open{color:#e0a82e}.stt.done{color:#46c768}
+    .chh,.chr{display:grid;grid-template-columns:1fr 62px 1fr;align-items:center;text-align:center}
+    .chh{position:sticky;top:0;z-index:1;padding:4px 10px;background:#232328;color:var(--mu);font-size:10.5px}.chh span:first-child{text-align:left}.chh span:last-child{text-align:right}
+    .chh span:nth-child(2){white-space:nowrap;margin:0 -30px}
+    .chr{border-bottom:1px solid var(--ln)}.chr.atm b{color:#e0a82e}
+    .cc{display:flex;align-items:center;justify-content:space-between;padding:3px 8px}.cc.itm{background:rgba(224,168,46,.09)}
+    .bs{display:flex;gap:3px}.bs button{width:20px;height:19px;padding:0;font-size:11px;font-weight:700;color:#fff;border:0;border-radius:3px}.bs .b{background:#387ed1}.bs .s{background:#e0592a}
+    .pts{flex:0 0 auto;display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-top:1px solid var(--ln);font-size:11px;color:var(--mu)}
     /* Light theme (sun / moon button in the header): same layout, light colours. :host(.lt) is set on the panel's host. */
     :host(.lt) .p{color:#1f2328;border-color:#d0d4da;box-shadow:0 8px 24px rgba(0,0,0,.18)}
     :host(.lt) .h{background:#f2f3f5}
@@ -274,7 +301,7 @@
     :host(.lt) #vOI .bar .tab{background-color:#fff;border-color:#cfd3d9}
     :host(.lt) #vOI .bar .tab.on{background:#387ed1;border-color:#387ed1;color:#fff}
     :host(.lt) #m1,:host(.lt) .info,:host(.lt) .sum,:host(.lt) .leg,:host(.lt) .msg,:host(.lt) #wTO .bar,:host(.lt) .altp,
-    :host(.lt) .sgv .sub,:host(.lt) .sgt td:nth-child(2),:host(.lt) .ppres,:host(.lt) .toast .why{color:#5f6670}
+    :host(.lt) .sgv .sub,:host(.lt) .sgt td:nth-child(2),:host(.lt) .toast .why{color:#5f6670}
     :host(.lt) .sum b,:host(.lt) .altp b{color:#1f2328}
     :host(.lt) .vwrap{border-bottom-color:#d0d4da;background-image:linear-gradient(to top,rgba(0,0,0,.07) 1px,transparent 1px)}
     :host(.lt) .ce{background:#e5625b}:host(.lt) .pe{background:#43b66a}
@@ -284,7 +311,7 @@
     :host(.lt) .col[data-k]:hover{background:rgba(0,0,0,.05)}
     :host(.lt) .dec{border-color:rgba(0,0,0,.5)}
     :host(.lt) .vspot{border-left-color:#0284c7}:host(.lt) .vspot i{color:#0284c7}
-    :host(.lt) .g,:host(.lt) .ppres .g{color:#1e9e4f}:host(.lt) .r,:host(.lt) .ppres .r{color:#d0342c}
+    :host(.lt) .g{color:#1e9e4f}:host(.lt) .r{color:#d0342c}
     :host(.lt) input{color:#1f2328;background:#fff;border-color:#cfd3d9}
     :host(.lt) input[readonly]{background:#f2f3f5;border-color:#dcdfe4}
     :host(.lt) tr.ord input{background:#fff6e0;border-color:#e5c77a}
@@ -301,9 +328,16 @@
     :host(.lt) #pick{background:#fff;border-color:#cfd3d9}:host(.lt) #pick button{background:#eef0f3}:host(.lt) #pick .ce{color:#d0342c}:host(.lt) #pick .pe{color:#1e9e4f}
     :host(.lt) .toast{color:#1f2328;background:#fff;border-color:#d0d4da #d0d4da #d0d4da #e0a82e;box-shadow:0 8px 24px rgba(0,0,0,.18)}
     :host(.lt) .toast.up{border-left-color:#22b45e}:host(.lt) .toast.dn{border-left-color:#e5534b}:host(.lt) .toast .tx:hover{color:#000}
-    :host(.lt) .pp{color:#1f2328;background:rgba(255,255,255,.97);border-color:#d0d4da;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-    :host(.lt) #ppLot{color:#1f2328;background:#fff;border-color:#cfd3d9}
-    :host(.lt) #ppBuy{background:#387ed1;border-color:#387ed1;color:#fff}
+    :host(.lt) .pp{--ln:#e1e4e8;--mu:#5f6670;--fd:#fff;--fl:#cfd3d9;color:#1f2328;background:#fff;border-color:#d0d4da;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    :host(.lt) .pph,:host(.lt) .chh{background:#f2f3f5}
+    :host(.lt) .pp .g,:host(.lt) .stt.done{color:#1e9e4f}:host(.lt) .pp .r,:host(.lt) #ptXa,:host(.lt) .ax .ex{color:#d0342c}
+    :host(.lt) .pp em.b{color:#2563b0}:host(.lt) .pp em.s{color:#c2461b}:host(.lt) .stt.open,:host(.lt) .chr.atm b{color:#9a6a0c}
+    :host(.lt) .pp #ptSym,:host(.lt) .ptr .nm,:host(.lt) #ptFund,:host(.lt) .ptt button{background:none}
+    :host(.lt) .pt2 button,:host(.lt) .pt3 button{background:#fff;color:#5f6670;border-color:#cfd3d9}:host(.lt) .pt3 button.on{color:var(--ac);border-color:var(--ac)}
+    :host(.lt) .ptt button{color:#5f6670;border-color:transparent}:host(.lt) .ptt button.on{color:#1f2328;border-bottom-color:#387ed1}:host(.lt) .ptt #ptXa{color:#d0342c}
+    :host(.lt) #ptB.on{background:#387ed1;border-color:#387ed1;color:#fff}:host(.lt) #ptS.on{background:#e0592a;border-color:#e0592a;color:#fff}
+    :host(.lt) #ptGo{background:var(--ac);border-color:var(--ac);color:#fff}:host(.lt) .bs .b{background:#387ed1;color:#fff}:host(.lt) .bs .s{background:#e0592a;color:#fff}
+    :host(.lt) .ax button{background:none}:host(.lt) .ax .ex{border-color:#d0342c}
   </style>
   <div class="p" id="p">
     <div class="h" id="drag"><b id="title">OI</b>
@@ -407,11 +441,23 @@
   <div id="pick" hidden></div>
   <div id="toasts"></div>
   <div class="pp" id="pp" hidden>
-    <div class="pprow"><span class="ppg" id="ppDrag">⋮⋮</span>
-      <input id="ppLot" inputmode="numeric" value="1" aria-label="Lots"><span class="ppls" id="ppLs"></span>
-      <button id="ppBuy">Buy</button>
-      <button id="ppExit" disabled>Exit</button></div>
-    <div class="ppres" id="ppRes"></div>
+    <div class="pph" id="ppDrag"><b>Paper trade</b><b id="ptDay"></b><button id="ptMin" class="ic" aria-label="Minimise / restore"></button></div>
+    <div class="ppb">
+      <div class="ptk">
+        <div class="pt1"><button id="ptSym"></button><b id="ptLtp"></b></div>
+        <div class="pt2"><button id="ptB">Buy</button><button id="ptS">Sell</button></div>
+        <div class="pt3"><button data-ty="MKT">Market</button><button data-ty="LMT">Limit</button><button data-ty="SL">SL</button><input id="ptPx" inputmode="decimal" autocomplete="off" aria-label="Price"></div>
+        <div class="pt3"><span>Lots</span><button id="ptLess" aria-label="One lot less">−</button><input id="ptLot" inputmode="numeric" autocomplete="off" value="1" aria-label="Lots"><button id="ptMore" aria-label="One lot more">+</button><span id="ptQty"></span></div>
+        <div class="pt3"><input id="ptSl" inputmode="decimal" autocomplete="off" placeholder="Stop loss" aria-label="Stop loss"><input id="ptTg" inputmode="decimal" autocomplete="off" placeholder="Target" aria-label="Target"></div>
+        <div class="pt4"><span id="ptNeed"></span><button id="ptFund"><span id="ptFree"></span> ✎</button></div>
+        <form class="pt3" id="ptFundBox" hidden><span>Virtual money ₹</span><input id="ptFundIn" inputmode="numeric" autocomplete="off" aria-label="Virtual money"><button>Set</button></form>
+        <div class="ptmsg" id="ptMsg"></div>
+        <button id="ptGo">Buy</button>
+      </div>
+      <div class="ptt"><button data-tab="pos" id="ptTp">Positions</button><button data-tab="ord" id="ptTo">Orders</button><button data-tab="chain">Chain</button><button id="ptXa" hidden>Exit all</button></div>
+      <div id="ptList"></div>
+      <div class="pts" id="ptSum" hidden><span>Booked <b id="ptBk"></b></span><span>Charges ≈ <b id="ptCh"></b></span><span>Net <b id="ptNet"></b></span></div>
+    </div>
   </div>`;
 
   const $ = (id) => root.getElementById(id);
@@ -444,7 +490,7 @@
   let marAt = 0, marAsking = false, lastOrdSig = ""; // AVG money line (cash / used margin): when last asked; here so onShown can reset it early
   let lastSnap = null, lastHistory = null;
   // Live index price and Signal's strike price from the shared Fyers stream (background livefeed.js); see "Live prices"
-  const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "", ix: {} }; // ix = My alerts' other indexes → price
+  const livePx = { port: null, want: "", u: "", idx: null, opt: "", optPx: null, at: 0, optTok: "", ix: {}, pt: {} }; // ix = My alerts' other indexes → price, pt = Paper trade's instruments (Kite token → price)
   let myAl = []; // My alerts: [{ id, u, px, dir: 1 rings at or above / -1 at or below / 0 not known yet, from, at, rang, hit }]
   let sgHtml = ""; // the Signal window's last HTML
   let oiBias = null; // { u, dir: 1 ▲ / -1 ▼ / 0 ◆, at } from the last OI summary; null = not known yet
@@ -2036,14 +2082,14 @@
   }
   // ---- Live prices: asked for only while an alert or Signal needs them, in market hours, on a visible tab ----
   // The background follows them on the extension's one Fyers stream (no API call) and sends changes at most once a second.
-  // My alerts also keep it on with the tab in the background, for their own indexes only (want = "index|option|alert indexes").
+  // My alerts also keep it on with the tab in the background, for their own indexes only (want = "index|option|alert indexes|paper trade tokens").
   function syncLive() {
-    const on = alertsLive() && sessionOpen() && !!lastSnap && (ui.srAlert || ui.orbAlert || ui.sgOpen), mine = myAlWant();
-    const w = on || mine.length ? `${lastSnap?.underlying || mine[0]}|${on && ui.sgOpen ? livePx.optTok : ""}|${mine.join(",")}` : "";
+    const on = alertsLive() && sessionOpen() && !!lastSnap && (ui.srAlert || ui.orbAlert || ui.sgOpen), mine = myAlWant(), pt = paperWant();
+    const w = on || mine.length || pt.length ? `${lastSnap?.underlying || mine[0] || "NIFTY"}|${on && ui.sgOpen ? livePx.optTok : ""}|${mine.join(",")}|${pt.join(",")}` : "";
     if (w === livePx.want) return;
     livePx.want = w;
     if (w) return livePost();
-    livePx.idx = livePx.optPx = null; livePx.ix = {};
+    livePx.idx = livePx.optPx = null; livePx.ix = {}; livePx.pt = {};
     if (livePx.port) { try { livePx.port.disconnect(); } catch (e) { /* gone */ } livePx.port = null; }
   }
   function livePost() {
@@ -2052,20 +2098,22 @@
       try { livePx.port = X.runtime.connect({ name: "live" }); } catch (e) { livePx.port = null; return; }
       livePx.port.onMessage.addListener(liveOnMsg);
       livePx.port.onDisconnect.addListener(() => { // the background restarted: ask again
-        livePx.port = null; livePx.idx = livePx.optPx = null; livePx.ix = {};
+        livePx.port = null; livePx.idx = livePx.optPx = null; livePx.ix = {}; livePx.pt = {};
         if (livePx.want && alive()) setTimeout(() => { if (livePx.want && !livePx.port) livePost(); }, 1000);
       });
     }
-    const [u, opt, more] = livePx.want.split("|");
-    try { livePx.port.postMessage({ want: { u, opt, more: more ? more.split(",") : [] } }); } catch (e) { livePx.port = null; }
+    const [u, opt, more, pt] = livePx.want.split("|");
+    try { livePx.port.postMessage({ want: { u, opt, more: more ? more.split(",") : [], pt: pt ? pt.split(",").map(Number) : [] } }); } catch (e) { livePx.port = null; }
   }
   setInterval(() => { if (livePx.port) try { livePx.port.postMessage({ ping: 1 }); } catch (e) { /* gone */ } }, 20000); // keeps the background awake
   function liveOnMsg(m) {
     if (!m || m.t !== "px" || m.u !== livePx.want.split("|")[0]) return;
     const ix = Object.fromEntries(Object.entries(m.ix && typeof m.ix === "object" ? m.ix : {}).filter(([k, v]) => AL_IDX.includes(k) && v > 0));
-    Object.assign(livePx, { u: m.u, idx: m.idx > 0 ? m.idx : null, opt: m.opt || "", optPx: m.optPx > 0 ? m.optPx : null, ix, at: Date.now() });
+    Object.assign(livePx, { u: m.u, idx: m.idx > 0 ? m.idx : null, opt: m.opt || "", optPx: m.optPx > 0 ? m.optPx : null, ix, pt: m.pt && typeof m.pt === "object" ? m.pt : {}, at: Date.now() });
     renderSignal();
     myAlCheck(); // here too, as a background tab's timers may run only once a minute
+    paperCheck();
+    if (paperOn && !document.hidden) paperPaint();
   }
   let touch = {}; // "index|strike" → { armed, side }
   function priceAlert() {
@@ -2297,32 +2345,83 @@
       `Why: ${sc.u} ${m.px.toFixed(2)} went ${m.up ? "above the high" : "below the low"} of the last ${SC_BREAK} min (${m.level.toFixed(2)}), volume ${m.x.toFixed(1)}× the average, OI ${m.up ? "▲ bullish" : "▼ bearish"}. A hint, not advice.`, SC_QUIET);
   }
   // =====================================================================
-  // Paper trade (practice only: no order is sent anywhere). Bottom-left on a chart page: Lots + Buy / Exit.
+  // Paper trade (practice only: no order is sent anywhere). A small trading window like a broker's: order ticket on top
+  // (Buy / Sell, Market / Limit / SL, stop loss, target), then Positions, Orders and the option Chain.
   // Shown only when "Paper trade" is switched on in the toolbar popup (storage "paperOn", off by default).
-  // Buy takes the selected chart's last price from Kite's tab title; more buys average. Exit books the P&L.
-  // Storage (chrome.storage.local): "paperTrades" = today's position per instrument; "paperLog:YYYY-MM-DD" = that day's
-  // trade log for the Report page, listed in "paperDays". Every write goes through paperWrite (one lock for all Kite tabs).
-  // Lot size: Kite's instrument list (after Kite login, asked on the first Buy of an instrument, not while just viewing);
-  // without it only NIFTY / BANKNIFTY / SENSEX options and futures use 65 / 30 / 20. Index charts: same; shares: 1.
-  // Nothing runs while the box is off; while on, the 1 s repaint touches the page only when the text changes.
+  // The rules and sums are in paperbook.js; this part is the window, the prices and the saving.
+  // Prices: the selected chart's from Kite's tab title, every other one from the one Fyers live stream (no API call),
+  // else the last OI refresh. Intraday only: open positions are closed 4 minutes before the market closes (3:26 pm).
+  // Storage (chrome.storage.local): "paperBook" = today's orders and stop loss / target; "paperLog:YYYY-MM-DD" = that day's
+  // fills (its open rows are the positions), listed in "paperDays"; "paperCash" = the virtual money. Every write goes
+  // through paperWrite (one lock for all Kite tabs), which works everything out again from what is saved.
+  // Lot size: Kite's instrument list (after Kite login, asked on the first order of an instrument, not while just viewing);
+  // without it only NIFTY / BANKNIFTY / SENSEX options and futures use the last known lots. Index charts: same; shares: 1.
   // =====================================================================
+  const PB = PaperBook;
   const PAPER_LOT = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 };
   const INDEX_LOT = { NIFTY50: 65, NIFTYBANK: 30, SENSEX: 20 };
   const IDX_FNO = /^(BANKNIFTY|NIFTY|SENSEX)2\d(?:[1-9OND]\d{2}|[A-Z]{3})(?:\d+(?:CE|PE)|FUT)$/; // not NIFTYNXT50, SENSEX50, …
-  const MAX_LOTS = 1000;
+  const MAX_LOTS = 1000, SQ_BEFORE = 4; // minutes before the close
   // Learned from Kite's instrument list whenever it is read (see background kiteLot); the numbers above are only the start
   const useLots = (m) => { for (const [k, n] of Object.entries(m || {})) if (n > 0 && PAPER_LOT[k]) { PAPER_LOT[k] = n; INDEX_LOT[{ NIFTY: "NIFTY50", BANKNIFTY: "NIFTYBANK", SENSEX: "SENSEX" }[k]] = n; } };
   chrome.storage.local.get("idxLots").then((v) => useLots(v.idxLots));
   chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.idxLots) useLots(ch.idxLots.newValue); });
-  let paper = {}, paperOn = false, paperBusy = false, paperHtml = null;
   const lotCache = {}; // token → lot size from Kite, for this page's life
   const normSym = (s) => String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/[^A-Z0-9]/g, "");
   const istDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const money = (n) => `${n >= 0 ? "+" : "−"}₹${afmt(Math.abs(n))}`;
-  function paperPrice(ins) { // only when the tab title is about this chart (split layouts: the selected one)
-    const t = titleLtp();
-    return t.symbol && isFinite(t.ltp) && normSym(t.symbol) === normSym(ins.sym) ? t.ltp : NaN;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const exchOf = (tok, sym) => ({ 1: "NSE", 4: "BSE", 9: "INDICES" }[tok & 255] || (({ 2: "NFO", 5: "BFO" })[tok & 255] || "") + (/(CE|PE)$/i.test(sym) ? "-OPT" : "-FUT")); // rows saved before 3.34
+  // "NIFTY2610624500CE" → "NIFTY 24500 CE" + "6 Jan" (weekly) or "Jan" (monthly)
+  function niceSym(sym) {
+    const s = normSym(sym), M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let m = /^([A-Z]+)\d{2}([1-9OND])(\d{2})(\d+)(CE|PE)$/.exec(s);
+    if (m) return [`${m[1]} ${m[4]} ${m[5]}`, `${+m[3]} ${M[{ O: 9, N: 10, D: 11 }[m[2]] ?? m[2] - 1]}`];
+    m = /^([A-Z]+)\d{2}([A-Z]{3})(\d+)(CE|PE)$/.exec(s);
+    return m ? [`${m[1]} ${m[3]} ${m[4]}`, m[2][0] + m[2].slice(1).toLowerCase()] : [String(sym), ""];
   }
+  const nameHtml = (sym) => { const [a, b] = niceSym(sym); return `${esc(a)}${b ? ` <i>${esc(b)}</i>` : ""}`; };
+
+  let paperOn = false, paperBusy = false, paperMin = false;
+  let pb = { date: "", orders: [], guards: {} }, plog = [], pcash = { start: PB.START, cash: PB.START, at: 0 };
+  let ptPick = null;  // instrument chosen from Chain or a position; null = follow the chart
+  let ptPath = "", ptSide = 1, ptType = "MKT", ptTab = "pos", ptEdit = 0, ptKey = "", ptMsgAt = 0;
+  const seenPx = {}; // token → last price seen, to show (greyed) when there is no live one
+
+  const ptIns = () => ptPick || currentInstrument();
+  const ptOpen = () => paperOn && !gone && host.style.display !== "none" && !paperMin;
+  const paperTime = () => sessionOpen() && holidayDay !== istDate();
+  const sqTime = () => istMins(Date.now()) >= mkt.c - SQ_BEFORE; // from here: no new trades, open ones are closed
+  function chainRows() { // up to 10 strikes each side of the price, low → high
+    const rows = [...(lastSnap?.rows || [])].sort((a, b) => a.strike - b.strike);
+    if (!rows.length) return { rows, atm: null };
+    let i = 0;
+    rows.forEach((r, k) => { if (Math.abs(r.strike - lastSnap.spot) < Math.abs(rows[i].strike - lastSnap.spot)) i = k; });
+    return { atm: rows[i].strike, rows: rows.slice(Math.max(0, i - 10), i + 11) };
+  }
+  // Live price of one instrument, NaN when not known now
+  function paperPrice(token) {
+    const cur = currentInstrument(), t = titleLtp();
+    let p = NaN;
+    if (cur?.token === token && t.symbol && normSym(t.symbol) === normSym(cur.sym)) p = t.ltp; // split layouts: the selected chart
+    if (!(p > 0)) p = livePx.pt[token];
+    if (!(p > 0) && lastSnap && Date.now() - lastSnap.at < 2 * 60000)
+      for (const r of lastSnap.rows) for (const s of ["ce", "pe"]) if (r[s] && kiteOption(r[s])?.token === token) p = r[s].ltp;
+    if (!(p > 0)) return NaN;
+    return (seenPx[token] = p);
+  }
+  // Instruments whose price the Fyers stream should follow (see syncLive)
+  function paperWant() {
+    if (!paperOn || !ui.loggedIn || host.style.display === "none" || !paperTime()) return [];
+    const s = new Set(Object.values(PB.positions(plog)).filter((p) => p.qty).map((p) => p.token));
+    for (const o of pb.orders) if (o.status === "open") s.add(o.token);
+    if (ptOpen() && !document.hidden) {
+      if (ptPick) s.add(ptPick.token);
+      if (ptTab === "chain") for (const r of chainRows().rows) for (const x of [r.ce, r.pe]) { const k = kiteOption(x); if (k) s.add(k.token); }
+    }
+    return [...s].sort((a, b) => a - b);
+  }
+
   // Lot size without asking anyone: a number, 0 = must ask Kite, -1 = not offered here
   function lotKnown(ins) {
     if (lotCache[ins.token]) return lotCache[ins.token];
@@ -2331,19 +2430,20 @@
     if (!/^(NFO|BFO)/.test(ins.exch)) return 1; // shares
     return 0;
   }
+  const lotGuess = (ins) => lotKnown(ins) || PAPER_LOT[IDX_FNO.exec(normSym(ins.sym))?.[1]] || 0; // only to show
   async function paperLotFor(ins) {
     const k = lotKnown(ins);
     if (k) return k;
     const r = await Promise.race([send("kiteLot", { token: ins.token, exch: ins.exch }), new Promise((ok) => setTimeout(ok, 15000))]);
     if (r?.ok && r.lot > 0) return (lotCache[ins.token] = r.lot);
     const m = IDX_FNO.exec(normSym(ins.sym));
-    return m ? (lotCache[ins.token] = PAPER_LOT[m[1]]) : 0; // kept until the next Kite login, so later Buys don't ask again
+    return m ? (lotCache[ins.token] = PAPER_LOT[m[1]]) : 0; // kept until the next Kite login, so later orders don't ask again
   }
-  // Index spot at the moment of a click (read only then): Kite's index prices at the top of the page,
+  // Index spot at the moment of a fill (read only then): Kite's index prices at the top of the page,
   // else the index chart's own price, else the last OI refresh (up to one refresh old).
   const SPOT_NAME = { NIFTY: "NIFTY 50", BANKNIFTY: "NIFTY BANK", SENSEX: "SENSEX" };
-  function spotNow(ins, price) {
-    if (ins.exch === "INDICES") return price;
+  function spotNow(ins) {
+    if (ins.exch === "INDICES") { const p = paperPrice(ins.token); return p > 0 ? p : null; }
     const u = IDX_FNO.exec(normSym(ins.sym))?.[1], name = SPOT_NAME[u]; // NIFTY / BANKNIFTY / SENSEX options and futures only
     if (!name) return null;
     const hd = document.querySelector(".header, header");
@@ -2351,99 +2451,311 @@
     if (m) return anum(m[1]);
     return lastSnap && lastSnap.underlying === u && Date.now() - lastSnap.at < 6 * 60000 ? lastSnap.spot : null;
   }
-  // One read-change-write of today's position and log, locked across Kite tabs. fn returns false = nothing to save.
-  // "paperClearedAt" (set by Report → Clear): anything from before it is dropped, so a click racing a Clear can't bring it back.
+
+  // ---- saving ----
+  // What is saved, tidied for today. "paperClearedAt" (set by Report → Clear): anything from before it is dropped, so a
+  // click racing a Clear can't bring it back.
+  async function paperRead() {
+    const day = istDate(), key = "paperLog:" + day;
+    const v = await chrome.storage.local.get(["paperBook", "paperCash", "paperDays", "paperClearedAt", key]);
+    const cut = v.paperClearedAt || 0, b = v.paperBook?.date === day ? v.paperBook : null;
+    const log = (v[key] || []).filter((r) => r.inAt > cut).map((r) => (r.exch ? r : { ...r, exch: exchOf(r.token, r.sym) }));
+    const open = new Set(log.filter((r) => r.outAt == null).map((r) => String(r.token)));
+    const book = { date: day, orders: (b?.orders || []).filter((o) => o.at > cut), guards: Object.fromEntries(Object.entries(b?.guards || {}).filter(([t]) => open.has(t))) };
+    const c = v.paperCash?.start > 0 ? { ...v.paperCash } : { start: PB.START, cash: PB.START, at: Date.now() };
+    if (cut > (c.at || 0)) c.cash = c.start;
+    return { day, key, log, book, c, days: v.paperDays || [] };
+  }
+  const paperTake = (x) => { pb = x.book; plog = x.log; pcash = x.c; };
+  async function paperLoad() { paperTake(await paperRead()); paperPaint(); syncLive(); }
+  // One read-change-write, locked across Kite tabs. fn(book, log, c) returns false = nothing to save.
   async function paperWrite(fn) {
     let out;
     await navigator.locks.request("palani-paper", async () => {
-      const day = istDate(), key = "paperLog:" + day;
-      const v = await chrome.storage.local.get(["paperTrades", "paperDays", "paperClearedAt", key]);
-      const cut = v.paperClearedAt || 0;
-      const trades = Object.fromEntries(Object.entries(v.paperTrades || {}).filter(([, t]) => t.date === day && (!cut || (t.at || 0) > cut)));
-      for (const [tok, t] of Object.entries(trades)) t.lots ??= +(t.qty / (lotCache[tok] || 1)).toFixed(2); // saved by 3.9.0
-      const log = (v[key] || []).filter((r) => r.inAt > cut);
-      out = fn(trades, log, day);
+      const x = await paperRead();
+      out = fn(x.book, x.log, x.c);
       if (out === false) return;
-      const days = v.paperDays || [];
-      await chrome.storage.local.set({ paperTrades: trades, [key]: log.slice(-1000), paperDays: days.includes(day) ? days : [...days, day] });
-      paper = trades; paperHtml = null;
+      x.c.at = Date.now(); x.c.cash = Math.round(x.c.cash * 100) / 100;
+      x.book.orders = x.book.orders.filter((o, i, a) => o.status === "open" || i >= a.length - 200);
+      await chrome.storage.local.set({ paperBook: x.book, paperCash: x.c, [x.key]: x.log, paperDays: x.days.includes(x.day) ? x.days : [...x.days, x.day] });
+      paperTake(x);
     });
     return out;
   }
-  function paperPaint() {
-    const ins = currentInstrument(), box = $("pp");
-    box.hidden = !paperOn || !ins || gone;
-    if (box.hidden) return;
-    const p = paperPrice(ins), t = paper[ins.token], lk = lotKnown(ins);
-    const today = t && t.date === istDate() ? t : null;
-    const ls = lk > 0 ? `×${lk}` : lk < 0 ? "n/a" : "×?";
-    if ($("ppLs").textContent !== ls) {
-      $("ppLs").textContent = ls;
-    }
-    $("ppBuy").disabled = paperBusy || lk < 0;
-    $("ppExit").disabled = paperBusy || !today?.qty;
-    let h = "";
-    if (today?.qty) {
-      const d = p - today.avg, pl = d * today.qty, cls = pl >= 0 ? "g" : "r";
-      h = `${today.lots ?? today.qty + " qty"}${today.lots != null ? " lot" : ""} · Avg <b>${afmt(today.avg)}</b>` +
-        (isFinite(pl) ? ` · <b class="${cls}">${money(pl)}</b> <span class="${cls}">(${d >= 0 ? "+" : "−"}${afmt(Math.abs(d))})</span>` : " · price not seen");
-    }
-    if (today?.booked) h += `${h ? "<br>" : ""}Booked today <b class="${today.booked >= 0 ? "g" : "r"}">${money(today.booked)}</b>`;
-    if (h !== paperHtml) { paperHtml = h; $("ppRes").innerHTML = h; $("ppRes").hidden = !h; } // touch the page only on change
-  }
+  function ptSay(text, bad) { $("ptMsg").textContent = text; $("ptMsg").className = "ptmsg " + (bad ? "r" : "g"); ptMsgAt = Date.now(); }
   async function paperAct(fn) { // one click at a time; any failure shows a message instead of being lost
     if (paperBusy || !paperOn) return;
-    paperBusy = true; paperPaint();
-    try { await fn(); } catch (e) { toast("Paper trade: not saved", "dn", String(e?.message || e)); }
-    finally { paperBusy = false; paperPaint(); }
+    paperBusy = true; ptSay(""); paperPaint();
+    try { await fn(); } catch (e) { ptSay("Not saved: " + String(e?.message || e), true); }
+    finally { paperBusy = false; paperPaint(); syncLive(); }
   }
-  $("ppBuy").onclick = () => paperAct(async () => {
-    const ins = currentInstrument();
-    if (!ins) return;
-    const p = paperPrice(ins), spot = spotNow(ins, p), n = anum($("ppLot").value);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_LOTS) { toast("Paper buy: check lots", "dn", `Type whole lots, 1 to ${MAX_LOTS}.`); $("ppLot").focus(); return; }
-    if (!isFinite(p)) { toast("Paper buy: price not seen", "dn", "Click this chart once so the tab title shows its price, then Buy again."); return; }
-    const lot = await paperLotFor(ins);
-    if (!(lot > 0)) {
-      toast("Paper buy: lot size not known", "dn", lot < 0 ? "Not offered for commodity / currency." : "Log in to Kite Connect (Settings) so the lot size can be read, then Buy again.");
-      return;
-    }
-    const q = n * lot;
-    await paperWrite((trades, log, day) => {
-      const at = Date.now(); // stamped at saving (the lot lookup may have taken a moment), so a Clear just before can't drop it
-      const t = trades[ins.token] || { sym: ins.sym, qty: 0, lots: 0, avg: 0, booked: 0, date: day };
-      t.avg = (t.qty * t.avg + q * p) / (t.qty + q);
-      t.qty += q; t.lots += n; t.at = at;
-      trades[ins.token] = t;
-      log.push({ token: ins.token, sym: ins.sym, lots: n, qty: q, inAt: at, inSpot: isFinite(spot) ? spot : null, inPrice: p });
+  const closedWhy = () => (!paperTime() ? "Market is closed." : sqTime() ? "Too late for today: intraday trades are closed now." : "");
+  const NO_PX = "Price not seen. Open its chart, or log in to Fyers.";
+  const optNum = (id) => { const s = $(id).value.trim(); return s ? anum(s) : null; }; // empty = none, NaN = not a number
+
+  // ---- the ticket ----
+  function ticketOrder(ins, lot) {
+    return { id: newId(), token: ins.token, sym: ins.sym, exch: ins.exch, side: ptSide, lots: anum($("ptLot").value), lot, type: ptType,
+      px: ptType === "MKT" ? null : anum($("ptPx").value), sl: optNum("ptSl"), tgt: optNum("ptTg"), at: Date.now(), status: "open" };
+  }
+  const paperGo = () => paperAct(async () => {
+    const ins = ptIns(), n = anum($("ptLot").value);
+    if (!ins) return ptSay("Pick a strike in Chain, or open a chart.", true);
+    if (closedWhy()) return ptSay(closedWhy(), true);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LOTS) { ptSay(`Type whole lots, 1 to ${MAX_LOTS}.`, true); return $("ptLot").focus(); }
+    const o = ticketOrder(ins, 0); // as typed now; the lot lookup may take a moment
+    o.lot = await paperLotFor(ins);
+    if (!(o.lot > 0)) return ptSay(o.lot < 0 ? "Not offered for commodity / currency." : "Lot size not known. Log in to Kite Connect (AVG window), then try again.", true);
+    const p = paperPrice(ins.token); // read after the wait, so the fill is at the price now
+    if (!(p > 0)) return ptSay(NO_PX, true);
+    const bad = PB.check(o, p);
+    if (bad) return ptSay(bad, true);
+    const spot = spotNow(ins);
+    let short = 0;
+    const r = await paperWrite((book, log, c) => {
+      o.at = Date.now(); // stamped at saving, so a Clear just before can't drop it
+      const need = PB.need(log, o, o.type === "MKT" ? p : o.px), free = c.cash - PB.used(book, log);
+      if (need > free) { short = need - free; return false; }
+      const f = PB.place(book, log, o, p, o.at, spot);
+      if (f) c.cash += f.cash;
+      return { f };
     });
+    if (short) return ptSay(`Not enough virtual money: ₹${afmt(short, 0)} short.`, true);
+    const what = `${o.side > 0 ? "Bought" : "Sold"} ${o.lots * o.lot} at ${p.toFixed(2)}`;
+    ptSay(r.f ? what + (r.f.closed ? `, booked ${money(r.f.pl)}` : "") : "Order placed. It waits for its price.");
+    $("ptSl").value = $("ptTg").value = "";
+    if (ptTab !== "chain") ptShow(r.f ? "pos" : "ord");
   });
-  $("ppExit").onclick = () => paperAct(async () => {
-    const ins = currentInstrument();
-    if (!ins) return;
-    const p = paperPrice(ins), spot = spotNow(ins, p), at = Date.now();
-    if (!isFinite(p)) { toast("Paper exit: price not seen", "dn", "Click this chart once so the tab title shows its price, then Exit again."); return; }
-    const done = await paperWrite((trades, log) => {
-      const t = trades[ins.token];
-      if (!t?.qty) return false;
-      const pl = (p - t.avg) * t.qty, res = { sym: t.sym, qty: t.qty, avg: t.avg, pl };
-      t.booked = (t.booked || 0) + pl; t.qty = 0; t.lots = 0; t.avg = 0; t.at = at;
-      log.forEach((r) => { // every open row of this instrument today
-        if (r.token === ins.token && r.outAt == null) Object.assign(r, { outAt: at, outSpot: isFinite(spot) ? spot : null, outPrice: p, pl: (p - r.inPrice) * r.qty });
+  const paperExit = (tokens) => paperAct(async () => { // tokens: which positions; null = all, and cancel the waiting orders
+    if (!paperTime()) return ptSay("Market is closed.", true);
+    let missed = 0;
+    const r = await paperWrite((book, log, c) => {
+      const at = Date.now();
+      let pl = 0, n = 0, cut = 0;
+      for (const p of Object.values(PB.positions(log))) {
+        if (!p.qty || (tokens && !tokens.includes(p.token))) continue;
+        const px = paperPrice(p.token);
+        if (!(px > 0)) { missed++; continue; }
+        const o = PB.exitOrder(p, newId(), at);
+        const f = PB.place(book, log, o, px, at, spotNow(p));
+        c.cash += f.cash; pl += f.pl; n++;
+      }
+      if (!tokens) for (const o of book.orders) if (o.status === "open") { o.status = "cancelled"; cut++; }
+      return n || cut ? { pl, n } : false;
+    });
+    if (missed) ptSay(NO_PX, true);
+    else if (r) ptSay(r.n ? `Exited, booked ${money(r.pl)}` : "Waiting orders cancelled.");
+  });
+  const paperCancel = (id) => paperAct(() => paperWrite((book) => {
+    const o = book.orders.find((x) => x.id === id && x.status === "open");
+    if (!o) return false;
+    o.status = "cancelled";
+  }));
+  const paperGuard = (token) => paperAct(async () => { // stop loss / target of an open position
+    const sl = optNum("pgSl"), tgt = optNum("pgTg"), px = paperPrice(token);
+    let bad = "";
+    await paperWrite((book, log) => {
+      const p = PB.positions(log)[token];
+      if (!p?.qty) return false;
+      bad = sl == null && tgt == null ? "" : px > 0 ? PB.guardCheck(p.side, px, sl, tgt) : NO_PX;
+      if (bad) return false;
+      if (sl == null && tgt == null) delete book.guards[token]; else book.guards[token] = { sl, tgt };
+    });
+    if (bad) return ptSay(bad, true);
+    ptEdit = 0;
+  });
+
+  // Every second and on each live price: waiting orders, stop loss / target, and closing everything before the market does.
+  // Runs in any open Kite tab, also a hidden one; the lock makes sure only one of them acts.
+  let ptChecking = false;
+  async function paperCheck() {
+    if (ptChecking || !paperOn || pb.date !== istDate() || !paperTime()) return;
+    const late = sqTime(), pos = Object.values(PB.positions(plog)).filter((p) => p.qty);
+    const act = late ? pos.some((p) => paperPrice(p.token) > 0) || pb.orders.some((o) => o.status === "open") : PB.due(pb, plog, paperPrice).length > 0;
+    if (!act) return;
+    ptChecking = true;
+    try {
+      const r = await paperWrite((book, log, c) => {
+        const at = Date.now();
+        if (!late) { const x = PB.run(book, log, paperPrice, at, spotNow, newId); c.cash += x.cash; return x.said.length ? x.said : false; }
+        let n = 0, pl = 0;
+        for (const o of book.orders) if (o.status === "open") { o.status = "cancelled"; n++; }
+        const said = [];
+        for (const p of Object.values(PB.positions(log))) {
+          const px = p.qty ? paperPrice(p.token) : NaN;
+          if (!(px > 0)) continue;
+          const o = PB.exitOrder(p, newId(), at);
+          book.orders.push(o);
+          const f = PB.done(book, log, o, px, at, spotNow(p), "Day end");
+          c.cash += f.cash; pl += f.pl;
+          said.push({ sym: p.sym, side: o.side, px, qty: p.qty, pl: f.pl, why: "Day end" });
+        }
+        return n || said.length ? said : false;
       });
-      return res;
-    });
-    if (done) toast(`Paper exit ${done.sym} ${money(done.pl)}`, done.pl >= 0 ? "up" : "dn", `Sold ${done.qty} qty at ${p.toFixed(2)}, avg was ${done.avg.toFixed(2)}`);
+      for (const s of r || []) {
+        beep(s.pl == null ? s.side > 0 : s.pl >= 0);
+        toast(`Paper: ${s.why} · ${niceSym(s.sym)[0]}${s.pl == null ? "" : " " + money(s.pl)}`, (s.pl == null ? s.side > 0 : s.pl >= 0) ? "up" : "dn", `${s.side > 0 ? "Bought" : "Sold"} ${s.qty} at ${s.px.toFixed(2)}`);
+      }
+      if (r) { paperPaint(); syncLive(); }
+    } catch (e) { /* tried again next second */ } finally { ptChecking = false; }
+  }
+
+  // ---- drawing: text only when it changes; lists only when their rows change, so a click never misses ----
+  const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  const tone = (el, n) => { if (el) { el.classList.toggle("g", n >= 0); el.classList.toggle("r", n < 0); } };
+  function ptShow(tab) { ptTab = tab; ptEdit = 0; ptKey = ""; paperPaint(); syncLive(); }
+  function ptChoose(ins, side) { ptPick = ins; if (side) ptSide = side; $("ptPx").value = $("ptSl").value = $("ptTg").value = ""; ptSay(""); paperPaint(); syncLive(); }
+  function posHtml(list) {
+    if (!list.length) return `<div class="msg">No positions today.</div>`;
+    return list.map((p) => {
+      const g = pb.guards[p.token];
+      if (!p.qty) return `<div class="ptr off"><div class="l1"><span class="nm">${nameHtml(p.sym)}</span><b data-bk="${p.token}"></b></div><div class="l2"><span>Closed</span></div></div>`;
+      const ed = ptEdit === p.token;
+      return `<div class="ptr"><div class="l1"><button class="nm" data-pick="${p.token}">${nameHtml(p.sym)}</button><b data-pl="${p.token}"></b></div>
+        <div class="l2"><span><em class="${p.side > 0 ? "b" : "s"}">${p.side > 0 ? "BUY" : "SELL"} ${p.qty}</em> Avg ${afmt(p.avg)} · LTP <span data-lt="${p.token}"></span></span>
+          <span class="ax"><button data-gd="${p.token}">${g ? "Edit SL" : "SL / Target"}</button><button class="ex" data-ex="${p.token}">Exit</button></span></div>
+        ${g && !ed ? `<div class="l3">${g.sl != null ? `SL <b>${afmt(g.sl)}</b> ` : ""}${g.tgt != null ? `Target <b>${afmt(g.tgt)}</b>` : ""}</div>` : ""}
+        ${ed ? `<div class="l4"><input id="pgSl" inputmode="decimal" placeholder="Stop loss" aria-label="Stop loss" value="${g?.sl ?? ""}"><input id="pgTg" inputmode="decimal" placeholder="Target" aria-label="Target" value="${g?.tgt ?? ""}"><button data-gs="${p.token}">Save</button><button data-gx="1">×</button></div>` : ""}</div>`;
+    }).join("");
+  }
+  function ordHtml() {
+    if (!pb.orders.length) return `<div class="msg">No orders today.</div>`;
+    const T = { MKT: "Market", LMT: "Limit", SL: "SL" };
+    return [...pb.orders].reverse().map((o) => `<div class="ptr${o.status === "cancelled" ? " off" : ""}"><div class="l1"><span class="nm">${nameHtml(o.sym)}</span>
+      <span class="stt ${o.status}">${{ open: "Waiting", done: "Done", cancelled: "Cancelled" }[o.status]}</span></div>
+      <div class="l2"><span><em class="${o.side > 0 ? "b" : "s"}">${o.side > 0 ? "BUY" : "SELL"} ${Math.round(o.lots * o.lot)}</em> ${T[o.type]}${o.px ? " " + afmt(o.px) : ""}${o.fillPx ? ` · at ${afmt(o.fillPx)}` : ""} · ${hhmm(o.fillAt || o.at)}</span>
+      ${o.status === "open" ? `<span class="ax"><button data-cx="${esc(o.id)}">Cancel</button></span>` : ""}</div></div>`).join("");
+  }
+  function chainHtml() {
+    const { rows, atm } = chainRows();
+    if (!rows.length || !ui.loggedIn) return `<div class="msg">Log in to Fyers to see the strikes.</div>`;
+    const cell = (r, s) => {
+      const k = kiteOption(r[s]);
+      if (!k) return `<span></span>`;
+      const bs = `<span class="bs"><button class="b" data-cb="${r.strike}|${s}|1" aria-label="Buy ${r.strike} ${s}">B</button><button class="s" data-cb="${r.strike}|${s}|-1" aria-label="Sell ${r.strike} ${s}">S</button></span>`;
+      const px = `<span class="cp" data-lt="${k.token}"></span>`;
+      return `<span class="cc${(s === "ce" ? r.strike < lastSnap.spot : r.strike > lastSnap.spot) ? " itm" : ""}">${s === "ce" ? bs + px : px + bs}</span>`;
+    };
+    return `<div class="chh"><span>CALL</span><span>${esc(lastSnap.underlying)} ${esc(String(lastSnap.expiryLabel).slice(0, 5))}</span><span>PUT</span></div>` +
+      rows.map((r) => `<div class="chr${r.strike === atm ? " atm" : ""}">${cell(r, "ce")}<b>${r.strike}</b>${cell(r, "pe")}</div>`).join("");
+  }
+  function paperPaint() {
+    const box = $("pp");
+    box.hidden = !paperOn || gone;
+    if (box.hidden) return;
+    if (pb.date && pb.date !== istDate()) { paperLoad().catch(() => {}); pb.date = istDate(); return; } // a new day
+    box.classList.toggle("min", paperMin);
+    $("ptMin").innerHTML = paperMin ? ICON.max : ICON.min;
+    if (ptPath !== location.pathname) { if (ptPath) { ptPick = null; $("ptPx").value = $("ptSl").value = $("ptTg").value = ""; } ptPath = location.pathname; } // another chart: the ticket follows it
+    const all = Object.values(PB.positions(plog)).sort((a, b) => !a.qty - !b.qty), open = all.filter((p) => p.qty);
+    let run = 0, blind = false;
+    const plOf = {};
+    for (const p of open) {
+      const px = paperPrice(p.token), q = px > 0 ? px : seenPx[p.token];
+      if (q > 0) run += plOf[p.token] = PB.openPl(p, q); else blind = true;
+    }
+    const booked = all.reduce((s, p) => s + p.booked, 0), chg = all.reduce((s, p) => s + p.chg, 0), day = run + booked;
+    put($("ptDay"), all.length ? (blind ? "…" : money(day)) : ""); tone($("ptDay"), day);
+    if (paperMin) return;
+
+    // ticket
+    const ins = ptIns(), px = ins ? paperPrice(ins.token) : NaN, lk = ins ? lotGuess(ins) : 0, n = anum($("ptLot").value), qty = lk > 0 && n > 0 ? n * lk : 0;
+    const nm = ins ? nameHtml(ins.sym) : "Pick a strike or open a chart";
+    if ($("ptSym").innerHTML !== nm) $("ptSym").innerHTML = nm;
+    put($("ptLtp"), ins ? afmt(px > 0 ? px : seenPx[ins.token] ?? NaN) : ""); $("ptLtp").classList.toggle("old", !(px > 0));
+    box.classList.toggle("sell", ptSide < 0);
+    $("ptB").classList.toggle("on", ptSide > 0); $("ptS").classList.toggle("on", ptSide < 0);
+    for (const b of box.querySelectorAll("[data-ty]")) b.classList.toggle("on", b.dataset.ty === ptType);
+    $("ptPx").disabled = ptType === "MKT";
+    $("ptPx").placeholder = ptType === "MKT" ? "Market" : ptType === "LMT" ? "Limit price" : "Trigger price";
+    put($("ptQty"), !ins ? "" : lk > 0 ? `× ${lk} = ${qty || "—"}` : lk < 0 ? "not offered" : "lot size at order");
+    const o = ins && qty ? ticketOrder(ins, lk) : null, at = o ? (ptType === "MKT" ? px : o.px) : NaN;
+    put($("ptNeed"), at > 0 ? `Needs ${ptSide < 0 || !/OPT/.test(ins.exch) ? "≈ " : ""}₹${afmt(PB.need(plog, o, at), 0)}` : "Needs —");
+    put($("ptFree"), `Available ₹${afmt(pcash.cash - PB.used(pb, plog), 0)}`);
+    $("ptGo").disabled = paperBusy || !ins || lk < 0;
+    put($("ptGo"), paperBusy ? "Please wait…" : `${ptSide > 0 ? "Buy" : "Sell"}${qty ? " " + qty : ""}`);
+    if ($("ptMsg").textContent && Date.now() - ptMsgAt > 8000) ptSay("");
+
+    // lists
+    const wait = pb.orders.filter((x) => x.status === "open").length;
+    put($("ptTp"), `Positions${open.length ? ` (${open.length})` : ""}`); put($("ptTo"), `Orders${wait ? ` (${wait})` : ""}`);
+    for (const b of box.querySelectorAll("[data-tab]")) b.classList.toggle("on", b.dataset.tab === ptTab);
+    const key = ptTab === "pos" ? JSON.stringify([all.map((p) => [p.token, p.side, p.qty, p.avg]), pb.guards, ptEdit]) : ptTab === "ord" ? JSON.stringify(pb.orders)
+      : JSON.stringify([ui.loggedIn, lastSnap?.underlying, lastSnap?.expiryLabel, chainRows(), 0].map((x) => (x?.rows ? [x.atm, x.rows.map((r) => r.strike)] : x)));
+    if (ptTab + key !== ptKey) {
+      const typed = ptEdit && $("pgSl") ? [$("pgSl").value, $("pgTg").value, root.activeElement?.id] : null, newTab = !ptKey.startsWith(ptTab);
+      ptKey = ptTab + key;
+      $("ptList").innerHTML = ptTab === "pos" ? posHtml(all) : ptTab === "ord" ? ordHtml() : chainHtml();
+      if (typed && $("pgSl")) { $("pgSl").value = typed[0]; $("pgTg").value = typed[1]; if (/^pg/.test(typed[2] || "")) $(typed[2]).focus(); }
+      if (newTab && ptTab === "chain") { const a = $("ptList").querySelector(".atm"); if (a) $("ptList").scrollTop = a.offsetTop - $("ptList").offsetTop - $("ptList").clientHeight / 2 + 10; }
+      paperClamp();
+    }
+    for (const el of $("ptList").querySelectorAll("[data-lt]")) {
+      const p = paperPrice(+el.dataset.lt), q = p > 0 ? p : seenPx[el.dataset.lt];
+      put(el, afmt(q ?? NaN)); el.classList.toggle("old", !(p > 0));
+    }
+    for (const el of $("ptList").querySelectorAll("[data-pl]")) { const v = plOf[el.dataset.pl]; put(el, v == null ? "—" : money(v)); tone(el, v ?? 0); }
+    for (const p of all) if (!p.qty) { const el = $("ptList").querySelector(`[data-bk="${p.token}"]`); put(el, money(p.booked)); tone(el, p.booked); }
+    $("ptSum").hidden = !all.length;
+    put($("ptBk"), money(booked)); tone($("ptBk"), booked);
+    put($("ptCh"), "₹" + afmt(chg));
+    put($("ptNet"), blind ? "…" : money(day - chg)); tone($("ptNet"), day - chg);
+    $("ptXa").hidden = !open.length && !wait;
+  }
+
+  // ---- clicks ----
+  $("ptB").onclick = () => { ptSide = 1; ptSay(""); paperPaint(); };
+  $("ptS").onclick = () => { ptSide = -1; ptSay(""); paperPaint(); };
+  $("ptGo").onclick = paperGo;
+  const step = (d) => { const n = anum($("ptLot").value); $("ptLot").value = Math.max(1, Math.min(MAX_LOTS, (Number.isInteger(n) ? n : 0) + d)); paperPaint(); };
+  $("ptLess").onclick = () => step(-1);
+  $("ptMore").onclick = () => step(1);
+  for (const id of ["ptLot", "ptPx", "ptSl", "ptTg"]) {
+    $(id).addEventListener("input", () => { ptSay(""); paperPaint(); });
+    $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat) paperGo(); });
+  }
+  $("ptXa").onclick = () => { // click twice, like Log out
+    const b = $("ptXa");
+    if (b.dataset.arm) { delete b.dataset.arm; b.textContent = "Exit all"; return paperExit(null); }
+    b.dataset.arm = "1"; b.textContent = "Sure?";
+    setTimeout(() => { delete b.dataset.arm; b.textContent = "Exit all"; }, 3000);
+  };
+  const openPaperChart = (ins) => { if (/OPT$/.test(ins?.exch || "")) window.postMessage({ source: "palani-open", seg: ins.exch, sym: normSym(ins.sym), token: ins.token }, location.origin); };
+  $("ptSym").onclick = () => openPaperChart(ptPick);
+  $("pp").addEventListener("click", (e) => {
+    const b = e.target.closest?.("button"), d = b?.dataset;
+    if (!d) return;
+    if (d.ty) { ptType = d.ty; if (ptType === "MKT") $("ptPx").value = ""; ptSay(""); paperPaint(); if (ptType !== "MKT") $("ptPx").focus(); }
+    else if (d.tab) ptShow(d.tab);
+    else if (d.ex) paperExit([+d.ex]);
+    else if (d.cx) paperCancel(d.cx);
+    else if (d.gd) { ptEdit = ptEdit === +d.gd ? 0 : +d.gd; paperPaint(); $("pgSl")?.focus(); }
+    else if (d.gs) paperGuard(+d.gs);
+    else if (d.gx) { ptEdit = 0; paperPaint(); }
+    else if (d.pick) { const p = PB.positions(plog)[d.pick]; if (p) { ptChoose({ token: p.token, sym: p.sym, exch: p.exch }); openPaperChart(p); } }
+    else if (d.cb) {
+      const [k, s, side] = d.cb.split("|"), x = kiteOption(lastSnap?.rows.find((r) => r.strike === +k)?.[s]);
+      if (x) ptChoose({ token: x.token, sym: x.sym, exch: x.seg }, +side);
+    }
   });
-  $("ppLot").addEventListener("keydown", (e) => { if (e.key === "Enter") $("ppBuy").click(); });
+  $("ptList").addEventListener("keydown", (e) => { if (e.key === "Enter" && /^pg/.test(e.target.id)) paperGuard(ptEdit); });
+  $("ptFund").onclick = () => { const f = $("ptFundBox"); f.hidden = !f.hidden; if (!f.hidden) { $("ptFundIn").value = pcash.start; $("ptFundIn").focus(); } };
+  $("ptFundBox").onsubmit = (e) => {
+    e.preventDefault();
+    const n = anum($("ptFundIn").value);
+    if (!(n >= 1000 && n <= 1e9)) return ptSay("Type an amount from 1,000 to 100 crore.", true);
+    paperAct(async () => { await paperWrite((b, l, c) => { c.start = c.cash = n; }); $("ptFundBox").hidden = true; ptSay("Virtual money set."); });
+  };
+  $("ptMin").onclick = () => { paperMin = !paperMin; chrome.storage.local.set({ paperMin }); paperPaint(); paperClamp(); syncLive(); };
+
   function paperClamp() { // keep the whole box on screen
     const w = $("pp");
     if (w.hidden || !w.style.top || w.style.top === "auto") return;
-    w.style.left = Math.max(0, Math.min(innerWidth - (w.offsetWidth || 170), parseFloat(w.style.left) || 0)) + "px";
+    w.style.left = Math.max(0, Math.min(innerWidth - (w.offsetWidth || 300), parseFloat(w.style.left) || 0)) + "px";
     w.style.top = Math.max(0, Math.min(innerHeight - (w.offsetHeight || 60), parseFloat(w.style.top) || 0)) + "px";
   }
   $("ppDrag").addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.target.closest("button")) return;
     const w = $("pp"), r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     track(e, (ev) => {
       Object.assign(w.style, { left: ev.clientX - dx + "px", top: ev.clientY - dy + "px", bottom: "auto" });
@@ -2458,24 +2770,24 @@
     const by = {};
     old.forEach((r) => (by[istDay(r.inAt)] ||= []).push(r));
     const keys = Object.keys(by).map((d) => "paperLog:" + d), have = await chrome.storage.local.get(keys);
-    const put = Object.fromEntries(Object.entries(by).map(([d, rows]) => ["paperLog:" + d, [...(have["paperLog:" + d] || []), ...rows]]));
-    await chrome.storage.local.set({ ...put, paperDays: [...new Set([...paperDays, ...Object.keys(by)])].sort() });
+    const next = Object.fromEntries(Object.entries(by).map(([d, rows]) => ["paperLog:" + d, [...(have["paperLog:" + d] || []), ...rows]]));
+    await chrome.storage.local.set({ ...next, paperDays: [...new Set([...paperDays, ...Object.keys(by)])].sort() });
     await chrome.storage.local.remove("paperLog");
   }).catch(() => {});
-  chrome.storage.local.get(["paperTrades", "paperPos", "paperOn"]).then((v) => {
-    paper = v.paperTrades || {};
-    paperOn = v.paperOn === true;
+  chrome.storage.local.remove("paperTrades"); // before 3.34; the open rows of the log are the positions now
+  chrome.storage.local.get(["paperPos", "paperOn", "paperMin"]).then(async (v) => {
+    paperOn = v.paperOn === true; paperMin = v.paperMin === true;
     if (v.paperPos?.top) Object.assign($("pp").style, { top: v.paperPos.top, left: v.paperPos.left, bottom: "auto" });
-    paperPaint();
+    await paperLoad();
     paperClamp();
   });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
-    if (ch.paperTrades) { paper = ch.paperTrades.newValue || {}; paperHtml = null; paperPaint(); }
-    if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); paperClamp(); }
+    if (ch.paperBook || ch.paperCash || ch.paperClearedAt || ch["paperLog:" + istDate()]) paperLoad().catch(() => {});
+    if (ch.paperOn) { paperOn = ch.paperOn.newValue === true; paperPaint(); paperClamp(); syncLive(); }
     if (ch.kiteDate) for (const k in lotCache) delete lotCache[k]; // new Kite login: read lot sizes again
   });
-  setInterval(() => { if (paperOn && !document.hidden) paperPaint(); }, 1000);
+  setInterval(() => { if (!paperOn) return; paperCheck(); if (!document.hidden) paperPaint(); }, 1000);
 
   // =====================================================================
   // storage + timers

@@ -14,9 +14,12 @@ function shown() { // rows for the chosen day, oldest first
   const d = $("day").value;
   return log.filter((r) => d === "all" || dayOf(r.inAt) === d).sort((a, b) => a.inAt - b.inAt);
 }
+const dir = (r) => (r.side === -1 ? -1 : 1); // -1 = sold first; rows saved before 3.34 have no side: bought
+const sideWord = (r) => (dir(r) < 0 ? "Sell" : "Buy");
 function totals(rows) {
   const closed = rows.filter((r) => r.outAt != null), pl = closed.reduce((s, r) => s + r.pl, 0);
-  return { n: rows.length, closed: closed.length, open: rows.length - closed.length,
+  const chg = rows.reduce((s, r) => s + (r.outAt == null ? r.inChg || 0 : r.chg || 0), 0);
+  return { chg, n: rows.length, closed: closed.length, open: rows.length - closed.length,
     wins: closed.filter((r) => r.pl > 0).length, losses: closed.filter((r) => r.pl < 0).length, pl };
 }
 function fillDays() {
@@ -30,19 +33,20 @@ function render() {
   if (!on) return;
   const rows = shown(), t = totals(rows);
   $("rows").innerHTML = rows.map((r, i) => {
-    const open = r.outAt == null, pts = open ? null : r.outPrice - r.inPrice, c = open ? "" : r.pl >= 0 ? "g" : "r";
+    const open = r.outAt == null, pts = open ? null : (r.outPrice - r.inPrice) * dir(r), c = open ? "" : r.pl >= 0 ? "g" : "r";
     const word = dayOf(r.inAt) === dayOf(Date.now()) ? "open" : "not exited"; // an earlier day's open trade can't be exited any more
     const cell = (v) => (open ? `<td class="o">${word}</td>` : `<td>${v}</td>`);
-    return `<tr><td>${i + 1}</td><td>${dayOf(r.inAt)}</td><td>${esc(r.sym)}</td><td>${r.lots}</td><td>${r.qty}</td>
+    return `<tr><td>${i + 1}</td><td>${dayOf(r.inAt)}</td><td>${esc(r.sym)}</td><td>${sideWord(r)}</td><td>${r.lots}</td><td>${r.qty}</td>
       <td>${timeOf(r.inAt)}</td><td>${num(r.inSpot)}</td><td>${num(r.inPrice)}</td>
       ${cell(timeOf(r.outAt))}${cell(num(r.outSpot))}${cell(num(r.outPrice))}
-      <td class="${c}">${signed(pts)}</td><td class="${c}">${signed(r.pl)}</td></tr>`;
+      <td class="${c}">${signed(pts)}</td><td class="${c}">${signed(r.pl)}</td><td>${num(open ? r.inChg : r.chg)}</td></tr>`;
   }).join("");
   $("none").hidden = rows.length > 0;
   $("pdf").disabled = !rows.length;
   $("sum").innerHTML = `<div>Trades<b>${t.n}</b></div><div>Closed<b>${t.closed}</b></div><div>Open<b>${t.open}</b></div>
     <div>Wins<b>${t.wins}</b></div><div>Losses<b>${t.losses}</b></div>
-    <div>Net P&amp;L<b class="${t.pl >= 0 ? "g" : "r"}">${t.closed ? "₹" + signed(t.pl) : "—"}</b></div>`;
+    <div>P&amp;L<b class="${t.pl >= 0 ? "g" : "r"}">${t.closed ? "₹" + signed(t.pl) : "—"}</b></div>
+    <div>Charges ≈<b>₹${num(t.chg)}</b></div><div>Net P&amp;L<b class="${t.pl - t.chg >= 0 ? "g" : "r"}">${t.closed ? "₹" + signed(t.pl - t.chg) : "—"}</b></div>`;
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -106,15 +110,16 @@ async function clearAll() {
   const wipe = async () => {
     const { paperDays = [] } = await chrome.storage.local.get("paperDays");
     const keys = ["paperLog", "paperDays", ...paperDays.map((d) => "paperLog:" + d)];
-    const v = await chrome.storage.local.get([...keys, "paperTrades"]);
-    const keepTrades = Object.fromEntries(Object.entries(v.paperTrades || {}).filter(([, t]) => (t.at || 0) > cut));
+    const v = await chrome.storage.local.get([...keys, "paperBook", "paperCash"]);
     const keep = {}, days = [];
     for (const d of paperDays) {
       const rows = (v["paperLog:" + d] || []).filter((r) => r.inAt > cut);
       if (rows.length) { keep["paperLog:" + d] = rows; days.push(d); }
     }
     await chrome.storage.local.remove(keys.filter((k) => !(k in keep)));
-    await chrome.storage.local.set({ ...keep, paperDays: days, paperTrades: keepTrades });
+    await chrome.storage.local.set({ ...keep, paperDays: days,
+      ...(v.paperBook ? { paperBook: { ...v.paperBook, orders: (v.paperBook.orders || []).filter((o) => o.at > cut), guards: {} } } : {}),
+      ...(v.paperCash && !((v.paperCash.at || 0) > cut) ? { paperCash: { ...v.paperCash, cash: v.paperCash.start, at: cut } } : {}) });
   };
   await chrome.storage.local.set({ paperClearedAt: cut });
   await wipe();
@@ -131,15 +136,15 @@ const width = (s, size) => [...ascii(s)].reduce((w, c) => w + (W[c] || (/[0-9]/.
 function buildPdf(rows, title, sub) {
   const PW = 842, PH = 595, M = 30, RH = 14, FS = 7.5;
   // [label, width, right-aligned]
-  const cols = [["#", 22, 1], ["Date", 56, 0], ["Instrument", 118, 0], ["Lots", 30, 1], ["Qty", 38, 1],
+  const cols = [["#", 22, 1], ["Date", 56, 0], ["Instrument", 112, 0], ["Side", 28, 0], ["Lots", 30, 1], ["Qty", 38, 1],
     ["Entry time", 52, 1], ["Entry spot", 62, 1], ["Entry price", 58, 1],
-    ["Exit time", 52, 1], ["Exit spot", 62, 1], ["Exit price", 58, 1], ["Points", 52, 1], ["P&L (Rs)", 70, 1]];
+    ["Exit time", 52, 1], ["Exit spot", 62, 1], ["Exit price", 58, 1], ["Points", 52, 1], ["P&L (Rs)", 66, 1], ["Charges", 48, 1]];
   const scale = (PW - 2 * M) / cols.reduce((s, c) => s + c[1], 0);
   cols.forEach((c) => (c[1] *= scale));
   const data = rows.map((r, i) => {
-    const open = r.outAt == null, pts = open ? null : r.outPrice - r.inPrice;
-    return { pl: open ? null : r.pl, cells: [i + 1, dayOf(r.inAt), r.sym, r.lots, r.qty, timeOf(r.inAt), num(r.inSpot), num(r.inPrice),
-      open ? (dayOf(r.inAt) === dayOf(Date.now()) ? "open" : "not exited") : timeOf(r.outAt), open ? "" : num(r.outSpot), open ? "" : num(r.outPrice), signed(pts), signed(r.pl)].map(String) };
+    const open = r.outAt == null, pts = open ? null : (r.outPrice - r.inPrice) * dir(r);
+    return { pl: open ? null : r.pl, cells: [i + 1, dayOf(r.inAt), r.sym, sideWord(r), r.lots, r.qty, timeOf(r.inAt), num(r.inSpot), num(r.inPrice),
+      open ? (dayOf(r.inAt) === dayOf(Date.now()) ? "open" : "not exited") : timeOf(r.outAt), open ? "" : num(r.outSpot), open ? "" : num(r.outPrice), signed(pts), signed(r.pl), num(open ? r.inChg : r.chg)].map(String) };
   });
   const pages = [];
   let i = 0;
@@ -163,7 +168,7 @@ function buildPdf(rows, title, sub) {
     row(cols.map((c) => c[0]), true, "0.88 0.91 0.95");
     while (i < data.length && y - RH > M + 14) {
       const d = data[i], c = d.pl == null ? null : d.pl >= 0 ? "0.10 0.50 0.29" : "0.75 0.22 0.17";
-      row(d.cells, false, i % 2 ? "0.96 0.97 0.98" : null, (k) => (k >= 11 && c ? c : k === 8 && d.pl == null ? "0.45 0.45 0.45" : "0 0 0"));
+      row(d.cells, false, i % 2 ? "0.96 0.97 0.98" : null, (k) => ((k === 12 || k === 13) && c ? c : k === 9 && d.pl == null ? "0.45 0.45 0.45" : "0 0 0"));
       i++;
     }
     pages.push(ops);
@@ -195,7 +200,7 @@ $("pdf").onclick = () => {
   const rows = shown();
   if (!rows.length) return;
   const d = $("day").value, t = totals(rows);
-  const sub = `${d === "all" ? "All days" : d} - ${t.n} trades, ${t.closed} closed, ${t.open} open, ${t.wins} wins, ${t.losses} losses - Net P&L ${t.closed ? "Rs " + signed(t.pl) : "-"}`;
+  const sub = `${d === "all" ? "All days" : d} - ${t.n} trades, ${t.closed} closed, ${t.open} open, ${t.wins} wins, ${t.losses} losses - P&L ${t.closed ? "Rs " + signed(t.pl) : "-"}, charges about Rs ${num(t.chg)}, net ${t.closed ? "Rs " + signed(t.pl - t.chg) : "-"}`;
   const pdf = buildPdf(rows, "PalaniAndawar - Paper trade report", sub);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
