@@ -1,6 +1,6 @@
 # Privacy Policy -- My IP – IPv4 & IPv6
 
-**Last updated:** December 17, 2026 (version 1.2.0)
+**Last updated:** December 29, 2026 (version 1.3.0)
 
 ## 1. About this extension
 
@@ -29,14 +29,21 @@ address (or your IPv6 address if you have no IPv4) to ipwho.is
 (https://ipinfo.io) if ipwho.is does not answer, to get its approximate
 city, region, country, internet provider and time zone.
 
+If you use the question box (the small message icon), the extension sends
+the email address and message you type, with the extension's name and
+version, to the developer. This happens only when you click Submit.
+
 The extension does not read your browsing history, web pages, tabs,
-passwords, or any other personal information.
+or passwords.
 
 ## 3. How information is used
 
 Your IP addresses are used only to show them in the popup, to copy them
 to your clipboard when you click a copy icon, to show the "More info"
 details you asked for, and to tell you when your IPv4 address changes.
+
+The email address and message you submit in the question box are used
+only to read and answer your question.
 
 ## 4. Storage and sharing
 
@@ -47,9 +54,13 @@ Your IPv6 address is not saved. The "More info" details are kept only in
 Chrome's session memory and are cleared when Chrome closes. Whether the
 IPv6 box is open is also saved. Removing the extension deletes this data.
 
-The extension has no server, database, analytics, or ads of its own.
-The developer never receives your IP address. No information is sold or
-shared with anyone.
+Questions sent from the question box pass through a Google Apps Script
+run by the developer and arrive in the developer's Gmail inbox, where
+they are kept as normal email. The extension does not save them on your
+computer. To have your message deleted, write to the contact in section 7.
+
+The extension has no analytics or ads. The developer never receives your
+IP address. No information is sold, or shared with anyone else.
 
 ## 5. Third-party services
 
@@ -58,6 +69,9 @@ backup, icanhazip (https://icanhazip.com). "More info" details come
 from ipwho.is (https://ipwho.is) and, as a backup, ipinfo.io
 (https://ipinfo.io). Their use is covered by each
 service's own terms and privacy practices.
+
+Questions are delivered using Google Apps Script and Gmail, covered by
+Google's privacy policy (https://policies.google.com/privacy).
 
 ## 6. Changes to this policy
 
