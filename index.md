@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 24, 2026
+**Last updated:** December 29, 2026
 
 ## 1. About this extension
 
@@ -117,7 +117,13 @@ From Fyers (using the user's own Fyers API app and login):
     set on (NIFTY, BANKNIFTY or SENSEX), from the Fyers live data stream;
     kept in memory only
 
-Volume, VWAP, the gap alert, the scalp alert, My alerts and these live prices share one live
+-   While paper trade is switched on, in market hours while logged in to
+    Fyers and a Kite tab is open (it can be in the background): the live
+    prices of the instruments with an open practice position or waiting
+    practice order, and of the strikes shown in the paper trade window,
+    from the Fyers live data stream; no extra API request is made
+
+Volume, VWAP, the gap alert, the scalp alert, My alerts, paper trade and these live prices share one live
 data stream: the extension never opens more than one connection to
 Fyers' data server.
 
@@ -199,12 +205,18 @@ The extension uses the accessed information only to:
     Nothing is sent anywhere and no order is placed
 -   Each alert message also says, in one short line, why it rang (for
     example, the strike with the highest Put or Call Open Interest)
--   Offer a paper trade box on Kite chart pages, shown only when the user
-    switches it on in the extension's toolbar menu: the user types a number of
-    lots and clicks Buy or Exit. This is practice only: no order is placed
-    with Kite, Fyers or anyone else. The price is read from the Kite tab's
-    title, and the result (quantity, average price, profit or loss) is
-    worked out in the browser. At each Buy and Exit click it also notes the
+-   Offer a paper trade window on the Kite website, shown only when the
+    user switches it on in the extension's toolbar menu: the user picks an
+    instrument (the chart's, or a strike from the option chain data already
+    fetched), types lots, an order type and optional stop loss and target
+    prices, and clicks Buy, Sell or Exit. This is practice only, with
+    virtual money: no order is placed with Kite, Fyers or anyone else.
+    Prices are read from the Kite tab's title and the Fyers live data
+    stream, and the results (quantity, average price, charges, profit or
+    loss) are worked out in the browser. Waiting practice orders, stop
+    loss, target and the closing of positions before the market closes
+    are also done in the browser while a Kite tab is open. At each
+    practice trade it notes the
     time and the index level shown on the Kite page, for a trade report
     page inside the extension. The report can be saved as a PDF file, which
     is made in the browser and goes only to the user's own downloads.
@@ -233,11 +245,11 @@ window and the interval chosen there,
 the price lines, the day's futures contract name and identification
 number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether OI bars, Volume, VWAP, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
 user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
-times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the gaps seen live that day (symbol, timeframe, candle time, the gap's two prices, its direction, which candles it was found in and whether it filled at once; replaced the next day a gap is found), the day's paper trades (instrument name,
-quantity, average price and booked profit or loss), the paper trade log
-(instrument, lots, quantity, entry and exit times, index levels and prices, and
-profit or loss, kept until the user deletes it) and the paper trade box's
-position and whether it is switched on, calculator inputs (including which open orders the user chose to count in
+times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the gaps seen live that day (symbol, timeframe, candle time, the gap's two prices, its direction, which candles it was found in and whether it filled at once; replaced the next day a gap is found), the day's paper trade orders (instrument,
+side, lots, order type, prices, stop loss and target, time and status), the virtual money amount, the paper trade log
+(instrument, side, lots, quantity, entry and exit times, index levels and prices, estimated charges and
+profit or loss, kept until the user deletes it) and the paper trade window's
+position and whether it is switched on or folded, calculator inputs (including which open orders the user chose to count in
 the average), panel and window positions and sizes, and whether the panel is shown light or dark are stored
 using Chrome's local storage on the user's browser.
 The settings password chosen by the user is never stored as typed; only
@@ -298,7 +310,7 @@ only while the user is logged in, and only when:
     changes
 -   in market hours, the one live data stream to Fyers stays open while
     Volume, VWAP, the gap alert, the scalp alert, the support / resistance alert,
-    the 15-min breakout alert, My alerts or the Signal window needs it, and closes
+    the 15-min breakout alert, My alerts, paper trade or the Signal window needs it, and closes
     about 20 seconds after none does, the market closes, or the user
     logs out of Fyers; prices from the stream make no API requests
 
