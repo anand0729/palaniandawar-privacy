@@ -4,10 +4,12 @@ const DEF = {
   underlying: "NIFTY", strikeCount: 5, intervalSec: 30, fyMax: 800, autoDetect: true, enabled: true, opacity: 96,
   mktOpen: "09:15", mktClose: "15:30", // market hours, India time, Mon–Fri
   chartOi: true, chartVol: true, chartVwap: true, gapBoxIdx: true, // on the Kite index chart
-  srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02, alertSound: "beep", alertSecs: 5,
+  srAlert: true, orbAlert: true, scalpAlert: false, gapAlert: false, gapUnit: "pts", gapPts: 10, gapPct: 0.02,
+  avgWarn: true, lossWarn: true, lossMax: 25000, // loss warnings (need the Kite Connect login)
+  alertSound: "beep", alertSecs: 5,
 };
 const KEYS = Object.keys(DEF); // nothing is stored until Save is pressed
-const NUM = { strikeCount: [1, 50, 1], fyMax: [10, 100000, 1], gapPts: [0.5, 1000, 0.01], gapPct: [0.001, 10, 0.001] }; // number boxes: smallest, largest, rounded to
+const NUM = { strikeCount: [1, 50, 1], fyMax: [10, 100000, 1], gapPts: [0.5, 1000, 0.01], gapPct: [0.001, 10, 0.001], lossMax: [500, 100000000, 1] }; // number boxes: smallest, largest, rounded to
 
 for (const [id, name] of PalaniSound.list) $("alertSound").add(new Option(name, id));
 for (const n of PalaniSound.LENGTHS) $("alertSecs").add(new Option(n + " sec", n));
@@ -24,6 +26,7 @@ function put(k, v) {
 function shown(k) { // what depends on a value
   if (k === "opacity") $("opv").textContent = $(k).value + "%";
   if (k === "gapAlert") $("gapRow").hidden = $("gapBoxRow").hidden = !$(k).checked; // gap boxes only exist with the gap alert on
+  if (k === "lossWarn") $("lossRow").hidden = !$(k).checked;
   if (k === "gapUnit") { $("gapPts").hidden = $(k).value !== "pts"; $("gapPct").hidden = $(k).value !== "pct"; }
 }
 

@@ -221,7 +221,7 @@ async function kiteLogin(interactive = true) {
   await set({ kiteToken: j.data.access_token, kiteDate: istParts().date });
   await chrome.storage.local.remove("kiteOutDate");
 }
-const kiteForget = () => chrome.storage.local.remove(["kiteToken", "kiteDate", "kiteLots"]);
+const kiteForget = () => (riskAsk = null, chrome.storage.local.remove(["kiteToken", "kiteDate", "kiteLots"]));
 async function kiteLogout() {
   const { kiteKey } = await settings();
   const { kiteToken } = await get("kiteToken");
@@ -315,6 +315,23 @@ async function kiteMargin() {
   const d = (await kiteGet("/user/margins/equity")) || {};
   const n = (v) => (Number.isFinite(+v) ? +v : null);
   return { cash: n(d.available?.live_balance), used: n(d.utilised?.debits) };
+}
+
+// Loss warnings: today's positions, only the numbers they need. Several Kite tabs share one answer (4 s), so more tabs
+// make no more calls. day = profit / loss of the day in rupees, worked out as Kite does (m2m, at the last price).
+let riskAt = 0, riskAsk = null;
+function kiteRisk() {
+  if (riskAsk && Date.now() - riskAt < 4000) return riskAsk;
+  riskAt = Date.now();
+  const ask = kiteGet("/portfolio/positions").then((d) => (d?.net || []).map((p) => {
+    const lp = +p.last_price || 0, mult = +p.multiplier || 1, qty = +p.quantity || 0;
+    const calc = +p.sell_m2m - +p.buy_m2m + qty * lp * mult;
+    return { id: `${p.instrument_token}|${p.product}`, sym: String(p.tradingsymbol || ""), qty, avg: +p.average_price || 0, lp, mult,
+      day: Number.isFinite(calc) && (lp > 0 || !qty) ? calc : +p.m2m || 0 };
+  }));
+  riskAsk = ask;
+  ask.catch(() => { if (riskAsk === ask) riskAsk = null; }); // failed: the next ask tries again
+  return ask;
 }
 
 // ---------- data ----------
@@ -592,13 +609,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     try {
       await sessionReady;
       // Kite (AVG): its own answers and errors, so the Fyers status in the panel isn't touched
-      if (["kiteLogin", "kiteSilent", "kiteLogout", "kiteAvg", "kiteLot", "kiteMargin"].includes(msg.type)) {
+      if (["kiteLogin", "kiteSilent", "kiteLogout", "kiteAvg", "kiteLot", "kiteMargin", "kiteRisk"].includes(msg.type)) {
         try {
           if (msg.type === "kiteSilent") return reply({ ok: await kiteSilentLogin() });
           if (msg.type === "kiteLogin") await kiteLogin();
           else if (msg.type === "kiteLogout") await kiteLogout();
           else if (msg.type === "kiteLot") return reply({ ok: true, lot: await kiteLot(msg.value || {}) });
           else if (msg.type === "kiteMargin") return reply({ ok: true, data: await kiteMargin() });
+          else if (msg.type === "kiteRisk") return reply({ ok: true, data: await kiteRisk() });
           else return reply({ ok: true, data: await kiteAvg(msg.value) });
           return reply({ ok: true });
         } catch (e) {

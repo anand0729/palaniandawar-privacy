@@ -132,6 +132,9 @@
     <div class="row keep"><label for="scalpAlert">Scalp</label><input id="scalpAlert" type="checkbox" role="switch" class="sw"></div>
     <div class="row keep"><label for="gapAlert">Gap</label><input id="gapAlert" type="checkbox" role="switch" class="sw"></div>
     <div class="row" id="gapRow"><span class="lb">Smallest gap</span><div class="ctl s"><input id="gapPts" type="number" min="0.5" max="1000" step="0.5" aria-label="Smallest gap in points"><input id="gapPct" type="number" min="0.001" max="10" step="0.001" aria-label="Smallest gap in percent"><select id="gapUnit" aria-label="Points or percent"><option value="pts">points</option><option value="pct">%</option></select></div></div>
+    <div class="row keep"><label for="avgWarn">Averaging a loss</label><input id="avgWarn" type="checkbox" role="switch" class="sw"></div>
+    <div class="row keep"><label for="lossWarn">Day loss limit</label><input id="lossWarn" type="checkbox" role="switch" class="sw"></div>
+    <div class="row" id="lossRow"><label for="lossMax">Warn at loss of (₹)</label><div class="ctl s"><input id="lossMax" type="number" min="500" max="100000000" step="500"></div></div>
     <div class="row"><label for="alertSound">Sound</label><div class="ctl"><select id="alertSound"></select><select id="alertSecs" aria-label="Seconds"></select><button id="play" type="button"></button></div></div>
   </section>
 

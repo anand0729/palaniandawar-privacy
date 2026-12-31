@@ -612,7 +612,7 @@
   });
 
   // ---- drag + minimise (position remembered) ----
-  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate", "mktOpen", "mktClose", "holiday"]).then((v) => {
+  chrome.storage.local.get(["panelPos", "panelMin", "deltaMode", "chartOi", "chartLines", "linePd", "line15", "chartVol", "chartVwap", "srAlert", "orbAlert", "scalpAlert", "gapAlert", "gapUnit", "gapPts", "gapPct", "gapBoxIdx", "avgWarn", "lossWarn", "lossMax", "orbFired", "levels", "opacity", "intervalSec", "alertSound", "alertSecs", "panelSize", "panelAV", "winPosAV", "winSizeAV", "panelTO", "winPosTO", "winSizeTO", "panelSG", "winPosSG", "winSizeSG", "panelAL", "winPosAL", "winSizeAL", "panelTheme", "tokenDate", "mktOpen", "mktClose", "holiday"]).then((v) => {
     ui.loggedIn = v.tokenDate === istDate();
     if (v.panelPos) Object.assign(host.style, { top: v.panelPos.top, right: "auto", left: v.panelPos.left });
     ui.min = !!v.panelMin;
@@ -631,6 +631,7 @@
     ui.gapUnit = v.gapUnit === "pct" ? "pct" : "pts"; // smallest gap: in points or in %
     ui.gapPts = +v.gapPts || 10; ui.gapPct = +v.gapPct || 0.02;
     ui.gapBoxIdx = v.gapBoxIdx !== false;
+    ui.avgWarn = v.avgWarn !== false; ui.lossWarn = v.lossWarn !== false; ui.lossMax = +v.lossMax || 25000;
     if (v.orbFired) orbDone = v.orbFired;
     levels = v.levels || null;
     if (v.opacity != null) ui.opacity = +v.opacity;
@@ -2056,7 +2057,7 @@
   }
   const alertsLive = () => ui.loggedIn && !document.hidden && host.style.display !== "none";
   // Two Kite windows may both see the same event: only the first one within a minute (quiet) speaks
-  function fire(key, text, up, why, quiet = 60000) {
+  function fire(key, text, up, why, quiet = 60000, stay = false) {
     navigator.locks.request("palani-alert", async () => {
       const { lastAlerts = {} } = await chrome.storage.local.get("lastAlerts");
       const now = Date.now();
@@ -2064,7 +2065,7 @@
       const keep = Object.fromEntries(Object.entries(lastAlerts).filter(([, t]) => now - t < 10 * 60000));
       await chrome.storage.local.set({ lastAlerts: { ...keep, [key]: now } });
       if (gone) return;
-      beep(up); toast(text, up ? "up" : "dn", why);
+      beep(up); toast(text, up ? "up" : "dn", why, stay);
     }).catch(() => {});
   }
   function sessionOpen(at = Date.now()) {
@@ -2275,6 +2276,67 @@
     myAlLoad(list);
     if (list.some((a) => a?.rang && istDay(a.rang) !== today)) myAlEdit((l) => l.filter((a) => !(a?.rang && istDay(a.rang) !== today)));
   });
+  // =====================================================================
+  // Loss warnings (Settings → Alerts, on by default): sound + a card that stays until ×. Need the Kite Connect login, not Fyers.
+  //   Averaging a loss: a position got bigger, its average moved toward the price, and it is losing.
+  //   Day loss limit: today's loss over all positions reached the limit; again at each further half of the limit.
+  // Positions are asked every 5 s in market hours, also with the tab in the background (Chrome may slow that to once
+  // a minute). Read-only: it only warns, it never places, changes or closes anything.
+  // =====================================================================
+  const risk = { day: "", pos: null, busy: false, from: Date.now() };
+  const riskOn = () => (ui.avgWarn || ui.lossWarn) && host.style.display !== "none" && sessionOpen() && holidayDay !== istDate();
+  async function riskCheck() {
+    if (!alive() || ui.avgWarn === undefined || !avgReady || !riskOn()) return;
+    if (!kiteOn) { risk.pos = null; return riskRemind(); }
+    if (risk.busy) return;
+    risk.busy = true;
+    try {
+      const r = await send("kiteRisk");
+      if (!r?.ok || !kiteOn || gone) return; // one failed ask: the next one tries again
+      const day = istDate(), old = risk.day === day ? risk.pos : null;
+      risk.day = day;
+      risk.pos = new Map(r.data.map((p) => [p.id, p]));
+      if (ui.avgWarn && old) for (const p of r.data) avgWarnCheck(old.get(p.id), p);
+      if (ui.lossWarn) await lossCheck(r.data.reduce((n, p) => n + p.day, 0), day);
+    } finally { risk.busy = false; }
+  }
+  function avgWarnCheck(o, p) {
+    if (!o?.qty || !(o.avg > 0) || !(p.avg > 0)) return;
+    const s = Math.sign(p.qty);
+    if (s !== Math.sign(o.qty) || Math.abs(p.qty) <= Math.abs(o.qty)) return; // not added to
+    if ((o.avg - p.avg) * s < 0.005 || (p.lp > 0 && (o.avg - p.lp) * s <= 0)) return; // added in profit
+    const pl = p.lp > 0 ? (p.lp - p.avg) * p.qty * p.mult : null;
+    warnOnce(`avg|${p.id}|${p.qty}|${p.avg.toFixed(2)}`, `⚠ You are averaging a loss: ${niceSym(p.sym)[0]}`,
+      `Qty ${Math.abs(o.qty)} → ${Math.abs(p.qty)}, average ${o.avg.toFixed(2)} → ${p.avg.toFixed(2)}${pl == null ? "" : `, now ${money(pl)}`}. A bigger position loses faster. Stop adding.`);
+  }
+  // Two Kite tabs may both see it, one of them up to a minute late: only the first one speaks
+  const warnOnce = (key, text, why) => fire(key, text, false, why, 9 * 60000, true);
+  async function lossCheck(total, day) {
+    const max = ui.lossMax, loss = -total;
+    if (!(loss >= max)) return;
+    const level = 1 + Math.floor((loss - max) / (max / 2));
+    await navigator.locks.request("palani-loss", async () => {
+      const { lossRang: l } = await chrome.storage.local.get("lossRang");
+      if (l?.date === day && l.max === max && l.level >= level) return;
+      await chrome.storage.local.set({ lossRang: { date: day, max, level } });
+      if (gone) return;
+      beep(false);
+      toast(`🛑 Day loss ${money(total)}. Stop trading today.`, "dn",
+        `Your limit is ₹${afmt(max)}. Close your positions, then use Zerodha's Kill Switch (account.zerodha.com) to lock F&O for 12 hours.`, true);
+    }).catch(() => {});
+  }
+  // Not logged in to Kite Connect: the warnings can't work, so say it once a day (no sound)
+  async function riskRemind() {
+    if (!alertsLive() || Date.now() - risk.from < 15000 || risk.asked === istDate()) return;
+    const day = risk.asked = istDate();
+    await navigator.locks.request("palani-loss", async () => {
+      const v = await chrome.storage.local.get(["kiteKey", "lossAsked"]);
+      if (!v.kiteKey || v.lossAsked === day || gone) return;
+      await chrome.storage.local.set({ lossAsked: day });
+      toast("⚠ Loss warnings are not working yet", "dn", "They need your Kite login: click AVG, then Kite login.", true);
+    }).catch(() => {});
+  }
+  setInterval(riskCheck, 5000);
   // =====================================================================
   // Scalp alert (Settings → Alerts, off by default): a fast move may be starting on the panel's index. On 1-min candles,
   // whatever chart is open, all of these at the same moment:
@@ -2818,6 +2880,9 @@
       if (ch.gapPct) ui.gapPct = +ch.gapPct.newValue || 0.02;
       gapSeed(); drawOverlay(); // gaps that appear only because of the new size don't ring
     }
+    if (ch.avgWarn) ui.avgWarn = ch.avgWarn.newValue !== false;
+    if (ch.lossWarn) ui.lossWarn = ch.lossWarn.newValue !== false;
+    if (ch.lossMax) ui.lossMax = +ch.lossMax.newValue || 25000;
     if (ch.orbFired) orbDone = ch.orbFired.newValue || {};
     if (ch.myAlerts) myAlLoad(ch.myAlerts.newValue);
     if (ch.levels) { levels = ch.levels.newValue || null; drawOverlay(); renderSignal(); }
