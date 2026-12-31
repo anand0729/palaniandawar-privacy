@@ -1,6 +1,6 @@
 # Privacy Policy -- PalaniAndawar
 
-**Last updated:** December 29, 2026
+**Last updated:** December 31, 2026
 
 ## 1. About this extension
 
@@ -10,7 +10,7 @@ public, and it is published privately so that only the developer can
 install it. On the Zerodha Kite website it shows a floating options Open
 Interest panel, optional Open Interest bars (with the added or removed
 Open Interest marked on them), price lines and futures
-volume bars and a VWAP line drawn on the Kite index chart, sound alerts (including price alerts the user sets), and a small share-averaging calculator
+volume bars and a VWAP line drawn on the Kite index chart, sound alerts (including price alerts the user sets and loss warnings), and a small share-averaging calculator
 window.
 
 The extension is an independent utility. It is not affiliated with,
@@ -49,6 +49,11 @@ Connect app and login, not the Kite website's session):
 -   Positions, holdings and open orders, for the instrument shown in the
     averaging calculator (quantities, average prices, last prices and
     order details)
+-   For the loss warnings (on unless switched off in the settings page):
+    all of the user's positions of the day (instrument, product,
+    quantity, average price, last price, and the values needed to work
+    out the day's profit or loss). Holdings and orders are not read for
+    this
 -   The equity segment's available cash and used margin (the same figures
     as Kite's Funds page), shown at the top of the averaging calculator
     window and not stored
@@ -56,9 +61,12 @@ Connect app and login, not the Kite website's session):
     of the instrument shown in the averaging calculator; the lot sizes of
     that index's contracts are kept in the browser until the end of the day
 
-Positions, holdings and open orders are read only while the averaging
-calculator window is open on a visible Kite tab and the user is logged
-in to Kite Connect in the extension, about every 5 seconds. Available cash and used margin are read the same way, at the same times. Nothing is
+For the averaging calculator, positions, holdings and open orders are read only while its
+window is open on a visible Kite tab and the user is logged
+in to Kite Connect in the extension, about every 5 seconds. For the loss
+warnings, positions are read about every 5 seconds in market hours while
+a Kite tab is open (it can be in the background) and the user is logged
+in to Kite Connect in the extension; they are kept in memory only. Available cash and used margin are read the same way, at the same times. Nothing is
 ever placed, changed or cancelled. Without a Kite Connect login, the
 calculator uses only what the user types. The extension does not read market depth or Kite's
 Technicals.
@@ -203,6 +211,14 @@ The extension uses the accessed information only to:
     change the alert price or remove it with its ×. Each alert stays in the browser until the
     user removes it; alerts that already rang are removed the next day.
     Nothing is sent anywhere and no order is placed
+-   Loss warnings: play a sound and show a message when the user adds to
+    a position that is losing, and when the day's loss over all
+    positions reaches the limit the user set (25,000 rupees unless
+    changed), and again at each further half of that limit. This is
+    worked out in the browser from the Kite Connect positions; nothing is
+    sent anywhere and no order is placed, changed or closed. If the user
+    is not logged in to Kite Connect, a message says once a day that
+    these warnings are not working
 -   Each alert message also says, in one short line, why it rang (for
     example, the strike with the highest Put or Call Open Interest)
 -   Offer a paper trade window on the Kite website, shown only when the
@@ -243,7 +259,7 @@ latest option chain data, recent Open Interest and India VIX values, the
 day's total Call and Put Open Interest and its change for the Trending OI
 window and the interval chosen there,
 the price lines, the day's futures contract name and identification
-number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether OI bars, Volume, VWAP, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, the
+number used for the volume bars and the VWAP line, the last measured price gap between the futures and the index for each index (a date and a number), whether OI bars, Volume, VWAP, the support / resistance, 15-min breakout, scalp and gap alerts are on, the smallest gap size chosen for the gap alert (in points or %), whether gap boxes are shown on the index chart, which 15-min breakout alerts already rang today, whether the two loss warnings are on, the day loss limit, the last day loss warning that rang (date, limit and step) and the date of the last reminder to log in to Kite Connect, the
 user's own price alerts (index, price, the price when it was set, the time it was set, and the time and price when it rang), the
 times of the latest alerts, the index lot sizes last seen in Kite's instrument list, a note when the day looks like a market holiday, a count of today's Fyers API calls (the date and a number, shown as a thin red usage bar and as a number on the panel) and the daily limit the user set for them (a number, 800 unless changed; when it is reached the extension makes no more Fyers data calls that day, login still works), which gap boxes the user removed from the chart (symbol, timeframe and candle time), the gaps seen live that day (symbol, timeframe, candle time, the gap's two prices, its direction, which candles it was found in and whether it filled at once; replaced the next day a gap is found), the day's paper trade orders (instrument,
 side, lots, order type, prices, stop loss and target, time and status), the virtual money amount, the paper trade log
@@ -262,7 +278,7 @@ settings page also saves a copy of the settings in Chrome sync (Chrome's
 own storage tied to the user's Google account, used only when the user
 has Chrome sync turned on): the plain settings (such as the index, the
 number of strikes, the refresh interval, the market hours, the daily Fyers call limit, the alert sound, the panel
-opacity, whether the panel is shown, the OI bars, Volume, VWAP and gap boxes chart switches, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size), the salted password hash, and the
+opacity, whether the panel is shown, the OI bars, Volume, VWAP and gap boxes chart switches, and the support / resistance, 15-min breakout, scalp and gap alert switches and gap size, and the loss warning switches and day loss limit), the salted password hash, and the
 Fyers App ID and Secret ID and the Kite Connect API key and API secret.
 These four values are encrypted inside the browser with a key made from
 the settings password (PBKDF2 and AES-GCM) before they are saved, so
@@ -285,7 +301,7 @@ from an optional file in that folder. That file stays on the computer and
 is not part of the Chrome Web Store package.
 
 The extension makes authenticated requests directly to the Fyers API
-and, for the averaging calculator only, to the Kite Connect API as
+and, for the averaging calculator, lot sizes and the loss warnings, to the Kite Connect API as
 described in section 2. Apart from login, Fyers data is requested
 only while the user is logged in, and only when:
 
@@ -325,7 +341,7 @@ sold or shared with anyone.
 ## 5. Authentication
 
 The extension does not use the Zerodha Kite website's login session.
-For the averaging calculator, the user logs in to their own Kite Connect
+For the averaging calculator and the loss warnings, the user logs in to their own Kite Connect
 app on the official Kite login page, opened through Chrome's built-in
 sign-in window. When the user clicks AVG to open the averaging window,
 the extension first tries this same official login once in a hidden
